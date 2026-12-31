@@ -37,6 +37,7 @@ public sealed class GameApp : Application
         view = new GameView();
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
+            DesktopWarmup.Start();
             // The game surface is the entire client area. All menus are game sprites.
             var window = new Window
             {

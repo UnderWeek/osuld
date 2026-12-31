@@ -1,5 +1,4 @@
 using System;
-using System.IO;
 using osum.GameplayElements.Beatmaps;
 using osum.GameplayElements.HitObjects;
 using osum.GameplayElements.HitObjects.Osu;
@@ -12,8 +11,10 @@ namespace osum.GameplayElements
 
         private void LoadStandard()
         {
-            using var reader = new StreamReader(beatmap.GetFileStream(beatmap.BeatmapFilename));
-            var map = StandardBeatmap.Read(reader);
+            // The picker normally supplies a decoded chart. Retries and tests can
+            // also start directly, without retaining mutable data from a prior run.
+            var map = beatmap.PreparedChart ?? beatmap.ReadChart();
+            beatmap.PreparedChart = null;
 
             // Set the timing profile before constructing sprites. They bake preempt
             // and fade durations into their transformations in the constructor.

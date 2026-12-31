@@ -585,12 +585,7 @@ namespace osum.GameModes.SongSelect
             s_Footer.AdditiveFlash(500, 0.5f);
 
 #if MODERN
-            int selection = previewGeneration;
-            GameBase.Scheduler.Add(delegate
-            {
-                if (selection == previewGeneration && Director.CurrentMode == this && State == SelectState.Starting)
-                    Director.ChangeMode(OsuMode.Play);
-            }, 800);
+            PreparePlay();
 #else
             GameBase.Scheduler.Add(delegate { Director.ChangeMode(OsuMode.Play); }, 800);
 #endif

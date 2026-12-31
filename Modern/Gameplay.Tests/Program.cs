@@ -136,7 +136,12 @@ try
     using var beatmap = new Beatmap(entry);
     using var manager = new HitObjectManager(beatmap);
     Player.Difficulty = Difficulty.Normal;
+    beatmap.PreparedChart = await Task.Run(beatmap.ReadChart);
+    string chartPath = Path.Join(dir, "test.osu");
+    File.Move(chartPath, chartPath + ".hidden");
     manager.LoadFile();
+    Check(beatmap.PreparedChart == null, "consume prepared chart without rereading the file");
+    File.Move(chartPath + ".hidden", chartPath);
     manager.SetActiveStream();
     Check(manager.IsLowestStream && manager.IsHighestStream, "Fixed difficulty");
     Check(entry.ApproachRate == map.Difficulty.ApproachRate && manager.AudioLeadIn == 525, "Picker AR and lead-in");

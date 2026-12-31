@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
 using OpenTK.Graphics;
@@ -16,6 +17,38 @@ public partial class SongSelectMode
     private int previewGeneration;
     private bool startAfterPreview;
     private readonly List<int> previewSteps = new();
+
+    private async void PreparePlay()
+    {
+        int generation = previewGeneration;
+        var map = Player.Beatmap;
+        bool StillStarting() => generation == previewGeneration && Director.CurrentMode == this &&
+            State == SelectState.Starting && Player.Beatmap == map;
+
+        // Hide archive I/O, sorting and timing-point decoding inside the
+        // original start animation. Game objects are still created on the UI
+        // thread, and an interrupted transition cannot publish an old chart.
+        var animation = Task.Delay(800);
+        StandardBeatmap chart;
+        try
+        {
+            chart = map.IsStandard ? await Task.Run(map.ReadChart) : null;
+        }
+        catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException
+                                   or FormatException or OverflowException or ArgumentException or NotSupportedException)
+        {
+            if (!StillStarting()) return;
+            leaveDifficultySelection(null, EventArgs.Empty);
+            GameBase.Notify(Osuld.SongLibrary.T(
+                "Could not read this difficulty. Refresh the list or choose another chart.",
+                "Не удалось открыть сложность. Обновите список или выберите другую карту."));
+            return;
+        }
+        await animation;
+        if (!StillStarting()) return;
+        map.PreparedChart = chart;
+        Director.ChangeMode(OsuMode.Play);
+    }
 
     private async void PrepareSelection(BeatmapPanel panel, bool instant)
     {

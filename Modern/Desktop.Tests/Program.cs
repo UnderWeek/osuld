@@ -336,6 +336,16 @@ void ImportFlow()
     Check(Picker()?.Browsing == true && !Director.IsTransitioning && !Player.Autoplay,
         "Escape cancels the start animation without a late transition");
     KeyTap(PhysicalKey.Enter);
+    Settle(600);
+    var archive = Directory.GetFiles(root, "*.osz").Single();
+    File.Move(archive, archive + ".hidden");
+    KeyTap(PhysicalKey.Enter);
+    Until(() => Picker()?.Browsing == true && GameBase.ActiveNotification != null, "missing chart returns to the list");
+    File.Move(archive + ".hidden", archive);
+    Settle(750);
+    KeyTap(PhysicalKey.Enter);
+    Until(() => GameBase.ActiveNotification == null, "dismiss missing chart notification");
+    KeyTap(PhysicalKey.Enter);
     Until(() => Player.Beatmap?.Entry != null && !Picker().Browsing, "select imported archive");
     Check(Player.Beatmap.Title == "Archive only" && Player.Beatmap.Entry.ApproachRate == 6,
         "read the expected difficulty from a nested archive");

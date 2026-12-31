@@ -15,6 +15,13 @@ namespace osum.GameplayElements.Beatmaps
 #if MODERN
         public Osuld.Library.MapEntry Entry { get; }
         public bool IsStandard => Entry != null;
+        internal StandardBeatmap PreparedChart;
+
+        internal StandardBeatmap ReadChart()
+        {
+            using var reader = new StreamReader(Entry.OpenMap());
+            return StandardBeatmap.Read(reader);
+        }
 
         public Beatmap(Osuld.Library.MapEntry entry)
         {

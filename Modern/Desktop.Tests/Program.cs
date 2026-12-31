@@ -355,6 +355,18 @@ void MenuFlow()
     Capture("store-from-menu");
     KeyTap(PhysicalKey.Escape);
     Until(() => Director.CurrentOsuMode == OsuMode.MainMenu && !Director.IsTransitioning, "leave Store");
+    var menu = Director.CurrentMode;
+    Settle(1600);
+    Click(565, 280);
+    KeyTap(PhysicalKey.Escape);
+    Until(() => Director.CurrentMode != menu && !Director.IsTransitioning, "Escape returns to the logo");
+    Check(Director.CurrentOsuMode == OsuMode.MainMenu, "still on main menu");
+    window.WindowState = WindowState.Maximized;
+    KeyTap(PhysicalKey.Enter, RawInputModifiers.Alt);
+    Check(window.WindowState == WindowState.FullScreen, "Alt+Enter enters fullscreen");
+    KeyTap(PhysicalKey.F11);
+    Check(window.WindowState == WindowState.Maximized, "F11 restores maximized window");
+    window.WindowState = WindowState.Normal;
     KeyTap(PhysicalKey.Enter);
     Until(() => Picker() != null && !Director.IsTransitioning, "resize while browsing");
     var surface = window.GetVisualDescendants().OfType<GameView>().Single();

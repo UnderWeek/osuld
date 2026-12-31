@@ -246,6 +246,11 @@ namespace osum.GameModes.MainMenu
             firstDisplay = false;
         }
 
+#if MODERN
+        internal bool BackToLogo() =>
+            State == MenuState.Select && Director.ChangeMode(OsuMode.MainMenu);
+#endif
+
         private void osuLogo_OnClick(object sender, EventArgs e)
         {
             State = MenuState.Select;

@@ -111,6 +111,7 @@ internal sealed class GameView : GameSurface
 
     private TopLevel top;
     private bool initialized;
+    private WindowState beforeFullscreen;
     private const int Left = -1, Right = -2, Z = -3, X = -4;
     private static SongSelectMode Picker => Director.CurrentMode as SongSelectMode;
     private static StoreMode Store => Director.CurrentMode as StoreMode;
@@ -260,9 +261,14 @@ internal sealed class GameView : GameSurface
             return;
         }
 
-        if (e.Key == Key.F11 && top is Window w)
+        if ((e.Key == Key.F11 || (e.Key == Key.Enter && e.KeyModifiers == KeyModifiers.Alt)) && top is Window w)
         {
-            w.WindowState = w.WindowState == WindowState.FullScreen ? WindowState.Normal : WindowState.FullScreen;
+            if (w.WindowState == WindowState.FullScreen) w.WindowState = beforeFullscreen;
+            else
+            {
+                beforeFullscreen = w.WindowState;
+                w.WindowState = WindowState.FullScreen;
+            }
             e.Handled = true;
             return;
         }
@@ -275,9 +281,11 @@ internal sealed class GameView : GameSurface
         if (!CanNavigate) return;
         if (command)
         {
-            if (e.Key == Key.V && (Store != null || Picker?.Browsing == true)) Paste();
-            else if (e.Key == Key.F && Picker?.Browsing == true) Picker.BeginSearch();
-            else if (e.Key == Key.O && (Picker?.Browsing == true || Director.CurrentOsuMode == OsuMode.MainMenu))
+            bool Shortcut(Key logical, PhysicalKey physical) =>
+                e.Key == logical || (e.Key is < Key.A or > Key.Z && e.PhysicalKey == physical);
+            if (Shortcut(Key.V, PhysicalKey.V) && (Store != null || Picker?.Browsing == true)) Paste();
+            else if (Shortcut(Key.F, PhysicalKey.F) && Picker?.Browsing == true) Picker.BeginSearch();
+            else if (Shortcut(Key.O, PhysicalKey.O) && (Picker?.Browsing == true || Director.CurrentOsuMode == OsuMode.MainMenu))
             {
                 if (Picker != null) Picker.OpenStore();
                 else Director.ChangeMode(OsuMode.Store);
@@ -346,7 +354,7 @@ internal sealed class GameView : GameSurface
         else if (Director.CurrentMode is Tutorial tutorial) tutorial.RequestExit();
         else if (Director.CurrentOsuMode == OsuMode.Play && Director.CurrentMode is Player player) player.menu?.Toggle();
         else if (Director.CurrentOsuMode == OsuMode.Credits) Director.ChangeMode(OsuMode.Options);
-        else if (Director.CurrentOsuMode == OsuMode.MainMenu) return false;
+        else if (Director.CurrentMode is osum.GameModes.MainMenu.MainMenu menu) return menu.BackToLogo();
         else Director.ChangeMode(Director.CurrentOsuMode == OsuMode.Results ? OsuMode.SongSelect : OsuMode.MainMenu);
         return true;
     }

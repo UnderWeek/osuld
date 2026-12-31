@@ -63,8 +63,12 @@ namespace osum.GameModes.SongSelect
 
         private float difficultySelectOffset;
 
+#if MODERN
+        private float offset_min => Math.Min(0, GameBase.BaseSizeFixedWidth.Y - 100 - panels.Count * 63);
+#else
         private float offset_min => panels.Count * -70 + GameBase.BaseSizeFixedWidth.Y - s_Header.DrawHeight - 80;
 
+#endif
         private readonly float offset_max = 0;
         private float velocity;
 
@@ -96,7 +100,11 @@ namespace osum.GameModes.SongSelect
             background.AlphaBlend = false;
             spriteManager.Add(background);
 
+#if MODERN
+            s_Header = new Osuld.LibraryHeader();
+#else
             s_Header = new pSprite(TextureManager.Load(OsuTexture.songselect_header), new Vector2(0, 0));
+#endif
             s_Header.OnClick += delegate { };
             topmostSpriteManager.Add(s_Header);
 
@@ -122,6 +130,11 @@ namespace osum.GameModes.SongSelect
                 s_Header.Transform(new TransformationV(new Vector2(0, -15), Vector2.Zero, 0, 800, EasingTypes.In));
                 s_Header.Transform(new TransformationF(TransformationType.Rotation, -0.06f, 0, 0, 800, EasingTypes.In));
 
+#if MODERN
+                for (int i = 0; i < panels.Count; i++)
+                    foreach (var sprite in panels[i].Sprites)
+                        sprite.Position = new Vector2(280, 60 + i * 63 + songSelectOffset);
+#else
                 Vector2 pos = new Vector2(400, 0);
                 foreach (BeatmapPanel p in panels)
                 {
@@ -129,6 +142,7 @@ namespace osum.GameModes.SongSelect
                     pos.Y += BeatmapPanel.PANEL_HEIGHT + 10;
                     pos.X += 300;
                 }
+#endif
             }
         }
 
@@ -161,6 +175,10 @@ namespace osum.GameModes.SongSelect
         /// </summary>
         private void InitializeBeatmaps()
         {
+#if MODERN
+            BeatmapDatabase.Initialize();
+            RefreshPage(true);
+#else
             string udid = GameBase.Instance.DeviceIdentifier; //cache the udid before possibly writing the database out.
 
             BeatmapDatabase.Initialize();
@@ -272,6 +290,7 @@ namespace osum.GameModes.SongSelect
             panelDownloadMore.s_Text.Offset.Y += 16;
             panels.Add(panelDownloadMore);
             topmostSpriteManager.Add(panelDownloadMore);
+#endif
         }
 
         private void recursiveBeatmaps(string subdir)
@@ -318,6 +337,10 @@ namespace osum.GameModes.SongSelect
             cancelHoverPreview();
             cancelLockedHoverPreview();
 
+#if MODERN
+            previewGeneration++;
+            libraryPanels.Dispose();
+#endif
             topmostSpriteManager.Dispose();
             spriteManagerDifficultySelect.Dispose();
             songInfoSpriteManager.Dispose();
@@ -346,6 +369,9 @@ namespace osum.GameModes.SongSelect
 
         private void InputManager_OnDown(InputSource source, TrackingPoint trackingPoint)
         {
+#if MODERN
+            Highlight(-1);
+#endif
             lastDownTime = Clock.ModeTime;
         }
 
@@ -370,6 +396,9 @@ namespace osum.GameModes.SongSelect
                     break;
                 case SelectState.DifficultySelect:
                 {
+#if MODERN
+                    if (Player.Beatmap?.IsStandard == true) break;
+#endif
                     float change = InputManager.PrimaryTrackingPoint.WindowDelta.X;
                     float bound = Math.Min(mode_button_width, Math.Max(-mode_button_width, difficultySelectOffset));
 
@@ -391,6 +420,9 @@ namespace osum.GameModes.SongSelect
 
             spriteManagerDifficultySelect.Draw();
             songInfoSpriteManager?.Draw();
+#if MODERN
+            libraryPanels.Draw();
+#endif
             topmostSpriteManager.Draw();
             return true;
         }
@@ -404,6 +436,9 @@ namespace osum.GameModes.SongSelect
             spriteManagerDifficultySelect.Update();
             songInfoSpriteManager?.Update();
             rankingSpriteManager?.Update();
+#if MODERN
+            libraryPanels.Update();
+#endif
             topmostSpriteManager.Update();
 
             inputStolen = InputManager.PrimaryTrackingPoint != null && InputManager.PrimaryTrackingPoint.HoveringObject == s_ButtonBack;
@@ -502,6 +537,13 @@ namespace osum.GameModes.SongSelect
 
                                             if (AudioEngine.Music != null && (AudioEngine.Music.LastLoaded != panel.Beatmap.PackageIdentifier))
                                             {
+#if MODERN
+                                                if (panel.Beatmap.IsStandard)
+                                                {
+                                                    PrepareHover(panel);
+                                                    return;
+                                                }
+#endif
                                                 AudioEngine.Music.Load(panel.Beatmap.GetFileBytes(panel.Beatmap.AudioFilename), false, panel.Beatmap.PackageIdentifier);
                                                 if (!AudioEngine.Music.IsElapsing)
                                                     playFromPreview();
@@ -548,6 +590,9 @@ namespace osum.GameModes.SongSelect
                         if (SelectedPanelHoverGlow != null)
                             AudioEngine.Music.DimmableVolume = 1 - SelectedPanelHoverGlow.Alpha;
 
+#if MODERN
+                        LayoutPanels();
+#else
                         Vector2 pos = new Vector2(0, 60 + (newIntOffset * panelHeightPadded) * 0.5f + songSelectOffset * 0.5f);
 
                         foreach (BeatmapPanel p in panels)
@@ -560,6 +605,7 @@ namespace osum.GameModes.SongSelect
                                 p.MoveTo(pos, touchingBegun ? 50 : 300);
                             pos.Y += 63;
                         }
+#endif
                     }
 
                     break;

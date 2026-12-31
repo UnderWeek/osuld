@@ -177,6 +177,9 @@ namespace osum
 
         public virtual void SetViewport()
         {
+#if MODERN
+            // The host sets the canvas transform for each frame.
+#else
             GL.MatrixMode(MatrixMode.Projection);
             GL.LoadIdentity();
 
@@ -185,6 +188,7 @@ namespace osum
 
             GL.MatrixMode(MatrixMode.Modelview);
             GL.LoadIdentity();
+#endif
         }
 
         /// <summary>
@@ -221,11 +225,15 @@ namespace osum
             //Setup window...
             BaseSizeFixedWidth.Y = BaseSizeFixedWidth.X / aspectRatio;
 
+#if MODERN
+
+#else
             GL.Disable(EnableCap.DepthTest);
             GL.EnableClientState(ArrayCap.VertexArray);
             GL.Disable(EnableCap.Lighting);
             GL.DepthMask(false);
 
+#endif
             SetViewport();
 
             BaseToNativeRatio = NativeSize.Width / BaseSizeFixedWidth.X;
@@ -278,6 +286,9 @@ namespace osum
         /// </summary>
         public void Warmup()
         {
+#if MODERN
+
+#else
             SpriteManager.TexturesEnabled = true;
 
             SpriteManager.AlphaBlend = false;
@@ -307,6 +318,7 @@ namespace osum
 
             SpriteManager.SetBlending(BlendingFactorSrc.SrcAlpha, BlendingFactorDest.One);
             GL.DrawArrays(BeginMode.TriangleFan, 0, 0);
+#endif
         }
 
         /// <summary>
@@ -401,7 +413,11 @@ namespace osum
         protected virtual SoundEffectPlayer InitializeSoundEffects()
         {
             //currently openAL implementation is used across the board.
+#if MODERN
+            return new ModernEffects();
+#else
             return new SoundEffectPlayerOpenAL();
+#endif
         }
 
         /// <summary>

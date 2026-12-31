@@ -54,7 +54,9 @@ namespace osum.Graphics
             BindInput = bindInput;
         }
 
-#if iOS || ANDROID
+#if MODERN
+        private const int MAX_BURST = 64;
+#elif iOS || ANDROID
         const int MAX_BURST = 32;
 #else
         private const int MAX_BURST = 512;
@@ -110,7 +112,14 @@ namespace osum.Graphics
 
         private void InputManager_OnMove(InputSource source, TrackingPoint trackingPoint)
         {
-#if iOS || ANDROID
+#if MODERN
+            // A high-polling-rate mouse can report thousands of moves per second.
+            if (InputManager.IsPressed && spacing != Clock.Time)
+            {
+                spacing = Clock.Time;
+                Burst(trackingPoint.BasePosition, 20, .5f, 1);
+            }
+#elif iOS || ANDROID
             if (InputManager.IsPressed && spacing++ % 1 == 0)
                 Burst(trackingPoint.BasePosition, 20, 0.5f, 1);
 #else
@@ -123,7 +132,7 @@ namespace osum.Graphics
 
         private void InputManager_OnDown(InputSource source, TrackingPoint trackingPoint)
         {
-#if iOS || ANDROID
+#if iOS || ANDROID || MODERN
             Burst(trackingPoint.BasePosition, 100, 1, 5);
 #else
             Burst(trackingPoint.BasePosition, 100, 1, 30);

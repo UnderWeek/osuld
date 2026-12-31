@@ -159,7 +159,7 @@ namespace osum.GameplayElements.HitObjects.Osu
             Sprites.Add(SpriteClear);
 
             currentRotationCount = 0;
-            rotationRequirement = (int)((float)(EndTime - StartTime) / 1000 * DifficultyManager.SpinnerRotationRatio) * sensitivity_modifier;
+            rotationRequirement = Math.Max(1, (int)((float)(EndTime - StartTime) / 1000 * DifficultyManager.SpinnerRotationRatio) * sensitivity_modifier);
         }
 
         internal override int ComboNumber
@@ -203,6 +203,7 @@ namespace osum.GameplayElements.HitObjects.Osu
             int now = ClockingNow;
             int elapsed = lastScoreCheckTime == 0 ? 0 : now - lastScoreCheckTime;
             lastScoreCheckTime = now;
+            if (elapsed <= 0) return ScoreChange.Ignore;
 
             if (!Player.Autoplay)
             {
@@ -211,6 +212,7 @@ namespace osum.GameplayElements.HitObjects.Osu
                 if (InputManager.PrimaryTrackingPoint != cursorTrackingPoint)
                 {
                     cursorTrackingPoint = InputManager.PrimaryTrackingPoint;
+                    if (cursorTrackingPoint != null) cursorTrackingPosition = cursorTrackingPoint.BasePosition;
                     return ScoreChange.Ignore;
                 }
 
@@ -236,8 +238,8 @@ namespace osum.GameplayElements.HitObjects.Osu
 
                     if (angleDiff < -MathHelper.Pi)
                         angleDiff = (2 * MathHelper.Pi) + angleDiff;
-                    else if (oldAngle - newAngle < -MathHelper.Pi)
-                        angleDiff = (-2 * MathHelper.Pi) - angleDiff;
+                    else if (angleDiff > MathHelper.Pi)
+                        angleDiff -= 2 * MathHelper.Pi;
 
                     velocityFromInputPerMillisecond = angleDiff / elapsed;
                 }
@@ -248,7 +250,11 @@ namespace osum.GameplayElements.HitObjects.Osu
                 if (Player.Autoplay)
                     velocityCurrent = 0.03;
                 else
-                    velocityCurrent = velocityFromInputPerMillisecond * (0.5f * Clock.ElapsedRatioToSixty) + velocityCurrent * (1 - 0.5 * Clock.ElapsedRatioToSixty);
+                {
+                    // Same response at 60 Hz without overshooting on slow frames.
+                    double blend = 1 - Math.Pow(0.5, elapsed / Clock.ELAPSED_AT_SIXTY_FRAMES);
+                    velocityCurrent += (velocityFromInputPerMillisecond - velocityCurrent) * blend;
+                }
 
                 if (Math.Abs(velocityCurrent) > 0.0001f)
                 {

@@ -24,6 +24,15 @@ namespace osum.GameplayElements
             spriteManager.ForwardPlayOptimisedAdd = true;
 
             beatmap.ControlPoints.Clear();
+#if MODERN
+            DifficultyManager.Standard = null;
+            if (beatmap.IsStandard)
+            {
+                LoadStandard();
+                PostProcessing();
+                return;
+            }
+#endif
 
             FileSection currentSection = FileSection.Unknown;
 
@@ -427,7 +436,8 @@ namespace osum.GameplayElements
 
                 FirstBeatLength = beatmap.beatLengthAt(0);
 
-                float StackOffset = 4.0f;
+                float StackOffset = DifficultyManager.IsStandard
+                    ? DifficultyManager.HitObjectRadiusSolidGamefield * 0.1f : 4.0f;
 
                 pTexture fptexture = TextureManager.Load(OsuTexture.followpoint);
 
@@ -543,10 +553,10 @@ namespace osum.GameplayElements
                         currHitObject.Position = currHitObject.Position - currHitObject.StackCount * stackVector;
 
                     // two starts connected
-                    bool sameTimeAsLastAdded = last != null && Math.Abs(currHitObject.StartTime - last.StartTime) < 10;
+                    bool sameTimeAsLastAdded = !DifficultyManager.IsStandard && last != null && Math.Abs(currHitObject.StartTime - last.StartTime) < 10;
 
                     // one start connected to a slider end
-                    bool sameTimeAsLastAdded2 = !sameTimeAsLastAdded && (last is Slider && !(last is HoldCircle)) && Math.Abs(currHitObject.StartTime - last.EndTime) < 10;
+                    bool sameTimeAsLastAdded2 = !DifficultyManager.IsStandard && !sameTimeAsLastAdded && (last is Slider && !(last is HoldCircle)) && Math.Abs(currHitObject.StartTime - last.EndTime) < 10;
 
                     if (currHitObject.NewCombo)
                     {
@@ -617,7 +627,7 @@ namespace osum.GameplayElements
 
                     if (last != null)
                     {
-                        if (Math.Abs(currHitObject.EndTime - last.EndTime) < 10)
+                        if (!DifficultyManager.IsStandard && Math.Abs(currHitObject.EndTime - last.EndTime) < 10)
                         {
                             // current is pair
                             float x1 = last.EndPosition.X;
@@ -654,6 +664,8 @@ namespace osum.GameplayElements
                     last = currHitObject;
                 }
 
+                if (DifficultyManager.IsStandard)
+                    diffSpriteManager.ForwardPlayList.Sort();
                 diffSpriteManager.ForwardPlayOptimisedAdd = false;
 
                 difficultyIndex++;
@@ -675,13 +687,15 @@ namespace osum.GameplayElements
             if (first.Type == HitObjectType.Slider)
                 time3 = Math.Max(time3, ((Slider)first).snakingEnd);
 
-            float hitRadius = DifficultyManager.HitObjectRadiusSolid / 2;
+            float hitRadius = DifficultyManager.IsStandard
+                ? DifficultyManager.HitObjectRadiusSolidGamefield : DifficultyManager.HitObjectRadiusSolid / 2;
 
             Vector2 pos1 = first.EndPosition;
             Vector2 pos2 = second.Position;
 
             float distance = pMathHelper.Distance(pos1, pos2);
             distance -= hitRadius * 2;
+            if (distance <= 0) return;
 
             Vector2 distanceVector = pos2 - pos1;
             Vector2 unitVector = distanceVector;
@@ -731,7 +745,12 @@ namespace osum.GameplayElements
                         new TransformationBounce(fadein, fadein + DifficultyManager.FadeIn, 1, 2f, 2));
                     dot.Transform(
                         new TransformationF(TransformationType.Fade, 1, 0, fadeout, fadeout + DifficultyManager.FadeOut));
-                    diffSpriteManager.Add(dot);
+                    // Followpoints are generated after the hit objects. Inserting
+                    // each dot back into a long ordered timeline is quadratic.
+                    if (DifficultyManager.IsStandard)
+                        diffSpriteManager.ForwardPlayList.Add(dot);
+                    else
+                        diffSpriteManager.Add(dot);
                     second.Sprites.Add(dot);
                 }
             }

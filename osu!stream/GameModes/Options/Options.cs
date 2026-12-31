@@ -87,9 +87,11 @@ namespace osum.GameModes.Options
             buttonEasyMode = new pButton(LocalisationManager.GetString(OsuString.DefaultToEasyMode), new Vector2(button_x_offset, vPos), new Vector2(280, 50), Color4.SkyBlue, delegate { DisplayEasyModeDialog(); });
             smd.Add(buttonEasyMode);
 
+#if !MODERN
             vPos += 70;
             buttonMapperMode = new pButton("Mapper mode", new Vector2(button_x_offset, vPos), new Vector2(280, 50), Color4.SkyBlue, delegate { DisplayMapperModeDialog(); });
             smd.Add(buttonMapperMode);
+#endif
             
             vPos += 60;
 
@@ -277,6 +279,9 @@ namespace osum.GameModes.Options
         private pButton buttonFingerGuides;
         private pButton buttonEasyMode;
         private pSprite s_Header;
+#if MODERN
+        internal void Scroll(float delta) => smd.ScrollTo(smd.ScrollPosition + delta * 80);
+#endif
         private pButton buttonMapperMode;
 
         internal static void DisplayFingerGuideDialog()
@@ -296,7 +301,7 @@ namespace osum.GameModes.Options
         {
             buttonEasyMode.SetStatus(GameBase.Config.GetValue(@"EasyMode", false));
             buttonFingerGuides.SetStatus(GameBase.Config.GetValue(@"GuideFingers", false));
-            buttonMapperMode.SetStatus(GameBase.Config.GetValue(@"MapperMode", false));
+            buttonMapperMode?.SetStatus(GameBase.Config.GetValue(@"MapperMode", false));
         }
 
         internal static void DisplayEasyModeDialog()

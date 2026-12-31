@@ -50,10 +50,10 @@ namespace osum.GameModes.SongSelect
 
             float vPos = 60;
 
-            string unicodeTitle = beatmap.Package.GetMetadata(MapMetaType.TitleUnicode);
+            string unicodeTitle = beatmap.Package?.GetMetadata(MapMetaType.TitleUnicode);
             string normalTitle = beatmap.Title;
 
-            if (unicodeTitle != normalTitle)
+            if (unicodeTitle != null && unicodeTitle != normalTitle)
             {
                 pText titleUnicode = new pText(unicodeTitle, 30, new Vector2(0, vPos), 1, true, Color4.White)
                 {
@@ -74,9 +74,9 @@ namespace osum.GameModes.SongSelect
 
             vPos += 40;
 
-            string unicodeArtist = beatmap.Package.GetMetadata(MapMetaType.ArtistUnicode);
+            string unicodeArtist = beatmap.Package?.GetMetadata(MapMetaType.ArtistUnicode);
 
-            pText artist = new pText("by " + beatmap.Package.GetMetadata(MapMetaType.ArtistFullName), 24, new Vector2(0, vPos), 1, true, Color4.White)
+            pText artist = new pText("by " + (beatmap.Package?.GetMetadata(MapMetaType.ArtistFullName) ?? beatmap.Artist), 24, new Vector2(0, vPos), 1, true, Color4.White)
             {
                 Field = FieldTypes.StandardSnapTopCentre,
                 Origin = OriginTypes.Centre,
@@ -87,8 +87,8 @@ namespace osum.GameModes.SongSelect
 
             vPos += 40;
 
-            string artistTwitter = beatmap.Package.GetMetadata(MapMetaType.ArtistTwitter);
-            string artistWeb = beatmap.Package.GetMetadata(MapMetaType.ArtistUrl);
+            string artistTwitter = beatmap.Package?.GetMetadata(MapMetaType.ArtistTwitter);
+            string artistWeb = beatmap.Package?.GetMetadata(MapMetaType.ArtistUrl);
 
             if (artistWeb != null)
             {
@@ -116,8 +116,8 @@ namespace osum.GameModes.SongSelect
                 vPos += 40;
             }
 
-            string unicodeSource = beatmap.Package.GetMetadata(MapMetaType.SourceUnicode);
-            string normalSource = beatmap.Package.GetMetadata(MapMetaType.Source);
+            string unicodeSource = beatmap.Package?.GetMetadata(MapMetaType.SourceUnicode);
+            string normalSource = beatmap.Package?.GetMetadata(MapMetaType.Source);
 
             if (normalSource != null)
             {

@@ -12,17 +12,30 @@ namespace osum.GameplayElements.Beatmaps
     public partial class Beatmap : IDisposable, IComparable<Beatmap>
     {
         public string ContainerFilename;
+#if MODERN
+        public Osuld.Library.MapEntry Entry { get; }
+        public bool IsStandard => Entry != null;
+
+        public Beatmap(Osuld.Library.MapEntry entry)
+        {
+            Entry = entry;
+            ContainerFilename = entry.Id + ".osu";
+        }
+#endif
 
         public byte DifficultyOverall;
         public byte DifficultyCircleSize;
         public byte DifficultyHpDrainRate;
-        public int StackLeniency = 1;
+        public float StackLeniency = 1;
         public int CountdownOffset = 0;
 
         public string BeatmapFilename
         {
             get
             {
+#if MODERN
+                if (IsStandard) return Entry.Filename;
+#endif
                 MapPackage package = Package;
 
                 return package?.MapFiles[0];
@@ -39,6 +52,9 @@ namespace osum.GameplayElements.Beatmaps
         {
             get
             {
+#if MODERN
+                if (IsStandard) return null;
+#endif
                 try
                 {
                     if (package == null)
@@ -65,13 +81,19 @@ namespace osum.GameplayElements.Beatmaps
             set { package = value; }
         }
 
-#if DIST || M4A
+#if MODERN
+        public string AudioFilename => Entry?.AudioFilename ?? "audio.m4a";
+#elif DIST || M4A
         public string AudioFilename = "audio.m4a";
 #else
         public string AudioFilename => "audio.m4a";
 #endif
 
+#if MODERN
+        public string PackageIdentifier => Entry?.Id ?? Artist + Title;
+#else
         public string PackageIdentifier => Artist + Title;
+#endif
 
         public List<int> StreamSwitchPoints;
 
@@ -104,6 +126,15 @@ namespace osum.GameplayElements.Beatmaps
 
         public Stream GetFileStream(string filename)
         {
+#if MODERN
+            if (IsStandard)
+            {
+                if (filename == BeatmapFilename) return Entry.OpenMap();
+                if (filename == "thumb-512.jpg" || filename == "thumb-128.jpg")
+                    return Entry.BackgroundFilename == null ? null : Entry.OpenFile(Entry.BackgroundFilename);
+                return Entry.OpenFile(filename);
+            }
+#endif
             MapPackage p = Package;
 
             return p?.GetFile(filename);
@@ -111,6 +142,20 @@ namespace osum.GameplayElements.Beatmaps
 
         internal byte[] GetFileBytes(string filename)
         {
+#if MODERN
+            try
+            {
+                using Stream source = GetFileStream(filename);
+                if (source == null) return null;
+                byte[] result = GC.AllocateUninitializedArray<byte>(checked((int)source.Length));
+                source.ReadExactly(result);
+                return result;
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException)
+            {
+                return null;
+            }
+#else
             byte[] data = null;
 
             Stream stream = GetFileStream(filename);
@@ -124,6 +169,7 @@ namespace osum.GameplayElements.Beatmaps
             }
 
             return data;
+#endif
         }
 
         #region IDisposable Members
@@ -156,6 +202,9 @@ namespace osum.GameplayElements.Beatmaps
         {
             get
             {
+#if MODERN
+                if (IsStandard) return Entry.Artist;
+#endif
                 try
                 {
                     return Package.GetMetadata(MapMetaType.Artist);
@@ -171,6 +220,9 @@ namespace osum.GameplayElements.Beatmaps
         {
             get
             {
+#if MODERN
+                if (IsStandard) return "standard";
+#endif
                 try
                 {
                     return Package.GetMetadata(MapMetaType.PackId);
@@ -182,12 +234,19 @@ namespace osum.GameplayElements.Beatmaps
             }
         }
 
+#if MODERN
+        public string Creator => Entry?.Creator ?? Package.GetMetadata(MapMetaType.Creator);
+#else
         public string Creator => Package.GetMetadata(MapMetaType.Creator);
+#endif
 
         public string Title
         {
             get
             {
+#if MODERN
+                if (IsStandard) return Entry.Title;
+#endif
                 try
                 {
                     return Package.GetMetadata(MapMetaType.Title);
@@ -207,6 +266,9 @@ namespace osum.GameplayElements.Beatmaps
         {
             get
             {
+#if MODERN
+                if (IsStandard) return 0;
+#endif
                 try
                 {
                     if (difficultyStars == -1)
@@ -227,6 +289,9 @@ namespace osum.GameplayElements.Beatmaps
         {
             get
             {
+#if MODERN
+                if (IsStandard) return Math.Max(0, Entry.PreviewTime);
+#endif
                 if (previewPoint == -1)
                     int.TryParse(Package.GetMetadata(MapMetaType.PreviewTime), out previewPoint);
 

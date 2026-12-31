@@ -81,7 +81,7 @@ namespace osum.Graphics.Sprites
 
             Vector2 pos = t.BasePosition;
 
-            if (Rotation != 0)
+            if (Rotation != 0 || Scale != Vector2.One)
             {
                 pos.X -= GameBase.BaseSizeFixedWidth.X / 2f;
                 pos.Y -= GameBase.BaseSizeFixedWidth.Y / 2f;

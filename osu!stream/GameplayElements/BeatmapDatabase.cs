@@ -92,8 +92,12 @@ namespace osum.GameplayElements
                 writer.Write(BeatmapInfo);
             }
 
+#if MODERN
+            File.Move(tempFilename, filename, true);
+#else
             File.Delete(filename);
             File.Move(tempFilename, filename);
+#endif
 
 #if DEBUG
             Console.WriteLine("Wrote beatmap database to " + filename + " with count " + BeatmapInfo.Count);
@@ -120,7 +124,12 @@ namespace osum.GameplayElements
             if (i == null)
             {
                 i = new BeatmapInfo(filename);
+#if MODERN
+                // Sorting by re-opening each .osf2 is unnecessary for a score lookup.
+                BeatmapInfo.Add(i);
+#else
                 BeatmapInfo.AddInPlace(i);
+#endif
             }
 
             return i;

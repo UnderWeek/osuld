@@ -155,7 +155,7 @@ namespace osum.GameplayElements.HitObjects
         /// </returns>
         internal ScoreChange Hit()
         {
-            if (Clock.AudioTimeInputAdjust < StartTime - DifficultyManager.HitWindow50 * 1.5f)
+            if (Clock.AudioTimeInputAdjust < StartTime - (DifficultyManager.IsStandard ? 400 : DifficultyManager.HitWindow50 * 1.5f))
             {
                 Shake();
                 return ScoreChange.Ignore;

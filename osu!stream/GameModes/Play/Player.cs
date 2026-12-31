@@ -30,6 +30,18 @@ namespace osum.GameModes.Play
     public class Player : GameMode
     {
         private HitObjectManager hitObjectManager;
+#if MODERN
+        private BeatmapClock beatmapClock;
+        private string loadFailure;
+
+        private static void ReturnToSelection(string english, string russian)
+        {
+            string message = System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "ru"
+                ? russian : english;
+            Director.ChangeMode(OsuMode.SongSelect);
+            GameBase.Scheduler.Add(delegate { GameBase.Notify(message); }, 500);
+        }
+#endif
 
         public HitObjectManager HitObjectManager
         {
@@ -128,8 +140,20 @@ namespace osum.GameModes.Play
             if (!GameBase.IsSlowDevice && GameBase.Instance != null)
                 touchBurster = new TouchBurster(!Autoplay);
 
+#if MODERN
+            if (Beatmap?.IsStandard == true) Difficulty = Difficulty.Normal;
+#endif
             loadBeatmap();
 
+#if MODERN
+            if (Beatmap?.IsStandard == true && HitObjectManager == null)
+            {
+                ReturnToSelection(loadFailure ?? "This beatmap could not be loaded. Refresh your library or try another difficulty.",
+                    loadFailure == null ? "Не удалось загрузить карту. Обновите список карт или выберите другую сложность."
+                                        : "Не удалось загрузить карту. " + loadFailure);
+                return;
+            }
+#endif
             topMostSpriteManager = new SpriteManager();
 
             initializeUIElements();
@@ -159,11 +183,27 @@ namespace osum.GameModes.Play
                 {
                     AudioEngine.Music.Stop();
 
-                    if (AudioEngine.Music.LastLoaded != Beatmap.PackageIdentifier)
-                        //could have switched to the results screen bgm.
-                        AudioEngine.Music.Load(Beatmap.GetFileBytes(Beatmap.AudioFilename), false, Beatmap.PackageIdentifier);
-                    else
-                        AudioEngine.Music.Prepare();
+                    bool ready = AudioEngine.Music.LastLoaded == Beatmap.PackageIdentifier
+                        ? AudioEngine.Music.Prepare()
+                        : AudioEngine.Music.Load(Beatmap.GetFileBytes(Beatmap.AudioFilename), false, Beatmap.PackageIdentifier);
+#if MODERN
+                    if (Beatmap.IsStandard)
+                    {
+                        if (!ready)
+                        {
+                            ReturnToSelection("The audio file is missing or could not be decoded.",
+                                "Не удалось найти или воспроизвести аудиофайл карты.");
+                            return;
+                        }
+                        // An early first note should not start approaching behind
+                        // the black transition overlay, even with a negative offset.
+                        int leadIn = Math.Max(HitObjectManager.AudioLeadIn,
+                            FadeTransition.DEFAULT_FADE_IN + DifficultyManager.PreEmpt -
+                            HitObjectManager.ActiveStreamObjects[0].StartTime - Clock.USER_OFFSET);
+                        beatmapClock = new BeatmapClock(AudioEngine.Music, leadIn);
+                        Clock.AudioTimeSource = beatmapClock;
+                    }
+#endif
                 }
 
                 Clock.ModeTimeReset();
@@ -171,7 +211,9 @@ namespace osum.GameModes.Play
                 List<HitObject> objects = hitObjectManager.ActiveStreamObjects;
 
                 firstObjectTime = objects[0].StartTime;
-                lastObjectTime = objects[objects.Count - 1].EndTime;
+                lastObjectTime = 1;
+                foreach (var obj in objects)
+                    lastObjectTime = Math.Max(lastObjectTime, obj.EndTime);
             }
 
             resetScore();
@@ -196,7 +238,12 @@ namespace osum.GameModes.Play
                         if (bytes != null)
                             thumb = pTexture.FromBytes(bytes);
 
-                        mapBackgroundImage.ScaleScalar = GameBase.BaseSize.Y / (availableHeight * GameBase.SpriteToBaseRatio);
+#if MODERN
+                        if (Beatmap.IsStandard && thumb != null)
+                            mapBackgroundImage.ScaleScalar = Math.Max(GameBase.BaseSize.X / thumb.Width, GameBase.BaseSize.Y / thumb.Height) / GameBase.SpriteToBaseRatio;
+                        else
+#endif
+                            mapBackgroundImage.ScaleScalar = GameBase.BaseSize.Y / (availableHeight * GameBase.SpriteToBaseRatio);
 
                         mapBackgroundImage.FadeIn(3000, 0.05f);
                         mapBackgroundImage.ScaleTo(mapBackgroundImage.ScaleScalar + 0.0001f, 1, EasingTypes.Out);
@@ -235,7 +282,10 @@ namespace osum.GameModes.Play
 
             spriteManager.Add(s_streamSwitchWarningArrow);
 
-            Clock.AudioTime = 0;
+#if MODERN
+            if (beatmapClock == null)
+#endif
+                Clock.AudioTime = 0;
             //hack: because seek doesn't update iOS player's internal time correctly.
             //in theory the Clock.ModeTimeReset() above should handle this.
 
@@ -330,11 +380,19 @@ namespace osum.GameModes.Play
 
             try
             {
+#if MODERN
+                if (Beatmap.IsStandard || Beatmap.Package != null)
+#else
                 if (Beatmap.Package != null)
+#endif
                     HitObjectManager.LoadFile();
             }
-            catch
+            catch (Exception ex)
             {
+#if MODERN
+                if (ex is System.IO.InvalidDataException) loadFailure = ex.Message;
+#endif
+                Console.Error.WriteLine("Beatmap could not be loaded: " + ex);
                 HitObjectManager?.Dispose();
                 HitObjectManager = null;
                 //if this fails, it will be handled later on in Initialize()
@@ -366,6 +424,14 @@ namespace osum.GameModes.Play
                 }
             }
 
+#if MODERN
+            if (beatmapClock != null)
+            {
+                Clock.Update(true);
+                beatmapClock.Play();
+            }
+            else
+#endif
             if (GameBase.Instance != null && AudioEngine.Music != null)
                 AudioEngine.Music.Play();
 
@@ -381,10 +447,15 @@ namespace osum.GameModes.Play
             Console.WriteLine("Player.cs produced " + frameCount + " frames.");
 #endif
             if (GameBase.Instance != null) GameBase.Instance.DisableDimming = false;
+#if MODERN
+            if (beatmapClock != null && Clock.AudioTimeSource == beatmapClock)
+                Clock.AudioTimeSource = AudioEngine.Music;
+            DifficultyManager.Standard = null;
+#endif
 
             if (Beatmap != null)
             {
-                if (Clock.ModeTime > 5000 && !Autoplay)
+                if (Clock.ModeTime > 5000 && !Autoplay && GameBase.Instance != null)
                 {
                     BeatmapDatabase.GetDifficultyInfo(Beatmap, Difficulty).Playcount++;
                     BeatmapDatabase.Write();
@@ -446,7 +517,12 @@ namespace osum.GameModes.Play
                 return;
             }
 
-            if (!(Clock.AudioTime > 0 && (AudioEngine.Music == null || !AudioEngine.Music.IsElapsing)))
+#if MODERN
+            // Sample the playback position at key/touch-down, independent of the
+            // monitor refresh rate. Do not advance animation time between frames.
+            if (beatmapClock != null) Clock.Update(true);
+#endif
+            if (Clock.AudioTimeSource?.IsElapsing == true)
             {
                 //pass on the event to hitObjectManager for handling.
                 if (HitObjectManager != null && !Failed && !Autoplay && HitObjectManager.HandlePressAt(point))
@@ -515,7 +591,7 @@ namespace osum.GameModes.Play
             double healthChange = 0;
             bool increaseCombo = false;
 
-            if (hitObject is HitCircle && change > 0)
+            if (hitObject is HitCircle && (change & (ScoreChange.Hit300 | ScoreChange.Hit100 | ScoreChange.Hit50)) != 0)
             {
                 CurrentScore.hitOffsetMilliseconds += (Clock.AudioTimeInputAdjust - hitObject.StartTime);
                 CurrentScore.hitOffsetCount++;
@@ -633,7 +709,7 @@ namespace osum.GameModes.Play
 
                     //check we don't exceed 0.6mil total (before accuracy bonus).
                     //null check makes sure we aren't doing score calculations via combinator.
-                    if (GameBase.Instance != null && CurrentScore.hitScore + CurrentScore.comboBonusScore > Score.HIT_PLUS_COMBO_BONUS_AMOUNT)
+                    if (!DifficultyManager.IsStandard && GameBase.Instance != null && CurrentScore.hitScore + CurrentScore.comboBonusScore > Score.HIT_PLUS_COMBO_BONUS_AMOUNT)
                     {
                         if (CurrentScore.comboBonusScore + CurrentScore.hitScore > Score.HIT_PLUS_COMBO_BONUS_AMOUNT)
                         {
@@ -692,8 +768,7 @@ namespace osum.GameModes.Play
 
         private void PulseBackground(bool positive)
         {
-            List<Transformation> transforms = new List<Transformation>(mapBackgroundImage.Transformations);
-            if (mapBackgroundImage == null || transforms.Count < 2) return;
+            if (mapBackgroundImage == null || mapBackgroundImage.Transformations.Count < 2) return;
 
             const float effect_magnitude = 1.3f;
             const float effect_limit = 1.4f;
@@ -800,7 +875,7 @@ namespace osum.GameModes.Play
             if (HitObjectManager != null)
             {
                 //this needs to be run even when paused to draw sliders on resuming from resign.
-                HitObjectManager.Update();
+                HitObjectManager.Update(!Failed);
 
                 //check whether the map is finished
                 CheckForCompletion();
@@ -864,6 +939,8 @@ namespace osum.GameModes.Play
 
         protected virtual void UpdateStream()
         {
+            if (Failed) return;
+
             if (HitObjectManager != null && healthBar != null && !HitObjectManager.StreamChanging)
             {
                 if (HitObjectManager.IsLowestStream &&
@@ -885,6 +962,7 @@ namespace osum.GameModes.Play
 
                             GameBase.Scheduler.Add(delegate
                             {
+                                if (Director.CurrentMode != this) return;
                                 Results.Results.RankableScore = CurrentScore;
                                 menu.ShowFailMenu();
                             }, 1500);
@@ -980,6 +1058,11 @@ namespace osum.GameModes.Play
 
         internal virtual bool Pause(bool showMenu = true)
         {
+#if MODERN
+            if (beatmapClock != null)
+                beatmapClock.Pause();
+            else
+#endif
             if (!Failed) AudioEngine.Music.Pause();
 
             HitObjectManager?.StopAllSounds();

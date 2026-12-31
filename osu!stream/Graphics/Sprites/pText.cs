@@ -102,6 +102,13 @@ namespace osum.Graphics.Sprites
             set => base.Texture = value;
         }
 
+#if MODERN
+        public override void Dispose()
+        {
+            if (texture != null && TextureManager.DisposableTextures.Remove(texture)) texture.Dispose();
+            base.Dispose();
+        }
+#endif
         private Vector2 lastMeasure;
 
         internal Vector2 MeasureText()

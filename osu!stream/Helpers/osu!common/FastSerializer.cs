@@ -234,6 +234,9 @@ namespace osum.Helpers
                         break;
 
                     default:
+#if MODERN
+                        throw new InvalidDataException("Unsupported object type");
+#else
                         Write((byte)ObjType.otherType);
                         BinaryFormatter b = new BinaryFormatter
                         {
@@ -242,6 +245,7 @@ namespace osum.Helpers
                         };
                         b.Serialize(BaseStream, obj);
                         break;
+#endif
                 } // switch
             } // if obj==null
         } // WriteObject
@@ -406,7 +410,11 @@ namespace osum.Helpers
                 case ObjType.charArrayType:
                     return ReadCharArray();
                 case ObjType.otherType:
+#if MODERN
+                    throw new InvalidDataException("Unsupported object type");
+#else
                     return DynamicDeserializer.Deserialize(BaseStream);
+#endif
                 default:
                     return null;
             }

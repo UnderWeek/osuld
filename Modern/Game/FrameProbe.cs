@@ -1,0 +1,32 @@
+using System;
+using System.Diagnostics;
+
+using osum;
+
+namespace Osuld;
+
+// Opt in with OSULD_PROFILE=1. Samples actual compositor callbacks, including
+// time spent waiting on the UI thread, GPU and display.
+internal static class FrameProbe
+{
+    private static readonly bool enabled = Environment.GetEnvironmentVariable("OSULD_PROFILE") == "1";
+    private static readonly double[] times = new double[120];
+    private static int index;
+    private static long last, bytes;
+    public static void Present(string backend)
+    {
+        if (!enabled) return;
+        long now = Stopwatch.GetTimestamp();
+        double elapsed = Stopwatch.GetElapsedTime(last, now).TotalMilliseconds;
+        last = now;
+        if (index == 0) bytes = GC.GetTotalAllocatedBytes();
+        if (elapsed < 10000) times[index++] = elapsed;
+        if (index < times.Length) return;
+        double total = 0;
+        foreach (var time in times) total += time;
+        Array.Sort(times);
+        Console.WriteLine($"{Director.CurrentOsuMode} {backend}: {index*1000/total:F1} fps, " +
+            $"p95 {times[113]:F1} ms, max {times[^1]:F1} ms, {(GC.GetTotalAllocatedBytes()-bytes) / index} B/frame");
+        index = 0;
+    }
+}

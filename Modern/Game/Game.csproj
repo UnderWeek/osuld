@@ -1,0 +1,32 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <DefineConstants>$(DefineConstants);OSUM;MODERN;RELEASE;MONO</DefineConstants>
+    <Legacy>../../osu!stream</Legacy>
+    <RootNamespace>osum</RootNamespace>
+    <AssemblyName>Osuld.Game</AssemblyName>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Avalonia" Version="$(AvaloniaVersion)" />
+    <PackageReference Include="Avalonia.Skia" Version="$(AvaloniaVersion)" />
+    <PackageReference Include="Avalonia.Themes.Fluent" Version="$(AvaloniaVersion)" />
+    <InternalsVisibleTo Include="Gameplay.Tests" />
+    <InternalsVisibleTo Include="Smoke" />
+    <ProjectReference Include="../Library/Library.csproj" />
+    <Compile Include="../../OpenTK/OpenTK/Math/*.cs;../../OpenTK/OpenTK/Graphics/Color4.cs" />
+    <Compile Include="$(Legacy)/GameBase.cs;$(Legacy)/Director.cs;$(Legacy)/Constants.cs;$(Legacy)/AssetManager/NativeAssetManager.cs;$(Legacy)/Audio/AudioEngine.cs;$(Legacy)/Audio/I*.cs;$(Legacy)/GameModes/**/*.cs;$(Legacy)/GameplayElements/**/*.cs;$(Legacy)/Helpers/**/*.cs;$(Legacy)/Input/InputManager.cs;$(Legacy)/Input/TrackingPoint.cs;$(Legacy)/Input/Sources/InputSource.cs;$(Legacy)/Libraries/NetLib/*.cs;$(Legacy)/Localisation/*.cs;$(Legacy)/Support/*.cs;$(Legacy)/UI/**/*.cs;$(Legacy)/Graphics/Sprites/*.cs;$(Legacy)/Graphics/Drawables/*.cs;$(Legacy)/Graphics/Primitives/*.cs;$(Legacy)/Graphics/Renderers/NativeTextRenderer.cs;$(Legacy)/Graphics/TextureManager*.cs;$(Legacy)/Graphics/SpriteSheetTexture.cs;$(Legacy)/Graphics/TouchBurster.cs;../Audio/*.cs"
+             Exclude="$(Legacy)/Helpers/ExtensionMethods.cs;$(Legacy)/GameModes/BeatmapPanel.cs;$(Legacy)/Helpers/Audio/*.cs;$(Legacy)/Helpers/osu!common/Aes*.cs;$(Legacy)/Helpers/osu!common/DynamicDeserializer.cs;$(Legacy)/GameModes/Store/InAppPurchaseManager.cs;$(Legacy)/GameModes/Store/StoreModeIphone.cs" />
+    <EmbeddedResource Include="$(Legacy)/Skins/Default/*.png;$(Legacy)/Skins/Default/*.ttf;$(Legacy)/Skins/Default/*.wav;$(Legacy)/Skins/Default/*.mp3;$(Legacy)/Skins/Default/*.m4a">
+      <LogicalName>Skins/Default/%(Filename)%(Extension)</LogicalName>
+      <WithCulture>false</WithCulture>
+    </EmbeddedResource>
+    <EmbeddedResource Include="$(Legacy)/Localisation/*.txt">
+      <LogicalName>Localisation/%(Filename)%(Extension)</LogicalName>
+      <WithCulture>false</WithCulture>
+    </EmbeddedResource>
+    <EmbeddedResource Include="$(Legacy)/Beatmaps/*.osf2">
+      <LogicalName>Beatmaps/%(Filename)%(Extension)</LogicalName>
+    </EmbeddedResource>
+  </ItemGroup>
+</Project>

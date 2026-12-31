@@ -168,7 +168,11 @@ namespace osum.GameModes.MainMenu
             Add(text);
             textSprites.Add(text);
 
+#if MODERN
+            text = new pText("Maps", 26, new Vector2(-43, 48), 1, true, Color4.White);
+#else
             text = new pSprite(TextureManager.Load(OsuTexture.menu_store), new Vector2(-43, 48));
+#endif
             text.Field = FieldTypes.StandardSnapCentre;
             text.Origin = OriginTypes.Centre;
             text.Rotation = -rotation_offset;
@@ -249,7 +253,14 @@ namespace osum.GameModes.MainMenu
             else if (sender == orange)
                 Director.ChangeMode(OsuMode.SongSelect);
             else if (sender == blue)
+#if MODERN
+            {
+                Osuld.LibraryBar.OpenOnEntry = true;
+                Director.ChangeMode(OsuMode.SongSelect);
+            }
+#else
                 Director.ChangeMode(OsuMode.Store);
+#endif
             else if (sender == pink)
             {
                 Director.ChangeMode(OsuMode.Options);

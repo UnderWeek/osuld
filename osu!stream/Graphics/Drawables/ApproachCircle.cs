@@ -45,8 +45,16 @@ namespace osum.Graphics.Drawables
         internal float Radius;
         internal float Width = 2 / 20f;
 
+#if MODERN
+        private static readonly SkiaSharp.SKPaint ring = new()
+        {
+            Style = SkiaSharp.SKPaintStyle.Stroke,
+            IsAntialias = true
+        };
+#else
         private GCHandle handle_vertices;
         private readonly IntPtr handle_vertices_pointer;
+#endif
 
         public ApproachCircle(Vector2 position, float radius, bool alwaysDraw, float drawDepth, Color4 colour)
         {
@@ -56,6 +64,20 @@ namespace osum.Graphics.Drawables
             Position = position;
             Radius = radius;
             Colour = colour;
+#if MODERN
+        }
+
+        public override bool Draw()
+        {
+            if (!base.Draw() || Scale.X <= 0) return false;
+            Color4 c = AlphaAppliedColour;
+            ring.Color = GL.Tint(c.R, c.G, c.B, c.A);
+            ring.BlendMode = GL.Blend;
+            ring.StrokeWidth = Width * FieldScale.X / Scale.X;
+            GL.Canvas.DrawCircle(FieldPosition.X, FieldPosition.Y, Radius * FieldScale.X, ring);
+            return true;
+        }
+#else
             parts = GameBase.IsSlowDevice ? 36 : 48;
 
 
@@ -144,5 +166,6 @@ namespace osum.Graphics.Drawables
 
             return false;
         }
+#endif
     }
 }

@@ -146,6 +146,17 @@ namespace osum.Helpers
             Time = (int)Math.Round(time * 1000);
             ModeTime = (int)Math.Round(modeTime * 1000);
 
+#if MODERN
+            if (AudioTimeSource is GameplayElements.BeatmapClock beatmapClock)
+            {
+                beatmapClock.Advance(elapsed);
+                currentFrameAudioTime = beatmapClock.CurrentTime;
+                // The modern audio backend reports playback position in seconds
+                // for every codec. Only the player's calibration offset applies.
+                AudioTime = AudioTimeInputAdjust = (int)Math.Round(currentFrameAudioTime * 1000) - USER_OFFSET;
+                return;
+            }
+#endif
             int offset = AudioEngine.Music == null ? 0 : (AudioEngine.Music.LastLoaded != null && AudioEngine.Music.LastLoaded.Contains("mp3") ? UNIVERSAL_OFFSET_MP3 : UNIVERSAL_OFFSET_M4A) - USER_OFFSET;
 
             if (AudioTimeSource.IsElapsing)

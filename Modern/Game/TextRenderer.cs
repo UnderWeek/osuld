@@ -1,0 +1,81 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using OpenTK;
+using OpenTK.Graphics;
+using OpenTK.Graphics.OpenGL;
+using osum.AssetManager;
+using SkiaSharp;
+
+namespace osum.Graphics.Renderers;
+
+internal sealed class NativeTextRendererDesktop : NativeTextRenderer
+{
+    private static readonly SKTypeface medium = Face("Medium");
+    private static readonly SKTypeface heavy = Face("CondensedExtraBold");
+
+    private static SKTypeface Face(string style)
+    {
+        using var stream = NativeAssetManager.Instance.GetFileStream($"Skins/Default/Futura-{style}.ttf");
+        return SKTypeface.FromStream(stream) ?? SKTypeface.Default;
+    }
+
+    internal override pTexture CreateText(string text, float size, Vector2 bounds, Color4 colour,
+        bool shadow, bool bold, bool underline, TextAlignment alignment, bool forceAa,
+        out Vector2 measured, Color4 background, Color4 border, int borderWidth, bool measureOnly, string fontFace)
+    {
+        text ??= "";
+        using var paint = new SKPaint
+        {
+            Typeface = bold ? heavy : medium, TextSize = Math.Clamp(size * .96f, 1, 512),
+            Color = GL.Tint(colour.R, colour.G, colour.B, colour.A), IsAntialias = true
+        };
+        // Original Futura files don't contain glyphs for every localisation.
+        using var fallback = paint.ContainsGlyphs(text.Replace("\n","")) ? null :
+            SKFontManager.Default.MatchCharacter(text.FirstOrDefault(c => c > 127));
+        if (fallback != null) paint.Typeface = fallback;
+
+        int maxWidth = Math.Clamp((int)(bounds.X > 0 ? bounds.X : GameBase.NativeSize.Width), 1, 8192);
+        if (alignment == TextAlignment.LeftFixed && paint.MeasureText(text) > maxWidth - 2)
+        {
+            int n = (int)paint.BreakText(text, maxWidth - 2 - paint.MeasureText("…"));
+            n = Math.Clamp(n, 0, text.Length);
+            if (n > 0 && char.IsHighSurrogate(text[n-1])) n--;
+            text = text[..n] + "…";
+        }
+        var lines = new List<string>();
+        foreach (var line in text.Replace("\r", "").Split('\n'))
+        {
+            string remaining = line;
+            while (paint.MeasureText(remaining) > maxWidth && remaining.Length > 1)
+            {
+                int n = (int)paint.BreakText(remaining, maxWidth);
+                n = Math.Clamp(n, 1, remaining.Length - 1);
+                int space = remaining.LastIndexOf(' ', n);
+                if (space > 0) n = space;
+                lines.Add(remaining[..n]);
+                remaining = remaining[n..].TrimStart();
+                if (lines.Count >= 128) break;
+            }
+            lines.Add(remaining);
+            if (lines.Count >= 128) break;
+        }
+        var metrics = paint.FontMetrics;
+        float step = metrics.Descent - metrics.Ascent + metrics.Leading;
+        int w = Math.Clamp((int)Math.Ceiling(lines.Max(s => paint.MeasureText(s))) + 2, 1, maxWidth);
+        int h = Math.Clamp((int)Math.Ceiling(step * lines.Count), 1, 4096);
+        measured = new Vector2(w, h);
+        if (measureOnly) return null;
+        using var surface = SKSurface.Create(new SKImageInfo(w, h));
+        surface.Canvas.Clear(SKColors.Transparent);
+        float y = -metrics.Ascent;
+        foreach (var line in lines)
+        {
+            float spare = w - paint.MeasureText(line);
+            float x = alignment == TextAlignment.Centre ? spare/2 : alignment == TextAlignment.Right ? spare : 1;
+            surface.Canvas.DrawText(line, x, y, paint);
+            y += step;
+        }
+        return pTexture.FromImage(surface.Snapshot());
+    }
+}

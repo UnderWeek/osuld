@@ -38,6 +38,9 @@ using OpenTK.Graphics;
 using osum.GameplayElements;
 using osum.Graphics.Sprites;
 using osum.Helpers;
+#if MODERN
+using SkiaSharp;
+#endif
 
 namespace osum.GameModes.Play.Components
 {
@@ -48,6 +51,14 @@ namespace osum.GameModes.Play.Components
     internal class PlayfieldBackground : pDrawable
     {
         private const int line_count = 5;
+#if MODERN
+        private readonly SKPath stripes = new();
+        private readonly SKPaint stripePaint = new() { BlendMode = SKBlendMode.Plus };
+        private readonly SKPaint gradientPaint = new();
+        private SKColor gradientColour;
+        private int gradientHeight;
+        private SKImage settledBackground;
+#else
 #if !NO_PIN_SUPPORT
         private readonly float[] vertices;
         private readonly float[] colours;
@@ -57,6 +68,7 @@ namespace osum.GameModes.Play.Components
 #endif
         private readonly IntPtr handle_vertices_pointer;
         private readonly IntPtr handle_colours_pointer;
+#endif
 
         internal static Color4 COLOUR_INTRO = new Color4(25, 25, 25, 255);
         internal static Color4 COLOUR_EASY = new Color4(90, 135, 42, 255);
@@ -71,6 +83,7 @@ namespace osum.GameModes.Play.Components
 
         public PlayfieldBackground()
         {
+#if !MODERN
 #if !NO_PIN_SUPPORT
             vertices = new float[(line_count + 1) * 4 * 2];
             colours = new float[(line_count + 1) * 4 * 4];
@@ -84,6 +97,7 @@ namespace osum.GameModes.Play.Components
 #else
             handle_vertices_pointer = Marshal.AllocHGlobal((line_count + 1) * 4 * 2 * sizeof(float) );
             handle_colours_pointer = Marshal.AllocHGlobal((line_count + 1) * 4 * 4 * sizeof(float) );
+#endif
 #endif
 
             initialize();
@@ -105,6 +119,7 @@ namespace osum.GameModes.Play.Components
         {
             lineWidth = GameBase.NativeSize.Width * 0.2f;
 
+#if !MODERN
             float left = 0;
             float right = GameBase.NativeSize.Width;
             float top = 0;
@@ -125,6 +140,7 @@ namespace osum.GameModes.Play.Components
             vertices[j++] = left;
             vertices[j++] = bottom;
 
+#endif
             //diagonal lines
 
             calculateDiagonals();
@@ -132,6 +148,22 @@ namespace osum.GameModes.Play.Components
 
         private void calculateDiagonals()
         {
+#if MODERN
+            // All bands share one solid colour and blend mode. Reuse the path
+            // until the scroll position or viewport changes.
+            settledBackground?.Dispose();
+            settledBackground = null;
+            stripes.Rewind();
+            float offset = curentXOffset * GameBase.BaseToNativeRatio - lineWidth;
+            for (int i = 0; i < line_count; i++, offset += lineWidth * 2)
+            {
+                stripes.MoveTo(offset, 0);
+                stripes.LineTo(offset + lineWidth, 0);
+                stripes.LineTo(0, offset + lineWidth);
+                stripes.LineTo(0, offset);
+                stripes.Close();
+            }
+#else
             int j = 8;
 
             float diagonalY = curentXOffset * GameBase.BaseToNativeRatio - lineWidth;
@@ -157,10 +189,17 @@ namespace osum.GameModes.Play.Components
                 diagonalY += lineWidth * 2;
                 diagonalX += lineWidth * 2;
             }
+#endif
         }
 
         public override void Dispose()
         {
+#if MODERN
+            settledBackground?.Dispose();
+            gradientPaint.Dispose();
+            stripePaint.Dispose();
+            stripes.Dispose();
+#else
 #if !NO_PIN_SUPPORT
             if (handle_vertices.IsAllocated)
             {
@@ -174,6 +213,7 @@ namespace osum.GameModes.Play.Components
                 Marshal.FreeHGlobal(handle_vertices_pointer);
                 handle_colours_pointer = IntPtr.Zero;
             }
+#endif
 #endif
             GameBase.OnScreenLayoutChanged -= initialize;
 
@@ -208,6 +248,7 @@ namespace osum.GameModes.Play.Components
                 if (Math.Abs(Velocity) < 0.01f) Velocity = 0;
             }
 
+#if !MODERN
 #if NO_PIN_SUPPORT
                 float* colours = (float*)handle_colours_pointer;
 #endif
@@ -233,12 +274,49 @@ namespace osum.GameModes.Play.Components
                     colours[i * 4 + 3] = col.A;
                 }
             }
+#endif
         }
 
         public override bool Draw()
         {
             if (!base.Draw()) return false;
 
+#if MODERN
+            var colour = AlphaAppliedColour;
+            var top = GL.Tint(colour.R, colour.G, colour.B, colour.A);
+            int height = GameBase.NativeSize.Height;
+            if (gradientHeight != height || gradientColour != top)
+            {
+                settledBackground?.Dispose();
+                settledBackground = null;
+                var shade = ColourHelper.Darken(colour, 0.85f);
+                var bottom = GL.Tint(shade.R, shade.G, shade.B, shade.A);
+                using var gradient = SKShader.CreateLinearGradient(SKPoint.Empty, new SKPoint(0, height),
+                    new[] { top, bottom }, SKShaderTileMode.Clamp);
+                gradientPaint.Shader = gradient;
+                stripePaint.Color = bottom;
+                gradientColour = top;
+                gradientHeight = height;
+            }
+            // The background is static for most of a song. Rasterize that
+            // state once, while keeping transitions and stream changes live.
+            int width = GameBase.NativeSize.Width;
+            if (settledBackground == null && Velocity == 0 && Transformations.Count == 0 &&
+                SpriteManager.UniversalDim == 0 && top.Alpha == 255)
+            {
+                using var surface = SKSurface.Create(new SKImageInfo(width, height));
+                surface.Canvas.DrawRect(0, 0, width, height, gradientPaint);
+                surface.Canvas.DrawPath(stripes, stripePaint);
+                settledBackground = surface.Snapshot();
+            }
+            if (settledBackground != null)
+                GL.Canvas.DrawImage(settledBackground, 0, 0);
+            else
+            {
+                GL.Canvas.DrawRect(0, 0, width, height, gradientPaint);
+                GL.Canvas.DrawPath(stripes, stripePaint);
+            }
+#else
             SpriteManager.TexturesEnabled = false;
 
             GL.EnableClientState(ArrayCap.ColorArray);
@@ -259,6 +337,7 @@ namespace osum.GameModes.Play.Components
                 GL.DrawArrays(BeginMode.TriangleFan, (i + 1) * 4, 4);
 
             GL.DisableClientState(ArrayCap.ColorArray);
+#endif
 
             return true;
         }

@@ -1,0 +1,6 @@
+<Project>
+  <PropertyGroup>
+    <AvaloniaVersion>11.3.24</AvaloniaVersion>
+    <LangVersion>latest</LangVersion>
+  </PropertyGroup>
+</Project>

@@ -1,0 +1,228 @@
+using System.Globalization;
+using Osuld;
+using Osuld.Library;
+using osum;
+using osum.Audio;
+using osum.GameModes.Play;
+using osum.GameplayElements;
+using osum.GameplayElements.Beatmaps;
+using osum.GameplayElements.HitObjects.Osu;
+using osum.Graphics;
+using osum.Graphics.Sprites;
+using osum.Helpers;
+using osum.Input;
+using OpenTK.Graphics.OpenGL;
+using SkiaSharp;
+
+if (args.Contains("--benchmark"))
+{
+    await Benchmark.Run();
+    return;
+}
+
+static void Check(bool success, string name)
+{
+    if (!success) throw new Exception(name);
+}
+
+CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo("ru-RU");
+
+foreach (var (ar, expected) in new (float, int)[]
+         { (0, 1800), (2.5f, 1500), (5, 1200), (9, 600), (9.5f, 525), (10, 450) })
+{
+    var profile = new StandardDifficulty(ar, 5, 5, 5);
+    Check(profile.Preempt == expected && profile.FadeIn == 400, $"AR {ar}");
+}
+
+const string mapText = """
+    osu file format v14
+
+    [General]
+    AudioFilename: silence.ogg
+    Mode: 0
+
+    [Metadata]
+    Title: Test
+    Version: Test
+
+    [Difficulty]
+    ApproachRate:9.5
+    OverallDifficulty:7.5
+    CircleSize:4.5
+    HPDrainRate:5.5
+    SliderMultiplier:1.4
+    SliderTickRate:2
+
+    [TimingPoints]
+    0,500,4,1,0,85,1,0
+    500,-50,4,2,0,60,0,0
+    2000,400,4,1,0,85,1,0
+    3000,NaN,4,2,0,60,0,0
+
+    [HitObjects]
+    256,192,0,1,0,0:0:0:0:
+    100,200,500,6,0,L|380:200,2,280,2|8,1:2|2:1,0:0:0:0:
+    100,200,2000,2,0,P|170:150|240:200,1,140
+    100,200,3000,2,0,B|170:150|240:200,1,140
+    256,192,4000,8,0,5000
+    """;
+
+static StandardBeatmap Read(string text) => StandardBeatmap.Read(new StringReader(text));
+var map = Read(mapText);
+Check(Read(mapText.Replace("0,500,4", "0,0.1,4")).Timing[0].beatLength == 6, "Minimum red beat length");
+Check(map.Difficulty is { ApproachRate: 9.5f, OverallDifficulty: 7.5f, DrainRate: 5.5f, CircleSize: 4.5f }, "Decimal settings");
+Check(map.Difficulty is { Great: 35, Ok: 80, Meh: 125 }, "OD hit windows");
+Check(Read(mapText.Replace("ApproachRate:9.5", "")).Difficulty.Preempt == 825, "Fallback to OD");
+Check(map.Notes[1].Slider is { Velocity: 560, TickDistance: 140, Spans: 2 } && map.Notes[1].EndTime == 1500, "Inherited SV");
+Check(map.Notes[1].Slider.Sounds.Count == 3 && map.Notes[1].Slider.Samples.Count == 3, "Missing slider edges");
+Check(map.Notes[2].Slider is { Velocity: 350, TickDistance: 70 }, "Timing point resets SV");
+Check(double.IsPositiveInfinity(map.Notes[3].Slider.TickDistance), "Disabled ticks");
+var legacy = Read(mapText.Replace("format v14", "format v4"));
+Check(legacy.Notes[0].Time == 24 && legacy.Timing[0].offset == 24 && legacy.Notes[1].Slider.TickDistance == 70,
+    "Pre-v5 offset and pre-v8 tick spacing");
+
+var track = new MockTrack();
+var clock = new BeatmapClock(track, 500);
+clock.Play();
+clock.Advance(0.25);
+clock.Pause();
+clock.Advance(1);
+Check(clock.CurrentTime == -0.25 && !track.IsElapsing, "Lead-in pause");
+clock.Play();
+clock.Advance(0.25);
+Check(track.IsElapsing && clock.CurrentTime == 0, "Lead-in start");
+track.Position = 1.5;
+clock.Advance(1.5);
+clock.Pause();
+clock.Advance(1);
+Check(clock.CurrentTime == 1.5 && !track.IsElapsing, "Playback pause");
+clock.Play();
+track.Stop();
+clock.Advance(0.25);
+Check(clock.IsElapsing && clock.CurrentTime == 1.75, "Final judgement past EOF");
+
+// Exercise the actual index -> Beatmap -> hit object -> approach animation path.
+string dir = Directory.CreateTempSubdirectory("osuld-gameplay-").FullName;
+try
+{
+    File.WriteAllText(Path.Join(dir, "test.osu"), mapText);
+    File.WriteAllBytes(Path.Join(dir, "silence.ogg"), [0]); // No decoder or audio device needed.
+    var entry = (await MapIndex.ScanAsync(MapSource.Local, dir, Path.Join(dir, "cache"))).Single();
+    _ = new Assets();
+    GameBase.SpriteResolution = GameBase.SpriteSheetResolution = 960;
+    GameBase.SpriteToBaseRatio = 2f / 3;
+    TextureManager.Initialize();
+    using var beatmap = new Beatmap(entry);
+    using var manager = new HitObjectManager(beatmap);
+    Player.Difficulty = Difficulty.Normal;
+    manager.LoadFile();
+    manager.SetActiveStream();
+    Check(manager.IsLowestStream && manager.IsHighestStream, "Fixed difficulty");
+    Check(entry.ApproachRate == map.Difficulty.ApproachRate && manager.AudioLeadIn == 525, "Picker AR and lead-in");
+    var objects = manager.ActiveStreamObjects;
+    Check(objects.Count == 5 && objects[4] is Spinner { EndTime: 5000 }, "Object count and spinner");
+    Check(objects[1] is Slider { EndTime: 1500 } and not HoldCircle, "Repeating slider");
+    var circle = (HitCircle)objects[0];
+    var approach = circle.SpriteApproachCircle.Transformations.Single(t => t.Type == TransformationType.Scale);
+    Check(approach.StartTime == -525 && approach.EndTime == 0, "Approach animation");
+    Check(Math.Abs(DifficultyManager.HitObjectRadiusSolidGamefieldHittable - map.Difficulty.Radius) < 0.001, "Hit radius");
+    manager.sliderTrackRenderer = new osum.Graphics.Renderers.SliderTrackRenderer();
+    GameBase.NativeSize = new System.Drawing.Size(640, 480);
+    GameBase.BaseSizeFixedWidth.Y = 480;
+    GameBase.SpriteToNativeRatio = 2f / 3;
+    GameBase.BaseToNativeRatio = GameBase.BaseToNativeRatioAligned = 1;
+    using var bitmap = new SKBitmap(640, 480);
+    using var canvas = new SKCanvas(bitmap);
+    GL.Canvas = canvas;
+    Player.Autoplay = true;
+    track.Play();
+    Clock.AudioTimeSource = track;
+    int judged = 0;
+    manager.OnScoreChanged += (change, _) =>
+    {
+        if ((change & ScoreChange.HitValuesOnly) != 0) judged++;
+    };
+    for (int ms = -525; ms <= 5300; ms += 5)
+    {
+        track.Position = ms / 1000d;
+        Clock.UpdateCustom(0.005);
+        manager.Update();
+        if (ms is -100 or 750 or 2200 or 3200 or 4500)
+        {
+            canvas.Clear(SKColors.Transparent);
+            manager.Draw();
+            if (ms == -100) Check(bitmap.GetPixel(256, 192).Alpha > 0, "Rendered hit circle");
+            if (ms == 750) Check(bitmap.GetPixel(300, 200).Alpha > 0, "Rendered slider path");
+        }
+    }
+    Check(manager.AllNotesHit && judged == objects.Count, "Autoplay completes every object");
+    // Retired judgement markers must remain visible, without keeping a
+    // rectangle and its input handlers alive for every hit in a long song.
+    using (var hud = new osum.GameModes.Play.Components.ProgressDisplay())
+    {
+        for (int i = 1; i <= 800; i++)
+        {
+            Clock.UpdateCustom(0.04);
+            hud.SetProgress(i / 1000f, i % 2 == 0 ? ScoreChange.Hit100 : ScoreChange.Hit300);
+            hud.Update();
+        }
+        Clock.UpdateCustom(1.1);
+        hud.Update();
+        Check(hud.Sprites.Count == 2, "Bounded judgement history");
+        canvas.Clear(SKColors.Transparent);
+        hud.Draw();
+        var retired = bitmap.GetPixel(75, 478);
+        Check(retired.Red > 0 || retired.Green > 0, "Retired judgement stays visible");
+    }
+    GL.Canvas = null;
+
+    // Check an actual hit near the edge of the OD window and the CS hitbox.
+    Player.Autoplay = false;
+    using var manual = new HitObjectManager(beatmap);
+    manual.LoadFile();
+    manual.SetActiveStream();
+    track.Position = 0.034;
+    Clock.UpdateCustom(0.005);
+    manual.Update();
+    Check(!manual.HandlePressAt(new TrackingPoint(new System.Drawing.PointF(291, 192))), "Outside CS radius");
+    Check(manual.HandlePressAt(new TrackingPoint(new System.Drawing.PointF(290, 192))), "Inside CS radius");
+    Check(manual.ActiveStreamObjects[0].hitValue == ScoreChange.Hit300, "OD 7.5 gives a 300 at +34 ms");
+    var assembly = typeof(Assets).Assembly;
+    int bundles = 0;
+    foreach (string resource in assembly.GetManifestResourceNames().Where(s => s.EndsWith(".osf2")))
+    {
+        string file = Path.Join(dir, Path.GetFileName(resource));
+        using (var raw = assembly.GetManifestResourceStream(resource))
+        using (var target = File.Create(file))
+            raw.CopyTo(target);
+        using var classic = new Beatmap(file);
+        using var classicManager = new HitObjectManager(classic);
+        classicManager.LoadFile();
+        classicManager.SetActiveStream();
+        Check(classicManager.ActiveStreamObjects.Count > 0, "Stream difficulty: " + resource);
+        bundles++;
+    }
+    Check(bundles > 0, "Packaged beatmaps");
+    Check(DifficultyManager.PreEmpt == 1000 && DifficultyManager.HitWindow300 == 44, "Stream defaults restored");
+}
+finally
+{
+    Directory.Delete(dir, true);
+}
+
+Console.WriteLine("Gameplay tests passed.");
+
+sealed class MockTrack : BackgroundAudioPlayer
+{
+    public double Position;
+    private bool playing;
+    public override double CurrentTime => Position;
+    public override bool IsElapsing => playing;
+    public override float CurrentPower => 0;
+    public override bool Play() => playing = true;
+    public override bool Pause() { playing = false; return true; }
+    public override bool Stop(bool reset = true) => Pause();
+    public override bool Unload() => true;
+    public override void Update() { }
+    protected override void updateVolume() { }
+}

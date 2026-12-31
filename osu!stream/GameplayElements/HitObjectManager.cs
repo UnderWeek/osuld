@@ -326,6 +326,10 @@ namespace osum.GameplayElements
                 diffObjects = new pList<HitObject> { UseBackwardsSearch = true, InsertAfterOnEqual = true };
                 StreamHitObjects[diffIndex] = diffObjects;
                 streamSpriteManagers[diffIndex] = new SpriteManager { ForwardPlayOptimisedAdd = true };
+                // Input is judged by HitObjectManager, not the individual note,
+                // trail and numeral sprites. Avoid dispatching every mouse move
+                // to hundreds of passive sprites, especially at high poll rates.
+                if (DifficultyManager.IsStandard) streamSpriteManagers[diffIndex].UnbindAllEvents();
             }
 
             diffObjects.AddInPlace(h);
@@ -397,7 +401,9 @@ namespace osum.GameplayElements
 
         public bool AllowSpinnerOptimisation;
 
-        public void Update()
+        public void Update() => Update(true);
+
+        internal void Update(bool score)
         {
             AllowSpinnerOptimisation = false;
 
@@ -413,11 +419,19 @@ namespace osum.GameplayElements
             ActiveObject = null;
             NextObject = null;
 
+            int lookAhead = DifficultyManager.IsStandard ? DifficultyManager.PreEmpt : 4000;
+            bool judge = score && Clock.AudioTimeSource.IsElapsing;
             for (int i = ProcessFrom; i < activeObjects.Count; i++)
             {
                 HitObject h = activeObjects[i];
 
                 int hitObjectNow = h.ClockingNow;
+                if (h.StartTime > hitObjectNow + lookAhead && !h.IsVisible)
+                {
+                    if (NextObject == null && !h.IsHit) NextObject = h;
+                    ProcessTo = i - 1;
+                    break;
+                }
 
                 if (h.IsVisible || !h.IsHit)
                 {
@@ -434,10 +448,12 @@ namespace osum.GameplayElements
                     if (!AllowSpinnerOptimisation)
                         AllowSpinnerOptimisation |= h is Spinner && h.Sprites[0].Alpha == 1;
 
-                    if (Player.Autoplay && !h.IsHit && hitObjectNow >= h.StartTime)
-                        TriggerScoreChange(h.Hit(), h);
-                    if (Clock.AudioTimeSource.IsElapsing)
-                        TriggerScoreChange(h.CheckScoring(), h);
+                    if (judge)
+                    {
+                        if (Player.Autoplay && !h.IsHit && hitObjectNow >= h.StartTime)
+                            TriggerScoreChange(h.Hit(), h, i);
+                        TriggerScoreChange(h.CheckScoring(), h, i);
+                    }
 
                     if (lowestActiveObject < 0)
                         lowestActiveObject = i;
@@ -446,12 +462,6 @@ namespace osum.GameplayElements
                 {
                     if (h is Slider s && s.EndTime < hitObjectNow)
                         s.DisposePathTexture();
-                }
-
-                if (h.StartTime > hitObjectNow + 4000 && !h.IsVisible)
-                {
-                    ProcessTo = i;
-                    break; //stop processing after a decent amount of leeway...
                 }
             }
 
@@ -484,7 +494,11 @@ namespace osum.GameplayElements
                 if (objects == null) return false;
                 if (objects.Count == 0) return true;
 
-                return objects[objects.Count - 1].IsHit;
+                if (!objects[objects.Count - 1].IsHit) return false;
+                // A long slider or spinner can extend past the last object.
+                for (int i = ProcessFrom; i < objects.Count - 1; i++)
+                    if (!objects[i].IsHit) return false;
+                return true;
             }
         }
 
@@ -492,8 +506,9 @@ namespace osum.GameplayElements
         /// Finds an object at the specified window-space location.
         /// </summary>
         /// <returns>Found object, null on no object found.</returns>
-        internal HitObject FindObjectAt(TrackingPoint tracking)
+        private HitObject FindObjectAt(TrackingPoint tracking, out int index)
         {
+            index = -1;
             List<HitObject> objects = ActiveStreamObjects;
 
             if (objects == null) return null;
@@ -502,7 +517,10 @@ namespace osum.GameplayElements
             {
                 HitObject h = objects[i];
                 if (h.HitTestInitial(tracking))
+                {
+                    index = i;
                     return h;
+                }
             }
 
             return null;
@@ -510,16 +528,12 @@ namespace osum.GameplayElements
 
         internal bool HandlePressAt(TrackingPoint point)
         {
-            HitObject found = FindObjectAt(point);
+            HitObject found = FindObjectAt(point, out int index);
 
             if (found == null) return false;
 
             if (Clock.AudioTime < found.StartTime - DifficultyManager.HitWindow300)
             {
-                List<HitObject> objects = ActiveStreamObjects;
-
-                int index = objects.IndexOf(found);
-
                 if (index > 0)
                 {
                     //check last hitObject has been hit already and isn't still active
@@ -532,7 +546,7 @@ namespace osum.GameplayElements
                 }
             }
 
-            TriggerScoreChange(found.Hit(), found);
+            TriggerScoreChange(found.Hit(), found, index);
             return true;
         }
 
@@ -549,7 +563,7 @@ namespace osum.GameplayElements
         public HitObject ActiveObject;
         public HitObject NextObject;
 
-        private void TriggerScoreChange(ScoreChange change, HitObject hitObject)
+        private void TriggerScoreChange(ScoreChange change, HitObject hitObject, int index)
         {
             if (change == ScoreChange.Ignore) return;
 
@@ -562,7 +576,6 @@ namespace osum.GameplayElements
 
                 List<HitObject> objects = ActiveStreamObjects;
 
-                int index = objects.IndexOf(hitObject);
                 int count = objects.Count;
 
                 bool multitouchSameEndTime = hitObject.connectedObject != null && Math.Abs(hitObject.connectedObject.EndTime - hitObject.EndTime) < 10;
@@ -599,9 +612,9 @@ namespace osum.GameplayElements
             ComboScoreCounts[ScoreChange.Hit300] = 0;
         }
 
-        public virtual bool IsLowestStream => ActiveStream == Difficulty.Easy || ActiveStream == Difficulty.Expert;
+        public virtual bool IsLowestStream => DifficultyManager.IsStandard || ActiveStream == Difficulty.Easy || ActiveStream == Difficulty.Expert;
 
-        public virtual bool IsHighestStream => ActiveStream == Difficulty.Hard || ActiveStream == Difficulty.Expert; //todo: support easy mode
+        public virtual bool IsHighestStream => DifficultyManager.IsStandard || ActiveStream == Difficulty.Hard || ActiveStream == Difficulty.Expert; //todo: support easy mode
 
         internal void StopAllSounds()
         {

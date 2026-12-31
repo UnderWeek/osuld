@@ -29,6 +29,9 @@ namespace osum.GameModes.MainMenu
 
             newsLight.Bypass = true;
 
+#if MODERN
+            HasNews = false;
+#else
             string lastRead = GameBase.Config.GetValue("NewsLastRead", string.Empty);
             string lastRetrieved = GameBase.Config.GetValue("NewsLastRetrieved", string.Empty);
 
@@ -38,6 +41,7 @@ namespace osum.GameModes.MainMenu
             StringNetRequest nr = new StringNetRequest(@"https://osustream.com/misc/news.php?v=2");
             nr.onFinish += newsCheck_onFinish;
             NetManager.AddRequest(nr);
+#endif
         }
 
         private void newsButton_OnClick(object sender, EventArgs e)

@@ -307,7 +307,9 @@ namespace osum.GameplayElements.HitObjects.Osu
 
             //tick calculations
             double tickCount = PathLength / TickDistance;
-            int actualTickCount = (int)Math.Ceiling(Math.Round(tickCount, 1)) - 1;
+            int actualTickCount = DifficultyManager.IsStandard
+                ? (int)Math.Floor((PathLength - Velocity * 0.01) / TickDistance)
+                : (int)Math.Ceiling(Math.Round(tickCount, 1)) - 1;
 
             double tickNumber = 0;
             while (++tickNumber <= actualTickCount)
@@ -376,6 +378,7 @@ namespace osum.GameplayElements.HitObjects.Osu
                     break;
                 case CurveTypes.Catmull:
                     smoothPoints = pMathHelper.CreateCatmull(controlPoints, 10);
+                    if (DifficultyManager.IsStandard) smoothPoints.Add(controlPoints[controlPoints.Count - 1]);
                     break;
                 case CurveTypes.Linear:
                     smoothPoints = pMathHelper.CreateLinear(controlPoints, 10);
@@ -404,7 +407,7 @@ namespace osum.GameplayElements.HitObjects.Osu
                     pMathHelper.CircleThroughPoints(A, B, C, out centre, out radius, out t_initial, out t_final);
 
                     double curveLength = Math.Abs((t_final - t_initial) * radius);
-                    int _segments = (int)(curveLength * 0.125f);
+                    int _segments = Math.Max(2, Math.Min(4096, (int)(curveLength * 0.125f)));
 
                     smoothPoints = new List<Vector2>();
 
@@ -414,6 +417,7 @@ namespace osum.GameplayElements.HitObjects.Osu
                         double t = t_final * progress + t_initial * (1 - progress);
                         smoothPoints.Add(pMathHelper.CirclePoint(centre, radius, t));
                     }
+                    if (DifficultyManager.IsStandard) smoothPoints.Add(C);
 
                     break;
             }
@@ -423,12 +427,13 @@ namespace osum.GameplayElements.HitObjects.Osu
 
             for (int i = 1; i < smoothPoints.Count; i++)
             {
+                if (smoothPoints[i - 1] == smoothPoints[i]) continue;
                 Line l = new Line(smoothPoints[i - 1], smoothPoints[i]);
                 drawableSegments.Add(l);
 
                 float lineLength = l.rho;
 
-                if (lineLength + currentLength > PathLength || i + 1 == smoothPoints.Count)
+                if (lineLength + currentLength >= PathLength || i + 1 == smoothPoints.Count)
                 {
                     l.p2 = l.p1 + (l.p2 - l.p1) * (float)(PathLength - currentLength) / lineLength;
                     l.Recalc();
@@ -441,7 +446,9 @@ namespace osum.GameplayElements.HitObjects.Osu
                 cumulativeLengths.Add(currentLength);
             }
 
-            EndTime = StartTime + (int)(1000 * PathLength / Velocity * RepeatCount);
+            if (drawableSegments.Count == 0)
+                throw new ArgumentException("Slider path contains no non-zero segments.");
+            EndTime = StartTime + Math.Max(1, (int)(1000 * PathLength / Velocity * RepeatCount));
         }
 
         /// <summary>
@@ -477,7 +484,7 @@ namespace osum.GameplayElements.HitObjects.Osu
         private void CalculateSnakingTimes()
         {
             // time this slider wants to snake at
-            int DesiredTime = (int)(PathLength * DifficultyManager.SnakeSpeedInverse);
+            int DesiredTime = Math.Max(1, (int)(PathLength * DifficultyManager.SnakeSpeedInverse));
 
             // time our difficulty allows for const speed snaking
             int AllowedTime = DifficultyManager.SnakeStart - DifficultyManager.SnakeEndDesired;
@@ -545,7 +552,9 @@ namespace osum.GameplayElements.HitObjects.Osu
 
                 drawableSegments.ForEach(d => { d.Move(d.p1 + change, d.p2 + change); });
 
-                HitCircleStart.Position = value;
+                // The head shares its sprites with the slider. Their positions
+                // already moved in base.Position, so update only its hit-test point.
+                HitCircleStart.SetSliderHeadPosition(value);
             }
         }
 
@@ -569,7 +578,7 @@ namespace osum.GameplayElements.HitObjects.Osu
                 return startCircleChange;
 
             //triggered on the first hit
-            if (startCircleChange > 0)
+            if (startCircleChange > ScoreChange.Miss)
             {
                 switch (startCircleChange)
                 {
@@ -634,7 +643,15 @@ namespace osum.GameplayElements.HitObjects.Osu
         internal override ScoreChange CheckScoring()
         {
             if (!HitCircleStart.IsHit)
+            {
+                if (DifficultyManager.IsStandard && !Player.Autoplay &&
+                    Clock.AudioTimeInputAdjust >= Math.Min(EndTime, StartTime + DifficultyManager.HitWindow50))
+                {
+                    HitCircleStart.IsHit = true;
+                    return ScoreChange.MissMinor;
+                }
                 base.CheckScoring();
+            }
 
             if (IsEndHit || Clock.AudioTimeInputAdjust < StartTime)
                 return ScoreChange.Ignore;
@@ -1140,6 +1157,10 @@ namespace osum.GameplayElements.HitObjects.Osu
             foreach (pDrawable p in spriteCollectionEnd)
                 p.Position = SnakingEndPosition;
 
+#if MODERN
+            m_HitObjectManager.sliderTrackRenderer.Draw(sliderBodyTexture.TextureGl, drawableSegments,
+                lastDrawnSegmentIndex, SnakingEndPosition, trackBounds, DifficultyManager.HitObjectRadiusGamefield, ColourIndex);
+#else
             Line prev = FirstSegmentIndex > 0 ? drawableSegments[FirstSegmentIndex - 1] : null;
             Line next = lastDrawnSegmentIndex + 1 < drawableSegments.Count ? drawableSegments[lastDrawnSegmentIndex + 1] : null;
 
@@ -1190,6 +1211,7 @@ namespace osum.GameplayElements.HitObjects.Osu
 
             m_HitObjectManager.sliderTrackRenderer.Draw(partialDrawable,
                 DifficultyManager.HitObjectRadiusGamefield, ColourIndex, prev, next);
+#endif
         }
 
         /// <summary>
@@ -1220,6 +1242,9 @@ namespace osum.GameplayElements.HitObjects.Osu
 #endif
             spriteSliderBody.Texture = sliderBodyTexture;
 
+#if MODERN
+
+#else
             sliderBodyTexture.BindFramebuffer();
             if (sliderBodyTexture.fboId >= 0)
             {
@@ -1236,6 +1261,7 @@ namespace osum.GameplayElements.HitObjects.Osu
 #endif
             }
 
+#endif
             spriteSliderBody.DrawWidth = trackBounds.Width;
             spriteSliderBody.DrawHeight = trackBounds.Height;
 

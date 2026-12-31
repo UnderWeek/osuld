@@ -46,7 +46,7 @@ namespace osum.GameModes.SongSelect
         {
             if (!instant && State != SelectState.SongSelect && State != SelectState.SongInfo) return;
 
-            if (Clock.ModeTime - lastDownTime > time_to_hover) return;
+            if (panel == null || (!instant && Clock.ModeTime - lastDownTime > time_to_hover)) return;
 
             cancelHoverPreview();
             cancelLockedHoverPreview();
@@ -71,6 +71,15 @@ namespace osum.GameModes.SongSelect
                 }
             }
 
+#if MODERN
+            if (panel.Beatmap.IsStandard)
+            {
+                State = SelectState.LoadingPreview;
+                if (!instant) AudioEngine.PlaySample(OsuSamples.MenuHit);
+                PrepareSelection(panel, instant);
+                return;
+            }
+#endif
             if (instant)
             {
                 if (AudioEngine.Music != null && (AudioEngine.Music.LastLoaded != panel.Beatmap.PackageIdentifier))
@@ -102,6 +111,9 @@ namespace osum.GameModes.SongSelect
             if (!AudioEngine.Music.IsElapsing)
                 playFromPreview();
 
+#if MODERN
+            Highlight(-1);
+#endif
             if (s_ModeButtonStream == null)
                 initializeDifficultySelection();
 
@@ -224,7 +236,12 @@ namespace osum.GameModes.SongSelect
             }
             else if (InputManager.PrimaryTrackingPoint.BasePosition.X / GameBase.BaseSizeFixedWidth.X > (GameBase.BaseSize.X - 214 * 2) / GameBase.BaseSize.X)
             {
+#if MODERN
+                if (bmi?.HighScore == null) GameBase.Notify("No local score yet.");
+                else Handle_ScoreInfoOnClick(sender, e);
+#else
                 Ranking_Show();
+#endif
             }
 #if !DIST
             else if (GameBase.Mapper)
@@ -237,7 +254,7 @@ namespace osum.GameModes.SongSelect
 
         private void Handle_ScoreInfoOnClick(object sender, EventArgs e)
         {
-            if (bmi.HighScore == null || bmi.HighScore.totalScore == 0)
+            if (bmi?.HighScore == null || bmi.HighScore.totalScore == 0)
                 return;
 
             AudioEngine.PlaySample(OsuSamples.MenuHit);
@@ -275,6 +292,17 @@ namespace osum.GameModes.SongSelect
 
             if (Player.Beatmap == null) return;
 
+#if MODERN
+            bool standard = Player.Beatmap.IsStandard;
+            s_ModeArrowLeft.Bypass = s_ModeArrowRight.Bypass = standard;
+            s_ModeButtonEasy.Bypass = s_ModeButtonExpert.Bypass = standard;
+            if (standard)
+            {
+                Player.Difficulty = Difficulty.Normal;
+                updateModeSelectionArrows(force || isNewDifficulty);
+                return;
+            }
+#endif
             MapPackage package = Player.Beatmap.Package;
 
             if (package == null) return;
@@ -372,6 +400,10 @@ namespace osum.GameModes.SongSelect
                     break;
             }
 
+#if MODERN
+            if (Player.Beatmap.Entry is { } entry)
+                text = $"{Shorten(entry.Version, 27)}   /   AR {entry.ApproachRate:0.##}";
+#endif
             s_ModeArrowLeft.Colour = hasPrevious ? Color4.White : Color4.DarkGray;
             s_ModeArrowRight.Colour = hasNext ? Color4.White : Color4.DarkGray;
 
@@ -424,6 +456,9 @@ namespace osum.GameModes.SongSelect
 
         private void leaveDifficultySelection(object sender, EventArgs args)
         {
+#if MODERN
+            previewGeneration++;
+#endif
             Player.Beatmap = null;
             bmi = null;
 

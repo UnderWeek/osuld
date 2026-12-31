@@ -1,0 +1,37 @@
+<Project>
+  <!-- Import this in the executable, not the shared game library. -->
+  <Choose>
+    <When Condition="$(TargetFramework.Contains('-ios'))">
+      <ItemGroup>
+        <PackageReference Include="libbass" Version="2.4.18.3" />
+      </ItemGroup>
+    </When>
+    <When Condition="$(TargetFramework.Contains('-android'))">
+      <PropertyGroup>
+        <BassDir>$(MSBuildProjectDirectory)/obj/bass-2.4.18.3</BassDir>
+      </PropertyGroup>
+      <ItemGroup>
+        <AndroidNativeLibrary Include="$(BassDir)/libs/arm64-v8a/libbass.so" Abi="arm64-v8a" />
+        <AndroidNativeLibrary Include="$(BassDir)/libs/armeabi-v7a/libbass.so" Abi="armeabi-v7a" />
+        <AndroidNativeLibrary Include="$(BassDir)/libs/x86_64/libbass.so" Abi="x86_64" />
+        <AndroidNativeLibrary Include="$(BassDir)/libs/x86/libbass.so" Abi="x86" />
+      </ItemGroup>
+    </When>
+    <Otherwise>
+      <ItemGroup>
+        <PackageReference Include="ppy.osu.Framework.NativeLibs" Version="2026.1029.0" />
+      </ItemGroup>
+    </Otherwise>
+  </Choose>
+
+  <!-- The original bundled Android binaries predate 16 KiB page support. -->
+  <Target Name="PrepareBassAndroid" BeforeTargets="PrepareForBuild"
+          Condition="'$(BassDir)' != '' and '$(DesignTimeBuild)' != 'true'">
+    <DownloadFile SourceUrl="https://www.un4seen.com/files/bass24-android.zip"
+                  DestinationFolder="$(BassDir)" Condition="!Exists('$(BassDir)/bass24-android.zip')" />
+    <VerifyFileHash File="$(BassDir)/bass24-android.zip" Algorithm="SHA256"
+                    Hash="236C9017728A910DFE74E79D36D98AD6784F3558C21E8812CFCBAFE9BD0FEF41" />
+    <Unzip SourceFiles="$(BassDir)/bass24-android.zip" DestinationFolder="$(BassDir)"
+           Include="libs/*/libbass.so" SkipUnchangedFiles="true" />
+  </Target>
+</Project>

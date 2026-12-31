@@ -66,6 +66,8 @@ namespace osum.GameplayElements.HitObjects.Osu
             SpriteHitCircleText.Transform(fadeOut);
         }
 
+        internal void SetSliderHeadPosition(Vector2 value) => position = value;
+
         private bool ShowCircleText => true;
 
         protected override ScoreChange HitActionInitial()

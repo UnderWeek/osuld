@@ -5,6 +5,13 @@ namespace osum.GameplayElements
 {
     public static class DifficultyManager
     {
+#if MODERN
+        internal static Beatmaps.StandardDifficulty Standard { get; set; }
+        internal static bool IsStandard => Standard != null;
+#else
+        internal static bool IsStandard => false;
+#endif
+
         public const float HitObjectRadiusSolid = 59;
 
         public const float HitObjectRadiusSprite = 64;
@@ -18,6 +25,8 @@ namespace osum.GameplayElements
         {
             get
             {
+                if (IsStandard) return HitObjectRadiusSolidGamefield;
+
                 float leniency = GameBase.IsHandheld ? 1.6f : 1.4f;
 
                 switch (Player.Difficulty)
@@ -34,7 +43,12 @@ namespace osum.GameplayElements
             }
         }
 
+#if MODERN
+        public static float HitObjectSizeModifier => Standard != null && GameBase.SpriteToBaseRatio > 0
+            ? Standard.Radius / (HitObjectRadiusSolid * GameBase.SpriteToBaseRatio) : 1f;
+#else
         public static float HitObjectSizeModifier = 1f;
+#endif
 
         /// <summary>
         /// Radius of hitObjects in the native field.
@@ -49,6 +63,9 @@ namespace osum.GameplayElements
         {
             get
             {
+#if MODERN
+                if (Standard != null) return Standard.Preempt;
+#endif
                 switch (Player.Difficulty)
                 {
                     case Difficulty.Easy:
@@ -95,6 +112,9 @@ namespace osum.GameplayElements
         {
             get
             {
+#if MODERN
+                if (Standard != null) return Standard.Meh;
+#endif
                 int window = 0;
                 switch (Player.Difficulty)
                 {
@@ -117,6 +137,9 @@ namespace osum.GameplayElements
         {
             get
             {
+#if MODERN
+                if (Standard != null) return Standard.Ok;
+#endif
                 int window = 0;
                 switch (Player.Difficulty)
                 {
@@ -139,6 +162,9 @@ namespace osum.GameplayElements
         {
             get
             {
+#if MODERN
+                if (Standard != null) return Standard.Great;
+#endif
                 switch (Player.Difficulty)
                 {
                     case Difficulty.Easy:
@@ -155,6 +181,9 @@ namespace osum.GameplayElements
         {
             get
             {
+#if MODERN
+                if (Standard != null) return 0.5f + Standard.DrainRate / 10;
+#endif
                 switch (Player.Difficulty)
                 {
                     case Difficulty.Expert:
@@ -165,7 +194,11 @@ namespace osum.GameplayElements
             }
         }
 
+#if MODERN
+        public static int FadeIn => Standard?.FadeIn ?? 220;
+#else
         public static int FadeIn = 220;
+#endif
         public static int FadeOut = 300;
 
         public static float SpinnerRotationRatio
@@ -210,7 +243,7 @@ namespace osum.GameplayElements
         /// </summary>
         public static int FollowPointSpeedLimit = 200;
 
-        public static double InitialHp => Player.Difficulty == Difficulty.Normal ? HealthBar.HP_BAR_MAXIMUM / 2 : HealthBar.HP_BAR_MAXIMUM;
+        public static double InitialHp => !IsStandard && Player.Difficulty == Difficulty.Normal ? HealthBar.HP_BAR_MAXIMUM / 2 : HealthBar.HP_BAR_MAXIMUM;
 
         /// <summary>
         /// Time taken after hitobject fadein for rebound arrows to fade in

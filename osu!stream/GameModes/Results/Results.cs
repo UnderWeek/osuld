@@ -291,13 +291,21 @@ namespace osum.GameModes.Results
 
                 //this is a bit of cheating to ensure that getting 100% will always result in 1mil. there are some race conditions with multitouch that may allow
                 //for ever-so-slightly lower max scores, but this would piss people off.
-                if (RankableScore.accuracy == 1 && RankableScore.totalScore - RankableScore.spinnerBonusScore != Score.MAX_SCORE)
+                if (
+#if MODERN
+                    !Player.Beatmap.IsStandard &&
+#endif
+                    RankableScore.accuracy == 1 && RankableScore.totalScore - RankableScore.spinnerBonusScore != Score.MAX_SCORE)
                     RankableScore.comboBonusScore = Score.MAX_SCORE - RankableScore.accuracyBonusScore - RankableScore.hitScore;
 
                 DifficultyScoreInfo bmi = BeatmapDatabase.GetDifficultyInfo(Player.Beatmap, Player.Difficulty);
                 if (bmi.HighScore == null || RankableScore.totalScore > bmi.HighScore.totalScore)
                 {
-                    if (bmi.difficulty == Difficulty.Normal && RankableScore.Ranking >= Rank.A && (bmi.HighScore == null || bmi.HighScore.Ranking < Rank.A))
+                    if (
+#if MODERN
+                    !Player.Beatmap.IsStandard &&
+#endif
+                    bmi.difficulty == Difficulty.Normal && RankableScore.Ranking >= Rank.A && (bmi.HighScore == null || bmi.HighScore.Ranking < Rank.A))
                         unlockedExpert = true;
 
                     isPersonalBest = true;

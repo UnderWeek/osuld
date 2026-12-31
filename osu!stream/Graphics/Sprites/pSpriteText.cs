@@ -146,6 +146,7 @@ namespace osum.Graphics.Sprites
             //this will trigger a render call here
             Text = text;
 
+#if !MODERN
             const int coordinates_per_char = 12;
 
 #if !NO_PIN_SUPPORT
@@ -161,8 +162,10 @@ namespace osum.Graphics.Sprites
             handle_vertices_pointer = Marshal.AllocHGlobal(MAX_LENGTH * coordinates_per_char * sizeof(float));
             handle_coordinates_pointer = Marshal.AllocHGlobal(MAX_LENGTH * coordinates_per_char * sizeof(float));
 #endif
+#endif
         }
 
+#if !MODERN
         private bool isDisposed;
 
         public override void Dispose()
@@ -181,6 +184,7 @@ namespace osum.Graphics.Sprites
             isDisposed = true;
         }
 
+#endif
         internal Vector2 MeasureText()
         {
             if (textArray == null) return Vector2.Zero;
@@ -284,7 +288,9 @@ namespace osum.Graphics.Sprites
         private void refreshTexture()
         {
             textChanged = false;
+#if !MODERN
             updateDrawCache = true;
+#endif
 
             renderTextures.Clear();
             renderCoordinates.Clear();
@@ -363,6 +369,7 @@ namespace osum.Graphics.Sprites
             base.Update();
         }
 
+#if !MODERN
 #if !NO_PIN_SUPPORT
         private readonly float[] coordinates;
         private readonly float[] vertices;
@@ -380,6 +387,7 @@ namespace osum.Graphics.Sprites
         private Vector2 drawPos;
         private Vector2 drawScale;
         private Color4 drawCol;
+#endif
 
         public override bool Draw()
         {
@@ -387,6 +395,15 @@ namespace osum.Graphics.Sprites
             {
                 if (textChanged) MeasureText();
 
+#if MODERN
+                for (int i = 0; i < renderTextures.Count; i++)
+                {
+                    pTexture tex = renderTextures[i];
+                    var position = FieldPosition + new Vector2(renderCoordinates[i] * Scale.X * GameBase.SpriteToNativeRatio, 0);
+                    tex.TextureGl.Draw(position, OriginVector, AlphaAppliedColour, FieldScale, Rotation,
+                        new Box2(tex.X, tex.Y, tex.X + tex.Width, tex.Y + tex.Height));
+                }
+#else
                 if (FieldPosition != drawPos)
                 {
                     drawPos = FieldPosition;
@@ -456,6 +473,7 @@ namespace osum.Graphics.Sprites
 
                 GL.DrawArrays(BeginMode.Triangles, 0, renderTextures.Count * 6);
 
+#endif
                 return true;
             }
 

@@ -70,7 +70,9 @@ namespace osum.Audio
         /// </summary>
         public bool Load(string filename, bool looping)
         {
-#if ANDROID
+#if MODERN
+            return Load(NativeAssetManager.Instance.GetFileBytes(filename), looping, filename);
+#elif ANDROID
             return Load(((NativeAssetManagerAndroid)NativeAssetManager.Instance).GetFileBytes(filename), looping, filename);
 #else
             return Load(File.ReadAllBytes(filename), looping, filename);

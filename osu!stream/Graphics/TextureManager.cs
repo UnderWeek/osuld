@@ -195,7 +195,7 @@ namespace osum.Graphics
             if (SpriteTextureCache.TryGetValue(name, out glTexture) && glTexture.Loaded)
             {
                 glTexture.usedSinceLastModeChange = true;
-                return new pTexture(glTexture, glTexture.TextureHeight, glTexture.TextureWidth);
+                return new pTexture(glTexture, glTexture.TextureWidth, glTexture.TextureHeight);
             }
 
             string path = @"Skins/Default/" + name + "_" + GameBase.SpriteSheetResolution + ".png";
@@ -207,9 +207,13 @@ namespace osum.Graphics
                 if (glTexture != null)
                 {
                     //steal the loaded GL texture from the newly loaded pTexture.
+#if MODERN
+                    glTexture.ReplaceFrom(texture.TextureGl);
+#else
                     glTexture.Id = texture.TextureGl.Id;
                     texture.TextureGl.Id = -1;
 
+#endif
                     texture.TextureGl = glTexture;
                     return texture;
                 }
@@ -321,6 +325,9 @@ namespace osum.Graphics
 
         internal static void PopulateSurfaces()
         {
+#if MODERN
+            // Skia records each visible slider as a vector path.
+#else
             if (availableSurfaces == null && RequireSurfaces)
             {
                 availableSurfaces = new pList<pTexture>(new widthComp(), false);
@@ -344,11 +351,15 @@ namespace osum.Graphics
                     availableSurfaces.Add(t);
                 }
             }
+#endif
         }
 
 
         internal static pTexture RequireTexture(int width, int height)
         {
+#if MODERN
+            return new pTexture(new TextureGl(width, height), width, height);
+#else
             PopulateSurfaces();
 
             if (availableSurfaces == null)
@@ -367,16 +378,21 @@ namespace osum.Graphics
             }
 
             return null;
+#endif
         }
 
         internal static void ReturnTexture(pTexture texture)
         {
+#if MODERN
+            texture.Dispose();
+#else
             //todo: check if we should not nullify this and accept returned surfaces instead.
             if (availableSurfaces == null)
                 return;
 
             if (!texture.IsDisposed && texture.TextureGl.Loaded)
                 availableSurfaces.AddInPlace(texture);
+#endif
         }
     }
 

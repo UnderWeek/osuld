@@ -1,0 +1,67 @@
+name: Modern builds
+on:
+  push:
+    branches: [master, modern-platforms]
+    paths: ['Modern/**', 'osu!stream/**', 'OpenTK/**', '.github/workflows/modern.yml']
+  pull_request:
+    paths: ['Modern/**', 'osu!stream/**', 'OpenTK/**', '.github/workflows/modern.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: modern-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  desktop:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { host: ubuntu-latest, os: linux }
+          - { host: windows-latest, os: win }
+          - { host: macos-latest, os: osx }
+    runs-on: ${{ matrix.host }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 10.0.x
+      - run: dotnet build Modern/osuld.slnx -c Release
+      - run: dotnet run --project Modern/Library.Tests -c Release --no-build
+      - run: dotnet run --project Modern/Gameplay.Tests -c Release --no-build
+      - run: dotnet publish Modern/Desktop -c Release -r ${{ matrix.os }}-x64 --self-contained -o dist/x64
+      - run: dotnet publish Modern/Desktop -c Release -r ${{ matrix.os }}-arm64 --self-contained -o dist/arm64
+      - if: runner.os == 'macOS'
+        run: Modern/scripts/macos-bundle.sh dist/arm64 dist/osuld.app
+
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 10.0.x
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+      - run: dotnet workload install android
+      - run: dotnet build Modern/Android -c Release -p:AndroidSdkDirectory="$ANDROID_HOME" -p:JavaSdkDirectory="$JAVA_HOME"
+
+  ios:
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 10.0.401
+      - run: dotnet new globaljson --sdk-version 10.0.401 --roll-forward disable
+      - run: sudo xcode-select --switch /Applications/Xcode_26.6.app/Contents/Developer
+      - run: dotnet workload install ios --version 10.0.401
+      - run: dotnet build Modern/iOS -c Debug -r iossimulator-arm64

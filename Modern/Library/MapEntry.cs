@@ -1,0 +1,51 @@
+namespace Osuld.Library;
+
+public enum MapSource { Local, Stable, Lazer }
+
+/// <summary>One playable osu!standard difficulty. Dispose each returned stream after use.</summary>
+public sealed record MapEntry
+{
+    private readonly MapFiles files;
+    private readonly MapMetadata metadata;
+    private readonly string path;
+
+    internal MapEntry(MapFiles files, string path, MapMetadata metadata)
+    {
+        this.files = files;
+        this.path = path;
+        this.metadata = metadata;
+    }
+
+    /// <summary>Content identifier shared by identical difficulties across installations.</summary>
+    public string Id => metadata.Id;
+    public string Title => metadata.Title;
+    public string Artist => metadata.Artist;
+    public string Creator => metadata.Creator;
+    public string Version => metadata.Version;
+    public string Filename => Path.GetFileName(path);
+    public double ApproachRate => metadata.ApproachRate;
+    public int PreviewTime => metadata.PreviewTime;
+    public string AudioFilename => metadata.AudioFilename;
+    public string? BackgroundFilename => metadata.BackgroundFilename;
+
+    public Stream OpenMap() => files.Open(path, MapFiles.MapSizeLimit)
+        ?? throw new FileNotFoundException("Map no longer available. Refresh the library.", Filename);
+
+    public Stream? OpenFile(string name)
+    {
+        var relative = ResolveFile(name);
+        return relative == null ? null : files.Open(relative, MapFiles.MediaSizeLimit);
+    }
+
+    internal string? ResolveFile(string name)
+    {
+        string? normalized = MapFiles.Normalize(name);
+        if (normalized == null)
+            return null;
+
+        string? directory = Path.GetDirectoryName(path);
+        return string.IsNullOrEmpty(directory)
+            ? normalized
+            : Path.Join(directory, normalized).Replace('\\', '/');
+    }
+}

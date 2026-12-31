@@ -100,6 +100,30 @@ namespace osum
 
         internal static Vector2 GamefieldOffsetVector1;
 
+#if MODERN
+        internal static float PlayfieldScale { get; private set; } = 1;
+
+        internal static void LayoutPlayfield()
+        {
+            // Keep the stream interface in its original layout. Only standard
+            // charts use a centred 512 x 384 field inside a 640 x 480 area.
+            if (!IsHandheld && GameplayElements.DifficultyManager.IsStandard)
+            {
+                PlayfieldScale = Math.Min(BaseSize.X / 640f, BaseSize.Y / 480f);
+                GamefieldOffsetVector1 = (BaseSize / PlayfieldScale - GamefieldBaseSize) / 2;
+            }
+            else
+            {
+                PlayfieldScale = 1;
+                GamefieldOffsetVector1 = new Vector2((BaseSize.X - GamefieldBaseSize.X) / 2,
+                    Math.Max(31.5f, (BaseSize.Y - GamefieldBaseSize.Y) / 2));
+            }
+        }
+#else
+        internal const float PlayfieldScale = 1;
+#endif
+        internal static float PlayfieldToNativeRatio => BaseToNativeRatioAligned * PlayfieldScale;
+
         internal static readonly NumberFormatInfo nfi = new CultureInfo("en-US", false).NumberFormat;
 
         public static Scheduler Scheduler = new Scheduler();
@@ -141,7 +165,7 @@ namespace osum
 
         internal static Vector2 GamefieldToStandard(Vector2 vec)
         {
-            return (vec + GamefieldOffsetVector1) * (BASE_SPRITE_RES / SpriteResolution);
+            return (vec + GamefieldOffsetVector1) * (PlayfieldScale * BASE_SPRITE_RES / SpriteResolution);
         }
 
         internal static Vector2 StandardToGamefield(Vector2 vec)
@@ -149,7 +173,7 @@ namespace osum
             //base position is mapped using constant-width 640
             //firstly we need to map this back over variable width
             //*then* remove the offset.
-            return vec / (BASE_SPRITE_RES / SpriteResolution) - GamefieldOffsetVector1;
+            return vec / (PlayfieldScale * BASE_SPRITE_RES / SpriteResolution) - GamefieldOffsetVector1;
         }
 
         /// <summary>
@@ -264,8 +288,12 @@ namespace osum
 
             BaseSize = new Vector2((NativeSize.Width / BaseToNativeRatioAligned), (NativeSize.Height / BaseToNativeRatioAligned));
 
+#if MODERN
+            LayoutPlayfield();
+#else
             GamefieldOffsetVector1 = new Vector2((BaseSize.X - GamefieldBaseSize.X) / 2,
                 Math.Max(31.5f, (BaseSize.Y - GamefieldBaseSize.Y) / 2));
+#endif
 
             SpriteToNativeRatio = NativeSize.Width / SpriteResolution;
             //1024x = 1024/1024 = 1

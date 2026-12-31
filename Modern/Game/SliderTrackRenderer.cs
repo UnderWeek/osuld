@@ -42,7 +42,7 @@ internal sealed class SliderTrackRenderer : IDisposable
         if (lines.Count == 0) return;
         Initialize();
 
-        float scale = GameBase.BaseToNativeRatioAligned;
+        float scale = GameBase.PlayfieldToNativeRatio;
         float width = radius * scale;
         Vector2 origin = GameBase.GamefieldOffsetVector1 * scale - new Vector2(bounds.Left, bounds.Top);
         Vector2 Screen(Vector2 point) => point * scale + origin;

@@ -162,9 +162,9 @@ try
     KeyTap(PhysicalKey.Escape);
     Until(() => Clock.AudioTime >= 1530, "approach circle");
     Capture("playing");
-    window.MouseMove(new Point(568, 335));
-    foreach (var time in new[] {1800, 2500, 3600})
+    foreach (var (time, x, y) in new[] { (1800, 32, 358), (2500, 256, 192), (3600, 489, 32) })
     {
+        window.MouseMove(new Point(568 + (x - 256) * 640d / 480, 320 + (y - 192) * 640d / 480));
         Until(() => Clock.AudioTime >= time - 12, "first judgement");
         KeyTap(time == 2500 ? PhysicalKey.X : PhysicalKey.Z);
     }
@@ -342,6 +342,28 @@ void ImportFlow()
     KeyTap(PhysicalKey.Enter);
     Until(() => Director.CurrentOsuMode == OsuMode.Play && !Director.IsTransitioning, "play imported archive");
     Check(DifficultyManager.PreEmpt == 1050, "archive AR 6");
+    CheckPlayfield();
+}
+
+void CheckPlayfield()
+{
+    var upperLeft = GameBase.GamefieldToStandard(OpenTK.Vector2.Zero);
+    var bottomRight = GameBase.GamefieldToStandard(GameBase.GamefieldBaseSize);
+    float height = GameBase.BaseSizeFixedWidth.Y;
+    Check(Math.Abs(upperLeft.Y - height * .1f) < .01f && Math.Abs(bottomRight.Y - height * .9f) < .01f,
+        $"vertical playfield margins: {upperLeft.Y} and {height - bottomRight.Y} in {height}");
+    Check((GameBase.StandardToGamefield(bottomRight) - GameBase.GamefieldBaseSize).Length < .01f,
+        "pointer at lower right converts back to (512,384)");
+    var surface = window.GetVisualDescendants().OfType<GameView>().Single();
+    var rect = surface.Target;
+    foreach (var (x, y) in new[] { (0, 0), (512, 0), (256, 192), (0, 384), (512, 384) })
+    {
+        var pixel = new Point(rect.Center.X + (x - 256) * rect.Height / 480,
+                              rect.Center.Y + (y - 192) * rect.Height / 480);
+        var point = new osum.Input.TrackingPoint(surface.ToGame(pixel));
+        Check((point.GamefieldPosition - new OpenTK.Vector2(x, y)).Length < .01f,
+            $"cursor on playfield point ({x},{y}) in {rect}");
+    }
 }
 
 void MenuFlow()
@@ -411,6 +433,11 @@ void MenuFlow()
         Check(Math.Abs(surface.Target.Height - size.Height) < 1, "no horizontal bars at native ratio");
         if (size.Width < 1000)
             Check(Math.Abs(surface.Target.Width - size.Width) < 1, "original 4:3 and 16:10 layouts fill the window");
+        var original = GameBase.GamefieldOffsetVector1;
+        DifficultyManager.Standard = new(9.5f, 6, 4, 5);
+        CheckPlayfield();
+        DifficultyManager.Standard = null;
+        Check(GameBase.GamefieldOffsetVector1 == original && GameBase.PlayfieldScale == 1, "restore stream geometry");
         Capture($"size-{size.Width}");
     }
 }

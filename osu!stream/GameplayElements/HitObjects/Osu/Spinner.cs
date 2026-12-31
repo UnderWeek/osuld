@@ -78,7 +78,12 @@ namespace osum.GameplayElements.HitObjects.Osu
         internal Spinner(HitObjectManager hitObjectManager, int startTime, int endTime, HitObjectSoundType soundType)
             : base(hitObjectManager, Vector2.Zero, startTime, soundType, true, 0)
         {
+#if MODERN
+            // The on-screen centre also depends on the current viewport and ruleset.
+            if (GameBase.SpriteResolution > 0 && GameBase.BaseSize.Y > 0)
+#else
             if (SpinnerCentre == Vector2.Zero)
+#endif
                 SpinnerCentre = GameBase.StandardToGamefield(new Vector2(GameBase.BaseSizeFixedWidth.X / 2, GameBase.BaseSizeFixedWidth.Y - (GameBase.BaseSizeFixedWidth.Y / GameBase.BaseSize.Y) * SpinnerCentreFromBottom.Y));
 
             Position = SpinnerCentre;

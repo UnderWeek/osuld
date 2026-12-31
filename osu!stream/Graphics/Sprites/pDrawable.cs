@@ -245,7 +245,7 @@ namespace osum.Graphics.Sprites
                 case FieldTypes.GamefieldSprites:
                 case FieldTypes.GamefieldExact:
                     pos += GameBase.GamefieldOffsetVector1;
-                    pos *= AlignToSprites ? GameBase.BaseToNativeRatioAligned : GameBase.BaseToNativeRatio;
+                    pos *= AlignToSprites ? GameBase.PlayfieldToNativeRatio : GameBase.BaseToNativeRatio * GameBase.PlayfieldScale;
                     break;
             }
 
@@ -271,10 +271,10 @@ namespace osum.Graphics.Sprites
             switch (Field)
             {
                 case FieldTypes.GamefieldExact:
-                    FieldScale = Scale * DifficultyManager.HitObjectRadius;
+                    FieldScale = Scale * (DifficultyManager.HitObjectRadius * GameBase.PlayfieldScale);
                     break;
                 case FieldTypes.GamefieldSprites:
-                    FieldScale = Scale * (DifficultyManager.HitObjectSizeModifier * GameBase.SpriteToNativeRatio);
+                    FieldScale = Scale * (DifficultyManager.HitObjectSizeModifier * GameBase.SpriteToNativeRatio * GameBase.PlayfieldScale);
                     break;
                 case FieldTypes.Native:
                 case FieldTypes.NativeScaled:

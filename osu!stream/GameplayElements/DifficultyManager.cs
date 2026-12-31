@@ -6,7 +6,16 @@ namespace osum.GameplayElements
     public static class DifficultyManager
     {
 #if MODERN
-        internal static Beatmaps.StandardDifficulty Standard { get; set; }
+        private static Beatmaps.StandardDifficulty standard;
+        internal static Beatmaps.StandardDifficulty Standard
+        {
+            get => standard;
+            set
+            {
+                standard = value;
+                if (GameBase.Instance != null) GameBase.LayoutPlayfield();
+            }
+        }
         internal static bool IsStandard => Standard != null;
 #else
         internal static bool IsStandard => false;

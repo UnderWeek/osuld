@@ -1228,10 +1228,10 @@ namespace osum.GameplayElements.HitObjects.Osu
 
             RectangleF rectf = FindBoundingBox(drawableSegments, DifficultyManager.HitObjectRadiusGamefield);
 
-            trackBounds.X = (int)((rectf.X + GameBase.GamefieldOffsetVector1.X) * GameBase.BaseToNativeRatioAligned);
-            trackBounds.Y = (int)((rectf.Y + GameBase.GamefieldOffsetVector1.Y) * GameBase.BaseToNativeRatioAligned);
-            trackBounds.Width = (int)(rectf.Width * GameBase.BaseToNativeRatioAligned) + 1;
-            trackBounds.Height = (int)(rectf.Height * GameBase.BaseToNativeRatioAligned) + 1;
+            trackBounds.X = (int)((rectf.X + GameBase.GamefieldOffsetVector1.X) * GameBase.PlayfieldToNativeRatio);
+            trackBounds.Y = (int)((rectf.Y + GameBase.GamefieldOffsetVector1.Y) * GameBase.PlayfieldToNativeRatio);
+            trackBounds.Width = (int)(rectf.Width * GameBase.PlayfieldToNativeRatio) + 1;
+            trackBounds.Height = (int)(rectf.Height * GameBase.PlayfieldToNativeRatio) + 1;
 
             lengthDrawn = 0;
             lastDrawnSegmentIndex = -1;

@@ -47,6 +47,12 @@ try
         Console.WriteLine("Desktop menu tests passed.");
         return;
     }
+    if (args.Contains("--import"))
+    {
+        ImportFlow();
+        Console.WriteLine("Desktop import tests passed.");
+        return;
+    }
     if (frames != null && !args.Contains("--fast")) Settle(5300);
     Capture("menu");
     KeyTap(PhysicalKey.Enter);
@@ -274,6 +280,39 @@ void PointerPair(bool stream)
     Check(InputManager.TrackingPoints.Count == 0 && !InputManager.IsPressed, "no stuck contacts");
 }
 
+
+void ImportFlow()
+{
+    Until(() => !Director.IsTransitioning, "initial animation");
+    var file = Path.Join(root, "cache", "fixtures", "import.osz");
+    for (int pass = 0; pass < 2; pass++)
+    {
+        KeyTap(PhysicalKey.O, RawInputModifiers.Control);
+        Until(() => Director.CurrentMode is StoreMode && !Director.IsTransitioning, "open Store shortcut");
+        var store = (StoreMode)Director.CurrentMode;
+        KeyTap(PhysicalKey.ArrowDown);
+        KeyTap(PhysicalKey.ArrowDown);
+        KeyTap(PhysicalKey.Enter);
+        Until(() => store.CurrentFolder == root, "open local .osz picker");
+        store.PastePath($"\"{file}\"");
+        Until(() => Picker()?.Browsing == true && !Director.IsTransitioning, "import in Store");
+        Check(SongLibrary.Active == MapSource.Local && SongLibrary.Songs.Count == 5,
+            "four original songs plus imported archive");
+        Check(Directory.GetFiles(root, "*.osz").Length == 1, "a repeat import uses the existing archive");
+    }
+    int revision = SongLibrary.Revision;
+    KeyTap(PhysicalKey.F5);
+    Until(() => SongLibrary.Revision > revision && !SongLibrary.Busy, "refresh library");
+    window.KeyTextInput("Archive only");
+    Settle(180);
+    KeyTap(PhysicalKey.Enter);
+    Until(() => Player.Beatmap?.Entry != null && !Picker().Browsing, "select imported archive");
+    Check(Player.Beatmap.Title == "Archive only" && Player.Beatmap.Entry.ApproachRate == 6,
+        "read the expected difficulty from a nested archive");
+    KeyTap(PhysicalKey.Enter);
+    Until(() => Director.CurrentOsuMode == OsuMode.Play && !Director.IsTransitioning, "play imported archive");
+    Check(DifficultyManager.PreEmpt == 1050, "archive AR 6");
+}
 
 void MenuFlow()
 {

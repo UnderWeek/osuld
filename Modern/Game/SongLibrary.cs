@@ -128,20 +128,8 @@ internal static class SongLibrary
         return result;
     }
 
-    internal static async Task Import(Stream input, string filename, CancellationToken token)
-    {
-        if (!filename.EndsWith(".osz", StringComparison.OrdinalIgnoreCase))
-            throw new InvalidDataException();
-        string path = Path.Combine(Local, Guid.NewGuid().ToString("N") + ".osz");
-        try
-        {
-            await using (var output = File.Open(path + ".tmp", FileMode.CreateNew, FileAccess.Write))
-                await input.CopyToAsync(output, token);
-            token.ThrowIfCancellationRequested();
-            File.Move(path + ".tmp", path);
-        }
-        finally { File.Delete(path + ".tmp"); }
-    }
+    internal static Task Import(Stream input, string filename, CancellationToken token) =>
+        MapIndex.ImportAsync(input, filename, Local, token);
 }
 
 // One row per track. Song selection remembers the actual difficulty by

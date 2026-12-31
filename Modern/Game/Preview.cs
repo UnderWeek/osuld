@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using OpenTK.Graphics;
@@ -13,10 +14,14 @@ public partial class SongSelectMode
     // Let file reads, archive decompression and MP3 indexing overlap with the
     // old menu animation. A superseded request must never replace active audio.
     private int previewGeneration;
+    private bool startAfterPreview;
+    private readonly List<int> previewSteps = new();
 
     private async void PrepareSelection(BeatmapPanel panel, bool instant)
     {
         int generation = ++previewGeneration;
+        startAfterPreview = false;
+        previewSteps.Clear();
         var delay = Task.Delay(instant ? 0 : 400);
         var map = panel.Beatmap;
         using var prepared = await Prepare(map);
@@ -33,6 +38,10 @@ public partial class SongSelectMode
             return;
         }
         showDifficultySelection2(instant);
+        // Keep keyboard actions made during the original preview transition
+        // local to this selection. Escape invalidates the generation above.
+        foreach (var step in previewSteps) ChangeVariant(step);
+        if (startAfterPreview) StartSelected();
     }
 
     private async void PrepareHover(BeatmapPanel panel)

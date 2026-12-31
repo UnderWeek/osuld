@@ -289,7 +289,8 @@ public partial class SongSelectMode
 
     internal void StartSelected()
     {
-        if (State == SelectState.DifficultySelect) onStartButtonPressed(null, EventArgs.Empty);
+        if (State == SelectState.LoadingPreview) startAfterPreview = true;
+        else if (State == SelectState.DifficultySelect) onStartButtonPressed(null, EventArgs.Empty);
         else if (Browsing)
         {
             if (filterChanged) RebuildRows();

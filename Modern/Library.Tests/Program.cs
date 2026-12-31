@@ -132,6 +132,39 @@ try
     Check(!Directory.Exists(Path.Join(songs, "nested")), "archive is read in place");
     Console.WriteLine("Passed stable root, Songs folder, local .osz and archive safety");
 
+    string imported = Path.Join(root, "imported");
+    foreach (string name in new[] { "one.osz", "../two.OSZ" })
+    {
+        await using var input = File.OpenRead(Path.Join(songs, "packed.osz"));
+        await MapIndex.ImportAsync(input, name, imported);
+    }
+    Verify((await MapIndex.ScanAsync(MapSource.Local, imported, cache)).Single());
+    Check(Directory.GetFiles(imported, "*.osz").Length == 1, "same archive imported just once");
+    foreach (string name in new[] { "broken.osz", "missing.osz", "unsupported.osz", "not-an-archive.txt" })
+    {
+        using var input = new MemoryStream();
+        if (name != "broken.osz")
+        {
+            using var zip = new System.IO.Compression.ZipArchive(input, System.IO.Compression.ZipArchiveMode.Create, true);
+            using (var writer = new StreamWriter(zip.CreateEntry("song.osu").Open()))
+                writer.Write(name == "unsupported.osz" ? sample.Replace("Mode: 0", "Mode: 3") : sample);
+            if (name != "missing.osz")
+            {
+                using var audio = zip.CreateEntry("audio.ogg").Open();
+                audio.Write("audio fixture"u8);
+            }
+        }
+        input.Position = 0;
+        try
+        {
+            await MapIndex.ImportAsync(input, name, imported);
+            throw new Exception($"Invalid archive accepted: {name}");
+        }
+        catch (InvalidDataException) { }
+    }
+    Check(Directory.GetFiles(imported).Length == 1, "failed imports leave no files");
+    Console.WriteLine("Passed archive validation, cleanup and duplicate imports");
+
     string same = Path.Join(songs, "one");
     string other = Path.Join(songs, "two");
     Directory.CreateDirectory(same);

@@ -67,6 +67,11 @@ public partial class SongSelectMode
 
     internal void ChangeVariant(int step)
     {
+        if (State == SelectState.LoadingPreview && !startAfterPreview)
+        {
+            previewSteps.Add(step);
+            return;
+        }
         if (State != SelectState.DifficultySelect || step == 0) return;
         var song = SelectedTrack;
         if (song?.IsStandard != true)

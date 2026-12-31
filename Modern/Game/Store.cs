@@ -96,6 +96,8 @@ public partial class StoreMode
 
     private static string InitialDirectory(MapSource source)
     {
+        if (source == MapSource.Local && !string.IsNullOrEmpty(Environment.GetEnvironmentVariable("OSULD_HOME")))
+            return Local;
         var home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
         string preferred = source switch
         {
@@ -232,7 +234,13 @@ public partial class StoreMode
             }
         }
         catch (OperationCanceledException) { }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException
+        catch (InvalidDataException)
+        {
+            if (!request.IsCancellationRequested)
+                GameBase.Notify(T("This archive has no osu!standard songs with audio.",
+                    "В архиве нет карт osu!standard с аудиофайлами."));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException
                                    or ArgumentException or NotSupportedException)
         {
             if (!request.IsCancellationRequested)

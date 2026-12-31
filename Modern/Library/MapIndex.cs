@@ -8,6 +8,40 @@ namespace Osuld.Library;
 
 public static class MapIndex
 {
+    // Validate with the same rules as the picker before making an archive
+    // visible. The input may be a non-seekable stream from a document provider.
+    public static Task ImportAsync(Stream input, string filename, string root, CancellationToken token = default)
+        => Task.Run(async () =>
+        {
+            if (!filename.EndsWith(".osz", StringComparison.OrdinalIgnoreCase))
+                throw new InvalidDataException();
+            root = Directory.CreateDirectory(root).FullName;
+            string staging = Path.Join(root, Guid.NewGuid().ToString("N") + ".tmp");
+            try
+            {
+                using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+                await using (var output = new FileStream(staging, FileMode.CreateNew, FileAccess.Write, FileShare.None,
+                                                         4096, FileOptions.Asynchronous | FileOptions.SequentialScan))
+                {
+                    var buffer = new byte[65536];
+                    int count;
+                    while ((count = await input.ReadAsync(buffer, token)) != 0)
+                    {
+                        hash.AppendData(buffer, 0, count);
+                        await output.WriteAsync(buffer.AsMemory(0, count), token);
+                    }
+                }
+
+                token.ThrowIfCancellationRequested();
+                if (!new Scan(root, "", MapSource.Local, token).HasSongs(new FileInfo(staging)))
+                    throw new InvalidDataException();
+                token.ThrowIfCancellationRequested();
+                var target = Path.Join(root, Convert.ToHexStringLower(hash.GetHashAndReset()) + ".osz");
+                if (!File.Exists(target)) File.Move(staging, target);
+            }
+            finally { File.Delete(staging); }
+        }, token);
+
     /// <summary>Scan on a worker; no game objects or open files are retained.</summary>
     public static Task<IReadOnlyList<MapEntry>> ScanAsync(MapSource source, string root, string cacheDirectory,
                                                           CancellationToken token = default)
@@ -96,6 +130,12 @@ public static class MapIndex
         }
 
         private string Relative(FileInfo file) => Path.GetRelativePath(root, file.FullName).Replace('\\', '/');
+
+        public bool HasSongs(FileInfo file)
+        {
+            ScanArchive(file);
+            return entries.Count != 0;
+        }
 
         private void ScanArchive(FileInfo file)
         {

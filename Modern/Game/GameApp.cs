@@ -119,9 +119,11 @@ internal sealed class GameView : Grid
         if (!initialized)
         {
             // Fixed virtual framebuffer keeps hit targets stable during a live resize.
-            GameBase.NativeSize = new System.Drawing.Size(1920, 1080);
+            GameBase.NativeSize = GameHost.Mobile
+                ? new System.Drawing.Size(1152, 648)
+                : new System.Drawing.Size(1920, 1080);
             game.Run();
-            osum.Graphics.pTexture.PrepareHitSheet();
+            if (!GameHost.Mobile) osum.Graphics.pTexture.PrepareHitSheet();
             initialized = true;
             bar.Initialize();
         }

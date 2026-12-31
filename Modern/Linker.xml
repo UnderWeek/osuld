@@ -1,0 +1,4 @@
+<linker>
+  <!-- Realm accesses schema and model information dynamically on mobile. -->
+  <assembly fullname="Realm" preserve="all" />
+</linker>

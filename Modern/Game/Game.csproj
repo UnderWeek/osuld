@@ -12,11 +12,40 @@
     <PackageReference Include="Avalonia.Skia" Version="$(AvaloniaVersion)" />
     <PackageReference Include="Avalonia.Themes.Fluent" Version="$(AvaloniaVersion)" />
     <InternalsVisibleTo Include="Gameplay.Tests" />
-    <InternalsVisibleTo Include="Smoke" />
+    <None Include="../../LICENCE" Link="LICENCE-osuld.txt" CopyToOutputDirectory="PreserveNewest" />
     <ProjectReference Include="../Library/Library.csproj" />
     <Compile Include="../../OpenTK/OpenTK/Math/*.cs;../../OpenTK/OpenTK/Graphics/Color4.cs" />
-    <Compile Include="$(Legacy)/GameBase.cs;$(Legacy)/Director.cs;$(Legacy)/Constants.cs;$(Legacy)/AssetManager/NativeAssetManager.cs;$(Legacy)/Audio/AudioEngine.cs;$(Legacy)/Audio/I*.cs;$(Legacy)/GameModes/**/*.cs;$(Legacy)/GameplayElements/**/*.cs;$(Legacy)/Helpers/**/*.cs;$(Legacy)/Input/InputManager.cs;$(Legacy)/Input/TrackingPoint.cs;$(Legacy)/Input/Sources/InputSource.cs;$(Legacy)/Libraries/NetLib/*.cs;$(Legacy)/Localisation/*.cs;$(Legacy)/Support/*.cs;$(Legacy)/UI/**/*.cs;$(Legacy)/Graphics/Sprites/*.cs;$(Legacy)/Graphics/Drawables/*.cs;$(Legacy)/Graphics/Primitives/*.cs;$(Legacy)/Graphics/Renderers/NativeTextRenderer.cs;$(Legacy)/Graphics/TextureManager*.cs;$(Legacy)/Graphics/SpriteSheetTexture.cs;$(Legacy)/Graphics/TouchBurster.cs;../Audio/*.cs"
-             Exclude="$(Legacy)/Helpers/ExtensionMethods.cs;$(Legacy)/GameModes/BeatmapPanel.cs;$(Legacy)/Helpers/Audio/*.cs;$(Legacy)/Helpers/osu!common/Aes*.cs;$(Legacy)/Helpers/osu!common/DynamicDeserializer.cs;$(Legacy)/GameModes/Store/InAppPurchaseManager.cs;$(Legacy)/GameModes/Store/StoreModeIphone.cs" />
+    <Compile Include="$(Legacy)/GameBase.cs" />
+    <Compile Include="$(Legacy)/Director.cs" />
+    <Compile Include="$(Legacy)/Constants.cs" />
+    <Compile Include="$(Legacy)/AssetManager/NativeAssetManager.cs" />
+    <Compile Include="$(Legacy)/Audio/AudioEngine.cs" />
+    <Compile Include="$(Legacy)/Audio/I*.cs" />
+    <Compile Include="$(Legacy)/GameModes/**/*.cs" />
+    <Compile Include="$(Legacy)/GameplayElements/**/*.cs" />
+    <Compile Include="$(Legacy)/Helpers/**/*.cs" />
+    <Compile Include="$(Legacy)/Input/InputManager.cs" />
+    <Compile Include="$(Legacy)/Input/TrackingPoint.cs" />
+    <Compile Include="$(Legacy)/Input/Sources/InputSource.cs" />
+    <Compile Include="$(Legacy)/Libraries/NetLib/*.cs" />
+    <Compile Include="$(Legacy)/Localisation/*.cs" />
+    <Compile Include="$(Legacy)/Support/*.cs" />
+    <Compile Include="$(Legacy)/UI/**/*.cs" />
+    <Compile Include="$(Legacy)/Graphics/Sprites/*.cs" />
+    <Compile Include="$(Legacy)/Graphics/Drawables/*.cs" />
+    <Compile Include="$(Legacy)/Graphics/Primitives/*.cs" />
+    <Compile Include="$(Legacy)/Graphics/Renderers/NativeTextRenderer.cs" />
+    <Compile Include="$(Legacy)/Graphics/TextureManager*.cs" />
+    <Compile Include="$(Legacy)/Graphics/SpriteSheetTexture.cs" />
+    <Compile Include="$(Legacy)/Graphics/TouchBurster.cs" />
+    <Compile Include="../Audio/*.cs" />
+    <Compile Remove="$(Legacy)/Helpers/ExtensionMethods.cs" />
+    <Compile Remove="$(Legacy)/GameModes/BeatmapPanel.cs" />
+    <Compile Remove="$(Legacy)/Helpers/Audio/*.cs" />
+    <Compile Remove="$(Legacy)/Helpers/osu!common/Aes*.cs" />
+    <Compile Remove="$(Legacy)/Helpers/osu!common/DynamicDeserializer.cs" />
+    <Compile Remove="$(Legacy)/GameModes/Store/InAppPurchaseManager.cs" />
+    <Compile Remove="$(Legacy)/GameModes/Store/StoreModeIphone.cs" />
     <EmbeddedResource Include="$(Legacy)/Skins/Default/*.png;$(Legacy)/Skins/Default/*.ttf;$(Legacy)/Skins/Default/*.wav;$(Legacy)/Skins/Default/*.mp3;$(Legacy)/Skins/Default/*.m4a">
       <LogicalName>Skins/Default/%(Filename)%(Extension)</LogicalName>
       <WithCulture>false</WithCulture>

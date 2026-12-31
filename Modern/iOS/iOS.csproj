@@ -12,7 +12,7 @@
   <ItemGroup>
     <ProjectReference Include="../Game/Game.csproj" />
     <PackageReference Include="Avalonia.iOS" Version="$(AvaloniaVersion)" />
-    <TrimmerRootAssembly Include="Realm" />
+    <TrimmerRootDescriptor Include="../Linker.xml" />
   </ItemGroup>
   <Import Project="../Audio/Audio.props" />
 </Project>

@@ -38,6 +38,7 @@ internal sealed class LibraryBar : StackPanel
     private readonly Button source = new();
     private readonly Button previous = new() { Content = "‹" }, next = new() { Content = "›" };
     private readonly Border options;
+    private readonly Button folder = new();
     private readonly DispatcherTimer debounce = new() { Interval = TimeSpan.FromMilliseconds(180) };
     private CancellationTokenSource scanning;
     private MapSource active;
@@ -75,13 +76,13 @@ internal sealed class LibraryBar : StackPanel
         foreach (var kind in Enum.GetValues<MapSource>())
         {
             var button = new Button { Content = Label(kind) };
-            button.Click += async (_, _) => await Select(kind);
+            button.Click += async (_, _) => await Select(kind, kind != MapSource.Local && !Directory.Exists(PathFor(kind)));
             choices.Children.Add(button);
         }
         var actions = Row();
         var refresh = new Button { Content = T("Refresh", "Обновить") };
         var import = new Button { Content = T("Import .osz", "Импорт .osz") };
-        var folder = new Button { Content = T("Choose folder…", "Папка…") };
+
         var cancel = new Button { Content = T("Cancel", "Отмена") };
         refresh.Click += async (_, _) => await Select(active);
         folder.Click += async (_, _) => await Select(active, true);
@@ -132,12 +133,15 @@ internal sealed class LibraryBar : StackPanel
         {
             picker.RefreshPage();
             pending = false;
+            if (!options.IsVisible && !search.IsFocused) (Parent as Control)?.Focus();
         }
     }
 
     private void ShowOptions(bool show)
     {
         options.IsVisible = show;
+        folder.Content = active == MapSource.Local && !GameHost.Mobile
+            ? T("Open folder", "Открыть папку") : T("Choose folder…", "Папка…");
         if (!show || busy) return;
         message.Text = PathFor(active) + "\n" +
             T("Stable • Songs folder or installation\nLazer • folder with client.realm and files",
@@ -281,7 +285,7 @@ internal sealed class LibraryBar : StackPanel
 
     private void Error(Exception ex)
     {
+        ShowOptions(true);
         message.Text = ex.Message;
-        options.IsVisible = true;
     }
 }

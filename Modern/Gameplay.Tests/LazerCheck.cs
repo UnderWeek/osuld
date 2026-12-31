@@ -1,0 +1,142 @@
+using OpenTK;
+using OpenTK.Graphics.OpenGL;
+using Osuld;
+using Osuld.Library;
+using osum;
+using osum.GameModes.Play;
+using osum.GameplayElements;
+using osum.GameplayElements.Beatmaps;
+using osum.GameplayElements.HitObjects.Osu;
+using osum.Graphics;
+using osum.Graphics.Renderers;
+using osum.Helpers;
+using Realms;
+using SkiaSharp;
+
+// Explicit, local-only integration test. Compare the picker's metadata and
+// playable objects against the independent values already stored by lazer.
+// Never play a track, write scores, or print filenames and song metadata.
+internal static class LazerCheck
+{
+    internal static async Task Run(string root)
+    {
+        var cache = Directory.CreateTempSubdirectory("osuld-verify-");
+        try
+        {
+            string database = Path.Join(root, "client.realm");
+            var before = File.GetLastWriteTimeUtc(database);
+            var expected = ReadDifficulties(database);
+            var entries = await MapIndex.ScanAsync(MapSource.Lazer, root, cache.FullName);
+            if (expected.Count == 0) throw new InvalidDataException("No osu!standard charts in this installation.");
+            Console.WriteLine($"{MapSet.Group(entries).Count()} tracks, {entries.Count} indexed, {expected.Count} in lazer.");
+
+            _ = new Assets();
+            GameBase.NativeSize = new System.Drawing.Size(1136, 640);
+            GameBase.SpriteResolution = 1136;
+            GameBase.SpriteSheetResolution = 1920;
+            GameBase.SpriteToBaseRatio = 2f / 3;
+            GameBase.SpriteToNativeRatio = 1;
+            GameBase.BaseSizeFixedWidth.Y = 640f * 640 / 1136;
+            GameBase.BaseToNativeRatio = 1136f / 640;
+            GameBase.InputToFixedWidthAlign = 960f / 1136;
+            GameBase.BaseToNativeRatioAligned = GameBase.BaseToNativeRatio * GameBase.InputToFixedWidthAlign;
+            GameBase.BaseSize = new Vector2(1136, 640) / GameBase.BaseToNativeRatioAligned;
+            GameBase.IsHandheld = false;
+            TextureManager.Initialize();
+            Player.Autoplay = true;
+            Player.Difficulty = Difficulty.Normal;
+            using var bitmap = new SKBitmap(1136, 640);
+            using var canvas = new SKCanvas(bitmap);
+            GL.Canvas = canvas;
+            var clock = new MockTrack();
+            Clock.AudioTimeSource = clock;
+            clock.Play();
+
+            int passed = 0, matched = 0, rendered = 0;
+            long objects = 0, sliders = 0, steps = 0;
+            foreach (var entry in entries)
+            {
+                try
+                {
+                    if (!expected.TryGetValue(entry.Id, out var saved))
+                        throw new InvalidDataException("Missing difficulty in Realm.");
+                    using var beatmap = new Beatmap(entry);
+                    using var manager = new HitObjectManager(beatmap) { sliderTrackRenderer = new SliderTrackRenderer() };
+                    manager.LoadFile();
+                    GameBase.LayoutPlayfield();
+                    manager.SetActiveStream();
+                    if ((float)entry.ApproachRate != saved.AR || DifficultyManager.Standard.ApproachRate != saved.AR)
+                        throw new InvalidDataException("AR mismatch.");
+                    matched++;
+                    var notes = manager.ActiveStreamObjects;
+                    if (notes.Count != saved.Count)
+                        throw new InvalidDataException($"Expected {saved.Count} objects, got {notes.Count}.");
+
+                    int judged = 0, missed = 0;
+                    manager.OnScoreChanged += (value, _) =>
+                    {
+                        if ((value & ScoreChange.HitValuesOnly) == 0) return;
+                        judged++;
+                        if ((value & ScoreChange.Miss) != 0) missed++;
+                    };
+                    int start = notes[0].StartTime - 2000;
+                    int end = notes.Max(note => note.EndTime) + 600;
+                    int sample = 1;
+                    for (int time = start; time <= end; time += 16)
+                    {
+                        clock.Position = time / 1000d;
+                        Clock.UpdateCustom(.016);
+                        manager.Update();
+                        steps++;
+                        if (sample >= 6 || (time - start) * 6 < (end - start) * sample) continue;
+                        canvas.Clear(SKColors.Transparent);
+                        manager.Draw();
+                        sample++;
+                        rendered++;
+                    }
+                    if (!manager.AllNotesHit || judged != notes.Count || missed != 0)
+                        throw new InvalidDataException($"{judged}/{notes.Count} judgements, {missed} misses.");
+                    objects += judged;
+                    sliders += notes.Count(note => note is Slider);
+                    passed++;
+                }
+                catch (Exception ex)
+                {
+                    Console.Error.WriteLine($"{entry.Id[..12]}: {ex.GetType().Name}" +
+                        (ex is InvalidDataException ? $" ({ex.Message})" : ""));
+                }
+            }
+
+            Console.WriteLine($"Matched AR {matched}/{expected.Count}. Completed {passed}/{expected.Count} charts.");
+            Console.WriteLine($"{objects} objects, {sliders} sliders, {steps} simulated frames, {rendered} rendered.");
+            if (before != File.GetLastWriteTimeUtc(database))
+                throw new IOException("The lazer database changed during this run. Close lazer and run the test again.");
+            if (passed != expected.Count || passed != entries.Count)
+                throw new InvalidDataException("Some difficulties are missing or failed verification.");
+        }
+        finally
+        {
+            GL.Canvas = null;
+            cache.Delete(true);
+        }
+    }
+
+    private static Dictionary<string, (float AR, int Count)> ReadDifficulties(string database)
+    {
+        var results = new Dictionary<string, (float, int)>(StringComparer.OrdinalIgnoreCase);
+        using var realm = Realm.GetInstance(new RealmConfiguration(database) { IsReadOnly = true, IsDynamic = true });
+        foreach (IRealmObjectBase set in realm.DynamicApi.All("BeatmapSet"))
+        {
+            if (set.DynamicApi.Get<bool>("DeletePending")) continue;
+            foreach (var chart in set.DynamicApi.GetList<IRealmObjectBase>("Beatmaps"))
+            {
+                var ruleset = chart.DynamicApi.Get<IRealmObjectBase>("Ruleset");
+                if (ruleset.DynamicApi.Get<string>("ShortName") != "osu") continue;
+                var difficulty = chart.DynamicApi.Get<IRealmObjectBase>("Difficulty");
+                results[chart.DynamicApi.Get<string>("Hash")] =
+                    (difficulty.DynamicApi.Get<float>("ApproachRate"), chart.DynamicApi.Get<int>("TotalObjectCount"));
+            }
+        }
+        return results;
+    }
+}

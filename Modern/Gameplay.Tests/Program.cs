@@ -14,6 +14,14 @@ using osum.Input;
 using OpenTK.Graphics.OpenGL;
 using SkiaSharp;
 
+if (args.Contains("--verify-lazer"))
+{
+    if (args is not ["--verify-lazer", var folder] || !File.Exists(Path.Join(folder, "client.realm")))
+        throw new ArgumentException("Pass --verify-lazer followed by the folder containing client.realm and files.");
+    await LazerCheck.Run(Path.GetFullPath(folder));
+    return;
+}
+
 if (args.Contains("--benchmark"))
 {
     await Benchmark.Run();

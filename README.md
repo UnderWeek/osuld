@@ -1,3 +1,19 @@
+# osuld
+
+[Запуск, выбор карт и сборка на русском](Modern/README.ru.md)
+
+The modern port lives in [Modern](Modern). Use .NET 10 to run the original UI and game on desktop.
+
+```sh
+dotnet run --project Modern/Desktop -c Release
+```
+
+Open **Play** and choose **Local**, **osu!stable** or **osu!lazer** at the top right. Local maps go in `~/.osuld` (Windows `%USERPROFILE%\.osuld`). Select stable’s Songs folder or the lazer data folder containing both `client.realm` and `files`. Each osu!standard difficulty uses its own base AR. Aim with the mouse and tap Z/X. Press Esc to pause or F11 for fullscreen.
+
+Build [the desktop solution](Modern/osuld.slnx) or the separate [Android](Modern/Android) and [iOS](Modern/iOS) projects. The original project notes and legacy build instructions follow.
+
+---
+
 <p align="center">
   <img src="Artwork/osu logo white.jpg">
 </p>

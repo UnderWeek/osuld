@@ -24,6 +24,8 @@ Environment.SetEnvironmentVariable("OSULD_HOME", root);
 string stable = LibraryFixture.Write(Path.Join(root, "cache", "fixtures"));
 bool menus = args.Contains("--menus");
 File.WriteAllText(Path.Join(root, "osum.cfg"), $"firstrun = {(menus ? 1 : 0)}\nVolumeEffect = 0\nVolumeMusic = 0\nPathStable = {stable}\n");
+if (args.Contains("--missing"))
+    File.AppendAllText(Path.Join(root, "osum.cfg"), $"MapSource = 2\nPathLazer = {Path.Join(root, "offline")}\n");
 string frames = Environment.GetEnvironmentVariable("OSULD_TEST_FRAMES");
 if (!string.IsNullOrEmpty(frames)) Directory.CreateDirectory(frames);
 CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo(args.Contains("--ru") ? "ru-RU" : "en-US");
@@ -41,6 +43,12 @@ try
     window.Show();
     Until(() => Director.CurrentOsuMode == OsuMode.MainMenu && SongLibrary.Songs.Count >= 4, "initial load");
     Check(window.GetVisualDescendants().OfType<Control>().All(c => c is GameView), "only the game draws UI");
+    if (args.Contains("--missing"))
+    {
+        MissingSource();
+        Console.WriteLine("Desktop missing library tests passed.");
+        return;
+    }
     if (menus)
     {
         MenuFlow();
@@ -307,6 +315,34 @@ void PointerPair(bool stream)
     Check(InputManager.TrackingPoints.Count == 0 && !InputManager.IsPressed, "no stuck contacts");
 }
 
+
+void MissingSource()
+{
+    Until(() => GameBase.ActiveNotification != null, "unavailable Realm notification");
+    Check(SongLibrary.Active == MapSource.Local && SongLibrary.Songs.Count == 4, "offline bundled library");
+    Check(GameBase.Config.GetValue("MapSource", 0) == 2 && SongLibrary.PathFor(MapSource.Lazer) == Path.Join(root, "offline"),
+        "preserve the preferred installation");
+    Settle(750);
+    KeyTap(PhysicalKey.Enter);
+    Until(() => !Director.IsTransitioning && GameBase.ActiveNotification == null, "return to menu");
+    KeyTap(PhysicalKey.Enter);
+    Until(() => Picker()?.Browsing == true && !Director.IsTransitioning, "open local tracks");
+    var select = SongLibrary.Select(MapSource.Stable, stable);
+    Until(() => select.IsCompleted, "select an available source");
+    Check(select.Result && SongLibrary.Songs.Count == LibraryFixture.SongCount, "stable selection after fallback");
+    int revision = SongLibrary.Revision;
+    Directory.Move(stable, stable + ".unplugged");
+    KeyTap(PhysicalKey.F5);
+    Until(() => GameBase.ActiveNotification != null && !SongLibrary.Busy, "disconnected drive");
+    Check(SongLibrary.Revision == revision && SongLibrary.Active == MapSource.Stable &&
+          SongLibrary.Songs.Count == LibraryFixture.SongCount, "failed refresh leaves the open list intact");
+    Directory.Move(stable + ".unplugged", stable);
+    Settle(750);
+    KeyTap(PhysicalKey.Enter);
+    Until(() => GameBase.ActiveNotification == null, "dismiss drive warning");
+    KeyTap(PhysicalKey.F5);
+    Until(() => SongLibrary.Revision > revision && !SongLibrary.Busy, "recover after reconnect");
+}
 
 void ImportFlow()
 {

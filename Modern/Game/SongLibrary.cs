@@ -24,6 +24,7 @@ internal static class SongLibrary
     internal static int Revision { get; private set; }
     internal static bool Busy => scan != null;
     private static CancellationTokenSource scan;
+    private static bool exiting;
 
     internal static string T(string english, string russian) =>
         CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "ru" ? russian : english;
@@ -40,17 +41,31 @@ internal static class SongLibrary
 
     internal static void Initialize()
     {
+        exiting = false;
         Active = (MapSource)Math.Clamp(GameBase.Config.GetValue("MapSource", 0), 0, 2);
-        _ = Refresh();
+        _ = Restore();
     }
 
-    internal static void Cancel() => scan?.Cancel();
-
-    internal static Task<bool> Refresh() => Select(Active, PathFor(Active));
-
-    internal static async Task<bool> Select(MapSource source, string root, CancellationToken cancellation = default)
+    private static async Task Restore()
     {
-        Cancel();
+        if (await Refresh() || exiting || Busy || Revision != 0 || Active == MapSource.Local) return;
+        // A disconnected disk or locked Realm shouldn't leave an empty picker.
+        // Preserve the saved choice so the next launch can reconnect to it.
+        await Select(MapSource.Local, Local, remember: false);
+    }
+
+    internal static void Cancel()
+    {
+        exiting = true;
+        scan?.Cancel();
+    }
+
+    internal static Task<bool> Refresh() => Select(Active, PathFor(Active), remember: false);
+
+    internal static async Task<bool> Select(MapSource source, string root, CancellationToken cancellation = default,
+                                             bool remember = true)
+    {
+        scan?.Cancel();
         using var operation = CancellationTokenSource.CreateLinkedTokenSource(cancellation);
         scan = operation;
         try
@@ -74,9 +89,12 @@ internal static class SongLibrary
             Active = source;
             Songs = songs;
             Revision++;
-            GameBase.Config.SetValue("MapSource", (int)source);
-            if (source != MapSource.Local) GameBase.Config.SetValue("Path" + source, root);
-            GameBase.Config.SaveConfig();
+            if (remember)
+            {
+                GameBase.Config.SetValue("MapSource", (int)source);
+                if (source != MapSource.Local) GameBase.Config.SetValue("Path" + source, root);
+                GameBase.Config.SaveConfig();
+            }
             return true;
         }
         catch (OperationCanceledException) { return false; }

@@ -13,7 +13,6 @@
     <ProjectReference Include="../Game/Game.csproj" />
     <PackageReference Include="Avalonia.iOS" Version="$(AvaloniaVersion)" />
     <TrimmerRootAssembly Include="Realm" />
-    <ImageAsset Include="../../osu!stream/icon@1024.png" Link="Assets.xcassets/AppIcon.appiconset/Icon.png" />
   </ItemGroup>
   <Import Project="../Audio/Audio.props" />
 </Project>

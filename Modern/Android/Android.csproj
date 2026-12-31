@@ -18,7 +18,7 @@
     <PackageReference Include="SkiaSharp" Version="3.119.4" />
     <PackageReference Include="SkiaSharp.NativeAssets.Android" Version="3.119.4" />
     <TrimmerRootAssembly Include="Realm" />
-    <AndroidResource Include="../../osu!stream/icon@144.png" Link="Resources/drawable/icon.png" />
+    <AndroidResource Include="../../osu!stream/Resources/drawable/icon.png" Link="Resources/drawable/icon.png" />
   </ItemGroup>
   <Import Project="../Audio/Audio.props" />
 </Project>

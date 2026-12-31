@@ -1,0 +1,24 @@
+name: iOS simulator on Intel
+on:
+  workflow_dispatch:
+  push:
+    branches: [master, modern-platforms]
+    paths: ['Modern/iOS/**', '.github/workflows/ios-intel.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  simulator:
+    runs-on: macos-15-intel
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 10.0.202
+      # Intel hosts on macOS 15 support up to Xcode 26.3.
+      - run: dotnet new globaljson --sdk-version 10.0.202 --roll-forward disable
+      - run: sudo xcode-select --switch /Applications/Xcode_26.3.app/Contents/Developer
+      - run: dotnet workload install ios --version 10.0.202
+      - run: dotnet build Modern/iOS -c Debug -r iossimulator-x64

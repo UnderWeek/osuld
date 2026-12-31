@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.IO.Compression;
+using SkiaSharp;
 
 internal static class LibraryFixture
 {
@@ -18,6 +19,19 @@ internal static class LibraryFixture
             File.WriteAllText(Path.Join(songs, $"{i:D4}.osu"), Chart($"Song {i:D4}", "Demo", 8));
         string[] difficulties = ["Low", "First", "Second", "Third", "Extreme"];
         double[] rates = [3, 5, 7.5, 9.5, 10];
+        WriteCover("lower.png", SKColors.Red);
+        WriteCover("upper.png", SKColors.Lime);
+
+        void WriteCover(string name, SKColor colour)
+        {
+            using var bitmap = new SKBitmap(8, 8);
+            bitmap.Erase(colour);
+            using var image = SKImage.FromBitmap(bitmap);
+            using var data = image.Encode(SKEncodedImageFormat.Png, 100);
+            using var output = File.Create(Path.Join(songs, name));
+            data.SaveTo(output);
+        }
+
         for (int i = 0; i < difficulties.Length; i++)
             File.WriteAllText(Path.Join(songs, $"{difficulties[i]}.osu"), Chart(Featured, difficulties[i], rates[i]));
 
@@ -75,6 +89,9 @@ internal static class LibraryFixture
         HPDrainRate:3
         SliderMultiplier:1.4
         SliderTickRate:1
+
+        [Events]
+        {(title == Featured ? $"0,0,\"{(ar <= 7.5 ? "lower" : "upper")}.png\",0,0" : "")}
 
         [TimingPoints]
         0,500,4,1,0,85,1,0

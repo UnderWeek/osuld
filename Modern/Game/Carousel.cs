@@ -86,6 +86,7 @@ public partial class SongSelectMode
         var previousMode = DisplayMode;
         song.Choose(target);
         SelectedPanel.Beatmap = Player.Beatmap = song.Current;
+        if (SelectedPanel.s_Thumbnail is Osuld.Cover cover) cover.Select(song.Current);
         AudioEngine.PlaySample(OsuSamples.ButtonTap);
         if (previousMode == DisplayMode)
         {

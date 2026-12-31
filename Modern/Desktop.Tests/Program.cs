@@ -136,6 +136,7 @@ try
     Until(() => Player.Beatmap?.Entry != null && !Picker().Browsing, "select imported song");
     Settle(1100);
     Capture("variants");
+    Check(Thumbnail() is { Red: > 235, Green: < 30 }, "first difficulty cover");
     Check(Player.Beatmap.Title == LibraryFixture.Featured && Player.Beatmap.Entry.ApproachRate == 7.5, "median difficulty");
     string id = Player.Beatmap.ContainerFilename;
     KeyTap(PhysicalKey.ArrowRight);
@@ -143,6 +144,7 @@ try
     KeyTap(PhysicalKey.ArrowRight);
     Settle(350);
     Capture("hardest");
+    Check(Thumbnail() is { Green: > 235, Red: < 30 }, "updated difficulty cover");
     Check(Player.Beatmap.Entry.ApproachRate == 10, "hardest difficulty");
     KeyTap(PhysicalKey.ArrowLeft);
     Settle(330);
@@ -253,6 +255,16 @@ void Capture(string name)
     if (string.IsNullOrEmpty(frames)) return;
     image.Save(Path.Join(frames, name + ".png"));
     Console.WriteLine($"{name} {image.PixelSize} {Director.CurrentOsuMode}");
+}
+
+SKColor Thumbnail()
+{
+    using var image = window.CaptureRenderedFrame();
+    using var data = new MemoryStream();
+    image.Save(data);
+    data.Position = 0;
+    using var frame = SKBitmap.Decode(data);
+    return frame.GetPixel(70, 50);
 }
 
 void KeyTap(PhysicalKey key, RawInputModifiers modifiers = RawInputModifiers.None)

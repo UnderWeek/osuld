@@ -14,19 +14,41 @@ namespace Osuld;
 internal sealed class Cover : pSpriteDynamic
 {
     private static readonly SemaphoreSlim slots = new(2);
-    private readonly CancellationTokenSource lifetime = new();
+    private readonly int width, height;
+    private Beatmap current;
+    private CancellationTokenSource request;
+    private bool disposed;
 
     internal Cover(Beatmap map, int width = 128, int height = 86)
     {
+        current = map;
+        this.width = width;
+        this.height = height;
         LoadDelegate = () =>
         {
-            if (map.Entry?.BackgroundFilename != null)
-                _ = DecodeAsync(map, width, height, lifetime.Token);
+            LoadCover();
             return null;
         };
     }
 
-    private async Task DecodeAsync(Beatmap map, int width, int height, CancellationToken token)
+    // Variants often share a background. Only restart a read when the image
+    // changes, and never let a slow earlier request replace the selected cover.
+    internal void Select(Beatmap map)
+    {
+        if (disposed || current.Entry.BackgroundFilename == map.Entry.BackgroundFilename) return;
+        Release();
+        current = map;
+        LoadCover();
+    }
+
+    private void LoadCover()
+    {
+        if (disposed || request != null || current.Entry?.BackgroundFilename == null) return;
+        request = new CancellationTokenSource();
+        _ = DecodeAsync(current, request.Token);
+    }
+
+    private async Task DecodeAsync(Beatmap map, CancellationToken token)
     {
         try
         {
@@ -56,16 +78,24 @@ internal sealed class Cover : pSpriteDynamic
         }
     }
 
-    public override void Dispose()
+    private void Release()
     {
-        if (lifetime.IsCancellationRequested) return;
-        lifetime.Cancel();
-        lifetime.Dispose();
+        request?.Cancel();
+        request?.Dispose();
+        request = null;
         if (texture != null)
         {
             TextureManager.DisposableTextures.Remove(texture);
             texture.Dispose();
+            Texture = null;
         }
+    }
+
+    public override void Dispose()
+    {
+        if (disposed) return;
+        disposed = true;
+        Release();
         base.Dispose();
     }
 }

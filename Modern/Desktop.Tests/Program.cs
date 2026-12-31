@@ -54,6 +54,13 @@ try
     Settle(900);
     Capture("songs");
     Check(Picker().VisiblePanelCount == 5, "four original songs plus the Store row");
+    Check(BeatmapDatabase.BeatmapInfo.Count == 0, "opening a library creates no scores");
+    window.MouseDown(new Point(345, 255), MouseButton.Left);
+    Settle(1200);
+    Check(Picker().Browsing && osum.Audio.AudioEngine.Music.IsElapsing &&
+          osum.Audio.AudioEngine.Music.DimmableVolume > .1f, "a held preview recovers after ducking");
+    window.MouseUp(new Point(345, 255), MouseButton.Left);
+    Tick();
     Click(345, 255);
     Until(() => Player.Beatmap != null && !Picker().Browsing, "select song");
     Settle(1150);
@@ -89,12 +96,14 @@ try
     Check(SongLibrary.Songs[0].Count == 5, "a five-chart set");
     Check(Picker().VisiblePanelCount < 13, "virtualization at top");
     Capture("stable-songs");
+    int recordCount = BeatmapDatabase.BeatmapInfo.Count;
     window.MouseWheel(new Point(888, 320), new Vector(0, -50));
     Settle(300);
     Check(Picker().VisiblePanelCount < 13, "virtualization during wheel scrolling");
     KeyTap(PhysicalKey.End);
     Settle(100);
     Check(Picker().VisiblePanelCount < 13, "virtualization near end");
+    Check(BeatmapDatabase.BeatmapInfo.Count == recordCount, "scrolling creates no scores");
     Capture("end");
     KeyTap(PhysicalKey.Home);
     KeyTap(PhysicalKey.F, RawInputModifiers.Control);

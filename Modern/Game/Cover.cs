@@ -6,27 +6,27 @@ using Avalonia.Threading;
 using osum.GameplayElements.Beatmaps;
 using osum.Graphics;
 using osum.Graphics.Sprites;
-using SkiaSharp;
 
 namespace Osuld;
 
 // Decompress only covers that reach the viewport. The worker never touches
-// the game or its texture lists. A page change cancels queued reads.
+// the game or its texture lists. Leaving a row or a screen cancels queued reads.
 internal sealed class Cover : pSpriteDynamic
 {
     private static readonly SemaphoreSlim slots = new(2);
     private readonly CancellationTokenSource lifetime = new();
 
-    internal Cover(Beatmap map)
+    internal Cover(Beatmap map, int width = 128, int height = 86)
     {
         LoadDelegate = () =>
         {
-            _ = DecodeAsync(map, lifetime.Token);
+            if (map.Entry?.BackgroundFilename != null)
+                _ = DecodeAsync(map, width, height, lifetime.Token);
             return null;
         };
     }
 
-    private async Task DecodeAsync(Beatmap map, CancellationToken token)
+    private async Task DecodeAsync(Beatmap map, int width, int height, CancellationToken token)
     {
         try
         {
@@ -36,8 +36,9 @@ internal sealed class Cover : pSpriteDynamic
             {
                 result = await Task.Run(() =>
                 {
-                    using var stream = map.GetFileStream("thumb-128.jpg");
-                    return stream == null ? null : pTexture.Thumbnail(stream);
+                    using var stream = map.Entry.OpenFile(map.Entry.BackgroundFilename);
+                    token.ThrowIfCancellationRequested();
+                    return stream == null ? null : pTexture.Thumbnail(stream, width, height);
                 }, token);
             }
             finally { slots.Release(); }
@@ -57,7 +58,9 @@ internal sealed class Cover : pSpriteDynamic
 
     public override void Dispose()
     {
-        if (!lifetime.IsCancellationRequested) lifetime.Cancel();
+        if (lifetime.IsCancellationRequested) return;
+        lifetime.Cancel();
+        lifetime.Dispose();
         if (texture != null)
         {
             TextureManager.DisposableTextures.Remove(texture);

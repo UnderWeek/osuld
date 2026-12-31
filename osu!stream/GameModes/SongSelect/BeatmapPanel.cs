@@ -213,40 +213,34 @@ namespace osum.GameModes.SongSelect
                 Sprites.Add(s_Star);
 #endif
 
-                foreach (DifficultyScoreInfo diffInfo in Beatmap.BeatmapInfo.DifficultyScores.Values)
-                {
-                    if (diffInfo.HighScore != null
 #if MODERN
-                        || Beatmap.IsStandard && diffInfo.difficulty == Difficulty.Normal
+                BeatmapInfo scores = BeatmapDatabase.FindExisting(beatmap);
+                if (beatmap.IsStandard)
+                    AddRank(scores?.DifficultyScores[Difficulty.Normal].HighScore?.RankingTextureTiny, 50);
+                else if (scores != null)
+#else
+                BeatmapInfo scores = Beatmap.BeatmapInfo;
 #endif
-                       )
-                    {
-                        int offset = 0;
-                        switch (diffInfo.difficulty)
-                        {
-                            case Difficulty.Easy:
-                                offset = 90;
-                                break;
-                            case Difficulty.Normal:
-                                offset = 50;
-                                break;
-                            case Difficulty.Expert:
-                                offset = 10;
-                                break;
-                        }
-
-                        pSprite rankingSprite = new pSprite(diffInfo.HighScore?.RankingTextureTiny, Vector2.Zero)
-                        {
-                            Origin = OriginTypes.TopRight,
-                            Field = FieldTypes.StandardSnapRight,
-                            DrawDepth = base_depth + 0.08f,
-                            Offset = new Vector2(offset, 2)
-                        };
-                        Sprites.Add(rankingSprite);
-                        rankSprites.Add(rankingSprite);
-                    }
+                foreach (var diffInfo in scores.DifficultyScores.Values)
+                {
+                    if (diffInfo.HighScore == null) continue;
+                    int offset = diffInfo.difficulty == Difficulty.Easy ? 90 : diffInfo.difficulty == Difficulty.Expert ? 10 : 50;
+                    AddRank(diffInfo.HighScore.RankingTextureTiny, offset);
                 }
             }
+        }
+
+        private void AddRank(pTexture texture, int offset)
+        {
+            var rank = new pSprite(texture, Vector2.Zero)
+            {
+                Origin = OriginTypes.TopRight,
+                Field = FieldTypes.StandardSnapRight,
+                DrawDepth = base_depth + 0.08f,
+                Offset = new Vector2(offset, 2)
+            };
+            Sprites.Add(rank);
+            rankSprites.Add(rank);
         }
 
 #if MODERN
@@ -287,7 +281,7 @@ namespace osum.GameModes.SongSelect
             {
                 s_Star.DrawWidth = MeterWidth(chart.OverallDifficulty);
                 if (rankSprites.Count > 0)
-                    ((pSprite)rankSprites[0]).Texture = Beatmap.BeatmapInfo.DifficultyScores[Difficulty.Normal].HighScore?.RankingTextureTiny;
+                    ((pSprite)rankSprites[0]).Texture = BeatmapDatabase.FindExisting(Beatmap)?.DifficultyScores[Difficulty.Normal].HighScore?.RankingTextureTiny;
             }
 #endif
             foreach (pDrawable p in rankSprites)

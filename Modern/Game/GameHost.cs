@@ -23,9 +23,9 @@ internal sealed class Assets : NativeAssetManager
     internal override byte[] GetFileBytes(string filename)
     {
         using var input = GetFileStream(filename);
-        using var memory = new MemoryStream();
-        input.CopyTo(memory);
-        return memory.ToArray();
+        byte[] bytes = GC.AllocateUninitializedArray<byte>(checked((int)input.Length));
+        input.ReadExactly(bytes);
+        return bytes;
     }
 
     internal static string[] BundledMaps()

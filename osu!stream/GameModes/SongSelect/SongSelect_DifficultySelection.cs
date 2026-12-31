@@ -75,14 +75,10 @@ namespace osum.GameModes.SongSelect
             }
 
 #if MODERN
-            if (panel.Beatmap.IsStandard)
-            {
-                State = SelectState.LoadingPreview;
-                if (!instant) AudioEngine.PlaySample(OsuSamples.MenuHit);
-                PrepareSelection(panel, instant);
-                return;
-            }
-#endif
+            State = SelectState.LoadingPreview;
+            if (!instant) AudioEngine.PlaySample(OsuSamples.MenuHit);
+            PrepareSelection(panel, instant);
+#else
             if (instant)
             {
                 if (AudioEngine.Music != null && (AudioEngine.Music.LastLoaded != panel.Beatmap.PackageIdentifier))
@@ -105,6 +101,7 @@ namespace osum.GameModes.SongSelect
                     GameBase.Scheduler.Add(delegate { showDifficultySelection2(); }, true);
                 }, 400);
             }
+#endif
         }
 
         private void showDifficultySelection2(bool instant = false)
@@ -161,7 +158,7 @@ namespace osum.GameModes.SongSelect
             if (Player.Beatmap != null)
             {
                 AudioEngine.Music.DimmableVolume = 0;
-                AudioEngine.Music.SeekTo(Player.Beatmap.PreviewPoint);
+                if (!AudioEngine.Music.SeekTo(Player.Beatmap.PreviewPoint)) AudioEngine.Music.SeekTo(0);
                 AudioEngine.Music.Play();
             }
         }

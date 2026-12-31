@@ -30,25 +30,22 @@ namespace osum.GameModes.SongSelect
             //256x172
             float aspectAdjust = GameBase.BaseSize.Y / (172 * GameBase.SpriteToBaseRatio);
 
-            pSprite thumbSprite = new pSpriteDynamic
+            pSprite thumbSprite;
+#if MODERN
+            if (beatmap.IsStandard)
+                thumbSprite = new Osuld.Cover(beatmap, 512, 288)
+                {
+                    DrawDepth = .49f, Field = FieldTypes.StandardSnapCentre, Origin = OriginTypes.Centre,
+                    ScaleScalar = System.Math.Max(GameBase.BaseSize.X / 512, GameBase.BaseSize.Y / 288) / GameBase.SpriteToBaseRatio,
+                    Alpha = .3f
+                };
+            else
+#endif
+            thumbSprite = new pSpriteDynamic
             {
                 LoadDelegate = delegate
                 {
                     pTexture thumb = null;
-#if MODERN
-                    if (beatmap.IsStandard)
-                    {
-                        try
-                        {
-                            using var stream = beatmap.GetFileStream("thumb-256.jpg");
-                            return stream == null ? null : pTexture.Thumbnail(stream, 256, 172);
-                        }
-                        catch (System.Exception ex) when (ex is System.IO.IOException or System.UnauthorizedAccessException or System.IO.InvalidDataException)
-                        {
-                            return null;
-                        }
-                    }
-#endif
                     byte[] bytes = beatmap.GetFileBytes("thumb-256.jpg");
                     if (bytes != null)
                         thumb = pTexture.FromBytes(bytes);

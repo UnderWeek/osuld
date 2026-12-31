@@ -220,6 +220,24 @@ namespace osum.GameModes.Play
 
             if (Beatmap != null && GameBase.Instance != null)
             {
+#if MODERN
+                if (Beatmap.IsStandard)
+                {
+                    mapBackgroundImage = new Osuld.Cover(Beatmap, 800, 450)
+                    {
+                        DrawDepth = .005f,
+                        Field = FieldTypes.StandardSnapCentre,
+                        Origin = OriginTypes.Centre,
+                        Alpha = .0005f,
+                        Additive = true,
+                        RemoveOldTransformations = false,
+                        ScaleScalar = Math.Max(GameBase.BaseSize.X / 800, GameBase.BaseSize.Y / 450) / GameBase.SpriteToBaseRatio
+                    };
+                    mapBackgroundImage.FadeIn(3000, .05f);
+                    mapBackgroundImage.ScaleTo(mapBackgroundImage.ScaleScalar + .0001f, 1, EasingTypes.Out);
+                }
+                else
+#endif
                 mapBackgroundImage = new pSpriteDynamic
                 {
                     LoadDelegate = delegate
@@ -238,13 +256,7 @@ namespace osum.GameModes.Play
                         if (bytes != null)
                             thumb = pTexture.FromBytes(bytes);
 
-#if MODERN
-                        if (Beatmap.IsStandard && thumb != null)
-                            mapBackgroundImage.ScaleScalar = Math.Max(GameBase.BaseSize.X / thumb.Width, GameBase.BaseSize.Y / thumb.Height) / GameBase.SpriteToBaseRatio;
-                        else
-#endif
-                            mapBackgroundImage.ScaleScalar = GameBase.BaseSize.Y / (availableHeight * GameBase.SpriteToBaseRatio);
-
+                        mapBackgroundImage.ScaleScalar = GameBase.BaseSize.Y / (availableHeight * GameBase.SpriteToBaseRatio);
                         mapBackgroundImage.FadeIn(3000, 0.05f);
                         mapBackgroundImage.ScaleTo(mapBackgroundImage.ScaleScalar + 0.0001f, 1, EasingTypes.Out);
 

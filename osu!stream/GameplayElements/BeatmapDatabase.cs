@@ -23,6 +23,18 @@ namespace osum.GameplayElements
 
         public static pList<BeatmapInfo> BeatmapInfo;
 
+#if MODERN
+        private static readonly Dictionary<string, BeatmapInfo> byFilename = new(StringComparer.Ordinal);
+
+        // Browsing, scrolling and search should never insert empty score records.
+        internal static BeatmapInfo FindExisting(Beatmap beatmap)
+        {
+            Initialize();
+            byFilename.TryGetValue(Path.GetFileName(beatmap.ContainerFilename), out var info);
+            return info;
+        }
+#endif
+
         internal static void Initialize()
         {
             if (BeatmapInfo != null)
@@ -70,6 +82,12 @@ namespace osum.GameplayElements
             }
 #endif
 
+#if MODERN
+            byFilename.Clear();
+            BeatmapInfo ??= new pList<BeatmapInfo>();
+            foreach (var item in BeatmapInfo)
+                if (item?.Filename != null) byFilename.TryAdd(item.Filename, item);
+#endif
 #if DEBUG
             Console.WriteLine("Read beatmap database: " + BeatmapInfo.Count);
 #endif
@@ -119,7 +137,11 @@ namespace osum.GameplayElements
 
             string filename = Path.GetFileName(beatmap.ContainerFilename);
 
+#if MODERN
+            byFilename.TryGetValue(filename, out var i);
+#else
             BeatmapInfo i = BeatmapInfo.Find(bmi => bmi.Filename == filename);
+#endif
 
             if (i == null)
             {
@@ -127,6 +149,7 @@ namespace osum.GameplayElements
 #if MODERN
                 // Sorting by re-opening each .osf2 is unnecessary for a score lookup.
                 BeatmapInfo.Add(i);
+                byFilename.Add(filename, i);
 #else
                 BeatmapInfo.AddInPlace(i);
 #endif
@@ -141,7 +164,11 @@ namespace osum.GameplayElements
 
             string filename = Path.GetFileName(b.ContainerFilename);
 
+#if MODERN
+            byFilename.Remove(filename, out var i);
+#else
             BeatmapInfo i = BeatmapInfo.Find(bmi => bmi.Filename == filename);
+#endif
 
             if (i != null)
                 BeatmapInfo.Remove(i);

@@ -543,6 +543,9 @@ namespace osum.GameModes.SongSelect
                                         Player.Beatmap = panel.Beatmap;
 
                                         SelectedPanelHoverGlow = panel.s_BackingPlate2.AdditiveFlash(0, 1, true);
+#if MODERN
+                                        SelectedPanelHoverGlow.AlwaysDraw = true;
+#endif
                                         SelectedPanelHoverGlow.FadeIn(time_to_hover);
 
                                         //cancel any previously scheduled preview that was not activated yet.
@@ -557,12 +560,8 @@ namespace osum.GameModes.SongSelect
                                             if (AudioEngine.Music != null && (AudioEngine.Music.LastLoaded != panel.Beatmap.PackageIdentifier))
                                             {
 #if MODERN
-                                                if (panel.Beatmap.IsStandard)
-                                                {
-                                                    PrepareHover(panel);
-                                                    return;
-                                                }
-#endif
+                                                PrepareHover(panel);
+#else
                                                 AudioEngine.Music.Load(panel.Beatmap.GetFileBytes(panel.Beatmap.AudioFilename), false, panel.Beatmap.PackageIdentifier);
                                                 if (!AudioEngine.Music.IsElapsing)
                                                     playFromPreview();
@@ -575,6 +574,7 @@ namespace osum.GameModes.SongSelect
                                                 SelectedPanelHoverGlow = null;
                                                 PreviewingPanel = panel;
                                                 PreviewingPanel.Add(SelectedPanelHoverGlowLockedIn);
+#endif
                                             }
                                         }, time_to_hover);
                                     }
@@ -644,6 +644,10 @@ namespace osum.GameModes.SongSelect
         {
             if (SelectedPanelHoverGlowLockedIn != null)
             {
+#if MODERN
+                SelectedPanelHoverGlowLockedIn.AlwaysDraw = false;
+                PreviewingPanel?.Sprites.Remove(SelectedPanelHoverGlowLockedIn);
+#endif
                 SelectedPanelHoverGlowLockedIn.Transformations.Clear();
                 SelectedPanelHoverGlowLockedIn.FadeOut(400);
                 SelectedPanelHoverGlowLockedIn = null;
@@ -668,7 +672,9 @@ namespace osum.GameModes.SongSelect
         private void cancelHoverPreview()
         {
             SelectedPanel = null;
-
+#if MODERN
+            GameBase.Scheduler.Cancel(previewDelegate);
+#endif
             if (SelectedPanelHoverGlow != null)
             {
                 SelectedPanelHoverGlow.AlwaysDraw = false;

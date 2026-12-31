@@ -131,8 +131,6 @@ namespace osum.GameplayElements.Beatmaps
             if (IsStandard)
             {
                 if (filename == BeatmapFilename) return Entry.OpenMap();
-                if (filename is "thumb-512.jpg" or "thumb-256.jpg" or "thumb-128.jpg")
-                    return Entry.BackgroundFilename == null ? null : Entry.OpenFile(Entry.BackgroundFilename);
                 return Entry.OpenFile(filename);
             }
 #endif

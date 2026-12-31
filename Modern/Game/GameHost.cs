@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Globalization;
 using System.Linq;
 using System.Drawing;
 using System.Collections.Generic;
@@ -57,6 +58,12 @@ internal sealed class GameHost : GameBase
     public GameHost()
     {
         IsHandheld = Mobile;
+        string language = Config.GetValue("language", "");
+        if (!Mobile && !string.IsNullOrWhiteSpace(language))
+        {
+            try { CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo(language); }
+            catch (CultureNotFoundException) { /* Fall back to the system language. */ }
+        }
         Mapper = Config.GetValue("MapperMode", false);
     }
     public override void Run() => Initialize();

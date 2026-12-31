@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Globalization;
+using System.Text;
 using OpenTK;
 using OpenTK.Graphics;
 using OpenTK.Graphics.OpenGL;
@@ -14,6 +15,17 @@ internal sealed class NativeTextRendererDesktop : NativeTextRenderer
 {
     private static readonly SKTypeface medium = Face("Medium");
     private static readonly SKTypeface heavy = Face("CondensedExtraBold");
+
+    private static SKTypeface MatchMissingGlyph(SKTypeface face, string text, bool bold)
+    {
+        foreach (Rune rune in text.EnumerateRunes())
+        {
+            if (Rune.IsControl(rune) || face.ContainsGlyph(rune.Value)) continue;
+            return SKFontManager.Default.MatchCharacter(null, bold ? SKFontStyle.Bold : SKFontStyle.Normal,
+                new[] { CultureInfo.CurrentUICulture.Name }, rune.Value);
+        }
+        return null;
+    }
 
     private static SKTypeface Face(string style)
     {
@@ -55,8 +67,7 @@ internal sealed class NativeTextRendererDesktop : NativeTextRenderer
             Color = GL.Tint(colour.R, colour.G, colour.B, colour.A), IsAntialias = true
         };
         // Original Futura files don't contain glyphs for every localisation.
-        using var fallback = paint.ContainsGlyphs(text.Replace("\n","")) ? null :
-            SKFontManager.Default.MatchCharacter(text.FirstOrDefault(c => c > 127));
+        using var fallback = MatchMissingGlyph(paint.Typeface, text, bold);
         if (fallback != null) paint.Typeface = fallback;
 
         int maxWidth = Math.Clamp((int)(bounds.X > 0 ? bounds.X : GameBase.NativeSize.Width), 1, 8192);

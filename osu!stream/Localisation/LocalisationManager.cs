@@ -26,12 +26,15 @@ namespace osum.Localisation
             readResources("en");
             string regionalSetting = Thread.CurrentThread.CurrentUICulture.ToString();
 
-            if (regionalSetting.Length < 2 || regionalSetting == "en") return;
+            if (regionalSetting.Length < 2) regionalSetting = "en";
 
             if (!regionalSetting.StartsWith("zh")) //chinese has sub-localisations for traditional/simplified.
                 regionalSetting = regionalSetting.Substring(0, 2);
 
-            readResources(regionalSetting);
+            if (regionalSetting != "en") readResources(regionalSetting);
+#if MODERN
+            if (!Osuld.GameHost.Mobile) readResources(regionalSetting + "-desktop");
+#endif
         }
 
         private static void readResources(string p)

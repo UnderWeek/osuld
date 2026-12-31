@@ -93,7 +93,12 @@ namespace osum.GameModes.SongSelect
 
             string unicodeArtist = beatmap.Package?.GetMetadata(MapMetaType.ArtistUnicode);
 
-            pText artist = new pText("by " + (beatmap.Package?.GetMetadata(MapMetaType.ArtistFullName) ?? beatmap.Artist), 24, new Vector2(0, vPos), 1, true, Color4.White)
+#if MODERN
+            string by = Osuld.SongLibrary.T("by ", "");
+#else
+            string by = "by ";
+#endif
+            pText artist = new pText(by + (beatmap.Package?.GetMetadata(MapMetaType.ArtistFullName) ?? beatmap.Artist), 24, new Vector2(0, vPos), 1, true, Color4.White)
             {
                 Field = FieldTypes.StandardSnapTopCentre,
                 Origin = OriginTypes.Centre,
@@ -176,7 +181,12 @@ namespace osum.GameModes.SongSelect
                 songInfoSpriteManager.Add(source);
             }
 
-            pText mapper = new pText("Level design by " + beatmap.Creator, 18, new Vector2(0, 40), 1, true, Color4.White)
+#if MODERN
+            string design = Osuld.SongLibrary.T("Level design by ", "Автор карты — ");
+#else
+            string design = "Level design by ";
+#endif
+            pText mapper = new pText(design + beatmap.Creator, 18, new Vector2(0, 40), 1, true, Color4.White)
             {
                 Field = FieldTypes.StandardSnapBottomCentre,
                 Origin = OriginTypes.BottomCentre

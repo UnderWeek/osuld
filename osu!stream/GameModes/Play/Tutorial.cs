@@ -78,6 +78,7 @@ namespace osum.GameModes.Play
         {
             InputManager.OnDown -= InputManager_OnDown;
             Beatmap = null;
+            tutorialSegmentManager.Dispose();
 
             base.Dispose();
         }
@@ -218,7 +219,7 @@ namespace osum.GameModes.Play
                 p.ScaleTo(0.9f, 400, EasingTypes.In);
             }
 
-            tutorialSegmentManager.Sprites.Clear();
+            tutorialSegmentManager.Clear();
 
             currentSegmentDelegate = null;
 

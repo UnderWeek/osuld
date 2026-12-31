@@ -88,7 +88,12 @@ namespace osum.GameModes.Options
             smd.Add(buttonEasyMode);
 
             vPos += 70;
-            buttonMapperMode = new pButton("Mapper mode", new Vector2(button_x_offset, vPos), new Vector2(280, 50), Color4.SkyBlue, delegate { DisplayMapperModeDialog(); });
+#if MODERN
+            string mapperLabel = Osuld.SongLibrary.T("Mapper mode", "Режим маппера");
+#else
+            string mapperLabel = "Mapper mode";
+#endif
+            buttonMapperMode = new pButton(mapperLabel, new Vector2(button_x_offset, vPos), new Vector2(280, 50), Color4.SkyBlue, delegate { DisplayMapperModeDialog(); });
             smd.Add(buttonMapperMode);
             
             vPos += 60;
@@ -318,8 +323,14 @@ namespace osum.GameModes.Options
         {
             bool initialValue = GameBase.Config.GetValue(@"MapperMode", false);
             Notification notification = new Notification(
+#if MODERN
+                Osuld.SongLibrary.T("Mapper Mode", "Режим маппера"),
+                Osuld.SongLibrary.T("Enable mapper tools for autoplay and timing checks?",
+                    "Включить инструменты для проверки тайминга и автопрохождения?"),
+#else
                 "Mapper Mode",
                 "Enable Mapper mode? This will enable features specifically for mapping purposes and may not be suitable for normal gameplay.",
+#endif
                 NotificationStyle.YesNo,
                 delegate(bool yes)
                 {

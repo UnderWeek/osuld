@@ -50,7 +50,7 @@
       <LogicalName>Skins/Default/%(Filename)%(Extension)</LogicalName>
       <WithCulture>false</WithCulture>
     </EmbeddedResource>
-    <EmbeddedResource Include="$(Legacy)/Localisation/*.txt">
+    <EmbeddedResource Include="$(Legacy)/Localisation/*.txt;Localisation/*.txt">
       <LogicalName>Localisation/%(Filename)%(Extension)</LogicalName>
       <WithCulture>false</WithCulture>
     </EmbeddedResource>

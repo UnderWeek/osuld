@@ -14,22 +14,22 @@ namespace osum.Graphics;
 public sealed class TextureGl : IDisposable
 {
     internal SKImage Image;
-    internal SKPath Path;
-    internal float Radius;
-    internal SKColor Body;
+    internal SKVertices Track;
+    internal SKShader Profile; // owned by the hit object manager
     internal int TextureWidth, TextureHeight;
     internal int potWidth => TextureWidth;
     internal int potHeight => TextureHeight;
     internal bool usedSinceLastModeChange;
-    public bool Loaded => Image != null || Path != null;
+    public bool Loaded => Image != null || Track != null;
     public int Id => Loaded ? 1 : -1;
     public TextureGl(int width, int height) => (TextureWidth, TextureHeight) = (width, height);
     public void Delete()
     {
         Image?.Dispose();
-        Path?.Dispose();
+        Track?.Dispose();
         Image = null;
-        Path = null;
+        Track = null;
+        Profile = null;
     }
     public void Dispose() => Delete();
     public void Bind() => GL.Texture = this;
@@ -46,27 +46,24 @@ public sealed class TextureGl : IDisposable
     // Only the UI thread records commands. Skia snapshots paint state for the
     // compositor, so subsequent sprites can reuse these native handles.
     private static readonly SKPaint spritePaint = new() { FilterQuality = SKFilterQuality.Low };
-    private static readonly SKPaint linePaint = new()
-    {
-        Style = SKPaintStyle.Stroke, StrokeCap = SKStrokeCap.Round, StrokeJoin = SKStrokeJoin.Round, IsAntialias = true
-    };
     public void Draw(Vector2 pos, Vector2 origin, Color4 tint, Vector2 scale, float rotation, Box2 rect)
     {
         if (!Loaded || tint.A <= 0 || rect.Width <= 0 || rect.Height <= 0) return;
         var canvas = GL.Canvas;
         var color = GL.Tint(tint.R, tint.G, tint.B, tint.A);
-        if (Path != null)
+        spritePaint.BlendMode = GL.Blend;
+        spritePaint.Color = SKColors.White.WithAlpha(color.Alpha);
+        spritePaint.IsAntialias = rotation != 0;
+        using var filter = color.Red == 255 && color.Green == 255 && color.Blue == 255
+            ? null : SKColorFilter.CreateBlendMode(color.WithAlpha(255), SKBlendMode.Modulate);
+        spritePaint.ColorFilter = filter;
+        if (Track != null)
         {
             canvas.Save();
             canvas.Translate(pos.X, pos.Y);
-            var paint = linePaint;
-            paint.BlendMode = GL.Blend;
-            paint.StrokeWidth = Radius * 2;
-            paint.Color = color;
-            canvas.DrawPath(Path, paint);
-            paint.StrokeWidth = Radius * 1.78f;
-            paint.Color = Body.WithAlpha(color.Alpha);
-            canvas.DrawPath(Path, paint);
+            spritePaint.Shader = Profile;
+            canvas.DrawVertices(Track, SKBlendMode.Modulate, spritePaint);
+            spritePaint.Shader = null;
             canvas.Restore();
             return;
         }
@@ -81,12 +78,6 @@ public sealed class TextureGl : IDisposable
             canvas.RotateRadians(rotation);
             pos = Vector2.Zero;
         }
-        spritePaint.BlendMode = GL.Blend;
-        spritePaint.Color = SKColors.White.WithAlpha(color.Alpha);
-        spritePaint.IsAntialias = rotated;
-        using var filter = color.Red == 255 && color.Green == 255 && color.Blue == 255
-            ? null : SKColorFilter.CreateBlendMode(color.WithAlpha(255), SKBlendMode.Modulate);
-        spritePaint.ColorFilter = filter;
         var dst = SKRect.Create(pos.X - origin.X * scale.X, pos.Y - origin.Y * scale.Y, rect.Width * scale.X, rect.Height * scale.Y);
         canvas.DrawImage(Image, src, dst, spritePaint);
         if (rotated) canvas.Restore();
@@ -100,7 +91,6 @@ public sealed class pTexture : IDisposable, IComparable<pTexture>
     internal TextureGl TextureGl;
     internal OsuTexture OsuTextureInfo;
     public bool IsDisposed { get; private set; }
-    internal int fboId => -1;
     public pTexture(TextureGl texture, int width, int height) => (TextureGl, Width, Height) = (texture, width, height);
     internal static pTexture FromImage(SKImage image, float ratio = 1)
     {

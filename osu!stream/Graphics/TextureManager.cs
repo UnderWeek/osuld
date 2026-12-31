@@ -326,7 +326,7 @@ namespace osum.Graphics
         internal static void PopulateSurfaces()
         {
 #if MODERN
-            // Skia records each visible slider as a vector path.
+            // Skia retains a textured mesh per visible slider.
 #else
             if (availableSurfaces == null && RequireSurfaces)
             {

@@ -1132,11 +1132,13 @@ namespace osum.GameplayElements.HitObjects.Osu
                     return; //creation failed
             }
 
+#if !MODERN
             if (sliderBodyTexture.fboId < 0)
             {
                 lastDrawnSegmentIndex = -1;
                 FirstSegmentIndex = 0;
             }
+#endif
 
             // Length of the curve we're drawing up to.
             lengthDrawn = PathLength * drawProgress;

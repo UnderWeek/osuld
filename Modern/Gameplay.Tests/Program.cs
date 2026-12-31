@@ -134,6 +134,7 @@ try
     using var bitmap = new SKBitmap(640, 480);
     using var canvas = new SKCanvas(bitmap);
     GL.Canvas = canvas;
+    TrackTests.Run(bitmap, canvas);
     Player.Autoplay = true;
     track.Play();
     Clock.AudioTimeSource = track;

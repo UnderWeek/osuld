@@ -1,0 +1,87 @@
+using System.Globalization;
+using System.IO.Compression;
+
+internal static class LibraryFixture
+{
+    // Use synthetic charts and a silent PCM track. No installed data is needed.
+    public const int SongCount = 250;
+    public const string Featured = "Glass shoreline";
+    public const string Folder = "A large music library containing a full Songs directory";
+
+    public static string Write(string root)
+    {
+        string stable = Path.Join(root, Folder);
+        var songs = Directory.CreateDirectory(Path.Join(stable, "Songs")).FullName;
+        var silence = Silence();
+        File.WriteAllBytes(Path.Join(songs, "silence.wav"), silence);
+        for (int i = 0; i < SongCount - 1; i++)
+            File.WriteAllText(Path.Join(songs, $"{i:D4}.osu"), Chart($"Song {i:D4}", "Demo", 8));
+        string[] difficulties = ["Low", "First", "Second", "Third", "Extreme"];
+        double[] rates = [3, 5, 7.5, 9.5, 10];
+        for (int i = 0; i < difficulties.Length; i++)
+            File.WriteAllText(Path.Join(songs, $"{difficulties[i]}.osu"), Chart(Featured, difficulties[i], rates[i]));
+
+        using (var zip = ZipFile.Open(Path.Join(root, "import.osz"), ZipArchiveMode.Create))
+        {
+            using (var writer = new StreamWriter(zip.CreateEntry("nested/local.osu").Open()))
+                writer.Write(Chart("Archive only", "Normal", 6));
+            using var audio = zip.CreateEntry("nested/silence.wav").Open();
+            audio.Write(silence);
+        }
+        return stable;
+    }
+
+    private static byte[] Silence()
+    {
+        using var buffer = new MemoryStream();
+        using var writer = new BinaryWriter(buffer);
+        const int rate = 22050, bytes = rate * 2 * 7;
+        writer.Write("RIFF"u8);
+        writer.Write(36 + bytes);
+        writer.Write("WAVEfmt "u8);
+        writer.Write(16);
+        writer.Write((short)1);
+        writer.Write((short)1);
+        writer.Write(rate);
+        writer.Write(rate * 2);
+        writer.Write((short)2);
+        writer.Write((short)16);
+        writer.Write("data"u8);
+        writer.Write(bytes);
+        writer.Write(new byte[bytes]);
+        return buffer.ToArray();
+    }
+
+    private static string Chart(string title, string difficulty, double ar) => $"""
+        osu file format v14
+
+        [General]
+        AudioFilename: silence.wav
+        Mode: 0
+
+        [Metadata]
+        Title:{title}
+        TitleUnicode:Проверка длинного названия на русском языке со знаками препинания и специальными символами
+        Artist:A long artist name for checking the native difficulty meter and the score screen
+        ArtistUnicode:Тестовый исполнитель
+        Creator:Local test
+        Version:{difficulty}
+        Source:Game tests
+
+        [Difficulty]
+        ApproachRate:{ar.ToString(CultureInfo.InvariantCulture)}
+        OverallDifficulty:6.5
+        CircleSize:4
+        HPDrainRate:3
+        SliderMultiplier:1.4
+        SliderTickRate:1
+
+        [TimingPoints]
+        0,500,4,1,0,85,1,0
+
+        [HitObjects]
+        256,192,1800,1,0,0:0:0:0:
+        256,192,2500,1,0,0:0:0:0:
+        256,192,3600,1,0,0:0:0:0:
+        """;
+}

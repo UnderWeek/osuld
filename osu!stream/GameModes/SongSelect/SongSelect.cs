@@ -96,7 +96,9 @@ namespace osum.GameModes.SongSelect
             background =
                 new pSprite(TextureManager.Load(OsuTexture.songselect_background), FieldTypes.StandardSnapCentre, OriginTypes.Centre,
                     ClockTypes.Mode, Vector2.Zero, 0, true, new Color4(56, 56, 56, 255));
+#if !MODERN
             background.Scale.X = background.DrawWidth / GameBase.BaseSize.X;
+#endif
             background.AlphaBlend = false;
             spriteManager.Add(background);
 

@@ -212,6 +212,14 @@ namespace osum.Graphics.Sprites
             ScrollTo((aimOffset ?? verticalDragOffset) + change);
         }
 
+        internal void FitContent(float bottom)
+        {
+            offset_min = Math.Min(0, GameBase.BaseSize.Y - bottom - Position.Y);
+            EndBufferZone = offset_min < 0 ? 60 : 0;
+            scrollbar.Scale.Y = ActualHeight * ActualHeight / (ActualHeight - offset_min);
+            scrollbar.Bypass = offset_min == 0;
+        }
+
         internal void ResetScroll()
         {
             velocity = verticalDragOffset = offset_min = Offset.Y = 0;

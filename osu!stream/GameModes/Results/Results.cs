@@ -63,7 +63,9 @@ namespace osum.GameModes.Results
             background =
                 new pSprite(TextureManager.Load(OsuTexture.songselect_background), FieldTypes.StandardSnapCentre, OriginTypes.Centre,
                     ClockTypes.Mode, Vector2.Zero, 0, true, new Color4(56, 56, 56, 255));
+#if !MODERN
             background.Scale.X = background.DrawWidth / GameBase.BaseSize.X;
+#endif
 
             background.AlphaBlend = false;
             spriteManager.Add(background);
@@ -76,8 +78,16 @@ namespace osum.GameModes.Results
             layer2.Add(rankingBackground);
 
             pText artist = new pText(Player.Beatmap.Artist, 30, new Vector2(10, fill_height + 5), 0.5f, true, Color4.OrangeRed) { TextShadow = true };
+#if MODERN
+            artist.TextAlignment = Graphics.Renderers.TextAlignment.LeftFixed;
+            artist.TextBounds.X = 210;
+#endif
             layer1.Add(artist);
             pText title = new pText(Player.Beatmap.Title, 30, new Vector2(16 + artist.MeasureText().X / GameBase.BaseToNativeRatioAligned, fill_height + 5), 0.5f, true, Color4.White) { TextShadow = true };
+#if MODERN
+            title.TextAlignment = Graphics.Renderers.TextAlignment.LeftFixed;
+            title.TextBounds.X = Math.Max(1, (GameBase.BaseSize.X - title.Position.X - 150) * GameBase.InputToFixedWidthAlign);
+#endif
             layer1.Add(title);
 
             pTexture modeTex;
@@ -696,6 +706,12 @@ namespace osum.GameModes.Results
         public override void Dispose()
         {
             TextureManager.Dispose(OsuTexture.ranking_background);
+#if MODERN
+            Director.OnTransitionEnded -= Director_OnTransitionEnded;
+            topMostLayer.Dispose();
+            layer2.Dispose();
+            layer1.Dispose();
+#endif
             InputManager.OnMove -= HandleInputManagerOnMove;
             base.Dispose();
         }

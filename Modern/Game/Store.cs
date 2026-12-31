@@ -21,6 +21,7 @@ namespace osum.GameModes.Store;
 public partial class StoreMode
 {
     private PackPanel ExpandedPack;
+    internal string CurrentFolder => directory;
     private MapSource? browsing;
     private string directory;
     private CancellationTokenSource operation;
@@ -66,10 +67,10 @@ public partial class StoreMode
             }
 
             if (!string.IsNullOrEmpty(root))
-                pack.AddItem(new PackItem(T("Refresh", "Обновить"), ShortPath(root), () => UseSource(source)));
+                pack.AddItem(new PackItem(T("Refresh", "Обновить"), root, () => UseSource(source)));
             AddPack(pack);
         }
-        scrollableSpriteManager.SetMaxHeight(totalHeight);
+        scrollableSpriteManager.FitContent(totalHeight);
     }
 
     private void UseSource(MapSource source)
@@ -131,22 +132,17 @@ public partial class StoreMode
         }, false);
     }
 
-    private static string ShortPath(string path)
-    {
-        if (string.IsNullOrEmpty(path)) return "";
-        return path.Length > 31 ? "…" + path[^30..] : path;
-    }
-
     private void ShowFolder(MapSource source, string root, string[] paths, int start)
     {
         ClearPacks();
         browsing = source;
         directory = root;
         bool import = source == MapSource.Local;
-        string heading = root == null ? T("Drives", "Диски") : ShortPath(root);
+        string heading = root == null ? T("Drives", "Диски") : root;
         var pack = new PackPanel(heading, source.ToString(), true);
-        pack.s_Text.TextAlignment = Graphics.Renderers.TextAlignment.LeftFixed;
-        pack.s_Text.TextBounds.X = 370;
+        pack.s_Text.TextAlignment = Graphics.Renderers.TextAlignment.Path;
+        pack.s_Text.TextBounds.X = 385;
+        pack.s_Text.TextSize = 29;
         pack.Use = !import && root != null
             ? () => Run(token => Select(source, root, token), true) : () => BackToSources();
         pack.SetPrice(!import && root != null ? T("Use", "Выбрать") : T("Back", "Назад"));
@@ -168,7 +164,7 @@ public partial class StoreMode
         AddPack(pack);
         pack.Expanded = true;
         ExpandedPack = pack;
-        scrollableSpriteManager.SetMaxHeight(HEADER_PADDING + pack.Height);
+        scrollableSpriteManager.FitContent(HEADER_PADDING + pack.Height);
 
         void Page(int direction)
         {

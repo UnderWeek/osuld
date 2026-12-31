@@ -116,6 +116,8 @@ public partial class SongSelectMode
             // Search uses one ordinary row inside the scrollable list. It only
             // exists while typing, and activating it restores the full library.
             panel = new BeatmapPanel(null, (_, _) => EndSearch(), 0);
+            panel.s_Text.TextBounds.X = 480;
+            panel.s_Text.TextAlignment = Graphics.Renderers.TextAlignment.Path;
             panel.s_Text.Text = string.IsNullOrEmpty(query) ? SongLibrary.T("Search", "Поиск") : query;
             panel.s_TextArtist.Text = $"{rows.Count - 2}   ·   Esc";
             panel.s_Thumbnail.Texture = Graphics.TextureManager.Load(Graphics.OsuTexture.songselect_thumb_restore);

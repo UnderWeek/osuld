@@ -188,11 +188,16 @@ namespace osum.GameModes.Store
 
 #if MODERN
             // Use the two original local thumbnails. No artwork is downloaded.
+            if (!Osuld.GameHost.Mobile)
+            {
+                s_BackingPlate.Offset.X = s_BackingPlate2.Offset.X = -30;
+                s_Text.Offset.X = 100;
+            }
             var icon = packId == "Local" ? OsuTexture.songselect_thumb_restore : OsuTexture.songselect_thumb_dl;
             Sprites.Add(s_Thumbnail = new pSprite(TextureManager.Load(icon), Vector2.Zero)
             {
                 DrawDepth = base_depth + 0.02f,
-                Offset = new Vector2(38.5f, 3.8f)
+                Offset = new Vector2(Osuld.GameHost.Mobile ? 38.5f : 8.5f, 3.8f)
             });
 #else
             if (PackId == RESTORE_PACK_ID)
@@ -500,7 +505,7 @@ namespace osum.GameModes.Store
 
             title.Offset = new Vector2(textOffset + 15 + artist.MeasureText().X / GameBase.BaseToNativeRatioAligned, ExpandedHeight + 4);
 #if MODERN
-            title.TextAlignment = Graphics.Renderers.TextAlignment.LeftFixed;
+            title.TextAlignment = Path.IsPathFullyQualified(titleString) ? Graphics.Renderers.TextAlignment.Path : Graphics.Renderers.TextAlignment.LeftFixed;
             title.TextBounds.X = Math.Max(1, (GameBase.BaseSize.X - title.Offset.X - 30) * GameBase.InputToFixedWidthAlign);
 #endif
             PackItemSprites.Add(title);

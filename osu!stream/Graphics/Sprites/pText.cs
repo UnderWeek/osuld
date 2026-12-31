@@ -123,7 +123,9 @@ namespace osum.Graphics.Sprites
         {
             get
             {
-                Vector2 pos = FieldPosition / GameBase.BaseToNativeRatio - OriginVector * GameBase.SpriteToBaseRatio;
+                // Text is rasterised directly in native pixels; its origin is
+                // measured in the same units as its width and height.
+                Vector2 pos = (FieldPosition - new Vector2(OriginVector.X * Scale.X, OriginVector.Y * Scale.Y)) / GameBase.BaseToNativeRatio;
 
                 return new Box2(pos.X, pos.Y,
                     pos.X + DrawWidth / GameBase.BaseToNativeRatio * Scale.X,

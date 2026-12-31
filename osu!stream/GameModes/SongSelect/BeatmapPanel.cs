@@ -128,6 +128,17 @@ namespace osum.GameModes.SongSelect
 
             Sprites.Add(s_BackingPlate2);
 
+#if MODERN
+            if (!Osuld.GameHost.Mobile)
+            {
+                // Both atlas panels include 30 base units of iPhone safe area.
+                // Keep the frame, image, highlight and labels aligned as a unit.
+                s_BackingPlate.Offset.X = s_BackingPlate2.Offset.X = -30;
+                s_Thumbnail.Offset.X = 8.5f;
+                s_Text.Offset.X = s_TextArtist.Offset.X = 100;
+            }
+#endif
+
             if (beatmap != null)
             {
 #if oldstars
@@ -187,6 +198,9 @@ namespace osum.GameModes.SongSelect
                     Offset = new Vector2(179 + GameBase.SuperWidePadding, PANEL_HEIGHT)
                 };
 
+#if MODERN
+                if (!Osuld.GameHost.Mobile) s_Star.Offset.X = s_StarBg.Offset.X = 174;
+#endif
                 if (starCount == 0)
                     //always use zero-width for no stars (even though this should not ever happen) to avoid single-pixel glitching.
                     s_Star.DrawWidth = 0;

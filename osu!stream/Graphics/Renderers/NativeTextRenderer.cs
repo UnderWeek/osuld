@@ -7,6 +7,7 @@ namespace osum.Graphics.Renderers
     {
         Left,
         LeftFixed,
+        Path,
         Centre,
         Right
     }

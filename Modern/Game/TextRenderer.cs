@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Globalization;
 using OpenTK;
 using OpenTK.Graphics;
 using OpenTK.Graphics.OpenGL;
@@ -20,6 +21,29 @@ internal sealed class NativeTextRendererDesktop : NativeTextRenderer
         return SKTypeface.FromStream(stream) ?? SKTypeface.Default;
     }
 
+    // Cut whole text elements only. Folder rows always preserve the final
+    // component of the path rather than hiding the selected directory.
+    private static string FitLine(SKPaint paint, string text, int width, bool keepEnd)
+    {
+        if (paint.MeasureText(text) <= width) return text;
+        var starts = StringInfo.ParseCombiningCharacters(text);
+        if (starts.Length == 0) return "";
+        int lo = 0, hi = starts.Length;
+        string best = "…";
+        while (lo + 1 < hi)
+        {
+            int count = (lo + hi) / 2;
+            string candidate = keepEnd ? "…" + text[starts[^count]..] : text[..starts[count]] + "…";
+            if (paint.MeasureText(candidate) <= width)
+            {
+                best = candidate;
+                lo = count;
+            }
+            else hi = count;
+        }
+        return best;
+    }
+
     internal override pTexture CreateText(string text, float size, Vector2 bounds, Color4 colour,
         bool shadow, bool bold, bool underline, TextAlignment alignment, bool forceAa,
         out Vector2 measured, Color4 background, Color4 border, int borderWidth, bool measureOnly, string fontFace)
@@ -27,7 +51,7 @@ internal sealed class NativeTextRendererDesktop : NativeTextRenderer
         text ??= "";
         using var paint = new SKPaint
         {
-            Typeface = bold ? heavy : medium, TextSize = Math.Clamp(size * .96f, 1, 512),
+            Typeface = bold ? heavy : medium, TextSize = Math.Clamp(size, 1, 512),
             Color = GL.Tint(colour.R, colour.G, colour.B, colour.A), IsAntialias = true
         };
         // Original Futura files don't contain glyphs for every localisation.
@@ -36,13 +60,8 @@ internal sealed class NativeTextRendererDesktop : NativeTextRenderer
         if (fallback != null) paint.Typeface = fallback;
 
         int maxWidth = Math.Clamp((int)(bounds.X > 0 ? bounds.X : GameBase.NativeSize.Width), 1, 8192);
-        if (alignment == TextAlignment.LeftFixed && paint.MeasureText(text) > maxWidth - 2)
-        {
-            int n = (int)paint.BreakText(text, maxWidth - 2 - paint.MeasureText("…"));
-            n = Math.Clamp(n, 0, text.Length);
-            if (n > 0 && char.IsHighSurrogate(text[n-1])) n--;
-            text = text[..n] + "…";
-        }
+        if (alignment is TextAlignment.LeftFixed or TextAlignment.Path)
+            text = FitLine(paint, text, maxWidth - 2, alignment == TextAlignment.Path);
         var lines = new List<string>();
         foreach (var line in text.Replace("\r", "").Split('\n'))
         {

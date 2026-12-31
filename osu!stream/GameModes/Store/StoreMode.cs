@@ -85,17 +85,9 @@ namespace osum.GameModes.Store
         private void HandleBack(object sender, EventArgs args)
         {
 #if MODERN
-                if (BackToSources()) return;
+            if (BackToSources()) return;
 #endif
-                switch (Director.LastOsuMode)
-                {
-                    case OsuMode.SongSelect:
-                        Director.ChangeMode(OsuMode.SongSelect);
-                        break;
-                    default:
-                        Director.ChangeMode(OsuMode.MainMenu);
-                        break;
-                }
+            Director.ChangeMode(Director.LastOsuMode == OsuMode.SongSelect ? OsuMode.SongSelect : OsuMode.MainMenu);
         }
 
         public override void Restore()
@@ -291,7 +283,11 @@ namespace osum.GameModes.Store
                 totalHeight += p.Height;
             }
 
+#if MODERN
+            scrollableSpriteManager.FitContent(totalHeight);
+#else
             scrollableSpriteManager.SetMaxHeight(totalHeight);
+#endif
         }
 
         public static void ResetAllPreviews(bool isPausing)

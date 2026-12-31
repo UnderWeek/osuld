@@ -135,18 +135,18 @@ public sealed class pTexture : IDisposable, IComparable<pTexture>
         return result;
     }
 
-    internal static pTexture Thumbnail(Stream stream)
+    internal static pTexture Thumbnail(Stream stream, int width = 128, int height = 86)
     {
         using var codec = SKCodec.Create(stream);
         if (codec == null || (long)codec.Info.Width * codec.Info.Height > 40000000) return null;
-        var size = codec.GetScaledDimensions(Math.Min(1, 200f / codec.Info.Width));
+        var size = codec.GetScaledDimensions(Math.Min(1, Math.Max((float)width / codec.Info.Width, (float)height / codec.Info.Height)));
         using var bitmap = SKBitmap.Decode(codec, new SKImageInfo(size.Width, size.Height));
         if (bitmap == null) return null;
-        using var surface = SKSurface.Create(new SKImageInfo(128, 86));
-        float scale = Math.Max(128f / bitmap.Width, 86f / bitmap.Height);
+        using var surface = SKSurface.Create(new SKImageInfo(width, height));
+        float scale = Math.Max((float)width / bitmap.Width, (float)height / bitmap.Height);
         float w = bitmap.Width * scale, h = bitmap.Height * scale;
         using var paint = new SKPaint { FilterQuality = SKFilterQuality.Low };
-        surface.Canvas.DrawBitmap(bitmap, SKRect.Create((128 - w)/2, (86 - h)/2, w, h), paint);
+        surface.Canvas.DrawBitmap(bitmap, SKRect.Create((width - w)/2, (height - h)/2, w, h), paint);
         return FromImage(surface.Snapshot());
     }
 

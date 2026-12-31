@@ -36,19 +36,21 @@ public partial class SongSelectMode
     {
         if (libraryPanels == null) libraryPanels = new SpriteManager { CheckSpritesAreOnScreenBeforeRendering = true };
         previewGeneration++;
-        GameBase.Scheduler.Cancel(previewDelegate);
         cancelHoverPreview();
         cancelLockedHoverPreview();
+        bool refreshing = !entering && !filterChanged && revision != SongLibrary.Revision;
+        var focusedChart = refreshing && keyboardIndex >= 0 ? rows[keyboardIndex].Track?.Current : null;
         keyboardIndex = -1;
         filterChanged = false;
-        if (previousRevision != SongLibrary.Revision)
+        if (entering && previousRevision != SongLibrary.Revision)
         {
             query = null;
             songSelectOffset = 0;
         }
         if (!entering)
         {
-            songSelectOffset = velocity = 0;
+            if (!refreshing) songSelectOffset = 0;
+            velocity = 0;
             Player.Beatmap = null;
         }
         previousRevision = revision = SongLibrary.Revision;
@@ -66,12 +68,14 @@ public partial class SongSelectMode
             top += RowStep;
         }
         string[] words = (query ?? "").Split(' ', StringSplitOptions.RemoveEmptyEntries);
-        int returning = -1;
+        int returning = -1, focused = -1;
         foreach (var song in SongLibrary.Songs)
         {
             if (!song.Matches(words, out int difficulty)) continue;
             if (Player.Beatmap != null && song.SelectReturning(Player.Beatmap))
                 returning = rows.Count;
+            else if (focusedChart != null && song.SelectReturning(focusedChart))
+                focused = rows.Count;
             else if (words.Length > 0) song.Choose(difficulty);
             if (lastPack != song.PackId) top += SectionGap;
             lastPack = song.PackId;
@@ -81,8 +85,10 @@ public partial class SongSelectMode
         rows.Add(new Row(null, top + SectionGap)); // original "Download more songs..."
         if (returning < 0) Player.Beatmap = null;
         else Reveal(returning);
+        if (focused >= 0) Reveal(focused);
         visibleOffset = songSelectOffset = offsetBound;
         LayoutPanels();
+        if (focused >= 0) Highlight(focused);
     }
 
     private void CheckLibrary()

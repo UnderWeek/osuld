@@ -482,6 +482,15 @@ namespace osum.GameModes.SongSelect
 #if MODERN
             previewGeneration++;
             descriptionGeneration++;
+            if (State == SelectState.Starting)
+            {
+                Player.Autoplay = false;
+                foreach (var sprite in new[] { s_ModeButtonEasy, s_ModeButtonStream, s_ModeButtonExpert, s_ModeArrowLeft, s_ModeArrowRight })
+                {
+                    sprite.Transformations.Clear();
+                    sprite.Alpha = 1;
+                }
+            }
 #endif
             Player.Beatmap = null;
             bmi = null;
@@ -495,6 +504,9 @@ namespace osum.GameModes.SongSelect
 
             GameBase.Scheduler.Add(delegate
             {
+#if MODERN
+                if (State != SelectState.SongSelect || Director.CurrentMode != this) return;
+#endif
                 background.FadeColour(new Color4(56, 56, 56, 255), 200);
 
                 if (SelectedPanel != null)
@@ -572,7 +584,16 @@ namespace osum.GameModes.SongSelect
 
             s_Footer.AdditiveFlash(500, 0.5f);
 
+#if MODERN
+            int selection = previewGeneration;
+            GameBase.Scheduler.Add(delegate
+            {
+                if (selection == previewGeneration && Director.CurrentMode == this && State == SelectState.Starting)
+                    Director.ChangeMode(OsuMode.Play);
+            }, 800);
+#else
             GameBase.Scheduler.Add(delegate { Director.ChangeMode(OsuMode.Play); }, 800);
+#endif
         }
     }
 }

@@ -154,6 +154,9 @@ namespace osum.GameModes.SongSelect
                     State = SelectState.Exiting;
                     Director.ChangeMode(OsuMode.MainMenu);
                     break;
+#if MODERN
+                case SelectState.Starting:
+#endif
                 case SelectState.DifficultySelect:
                 case SelectState.LoadingPreview:
                     leaveDifficultySelection(sender, args);
@@ -341,7 +344,6 @@ namespace osum.GameModes.SongSelect
 
 #if MODERN
             previewGeneration++;
-            GameBase.Scheduler.Cancel(previewDelegate);
             foreach (var panel in panels)
                 if (panel.Beatmap != Player.Beatmap) panel.Beatmap?.Dispose();
             libraryPanels?.Dispose();
@@ -375,7 +377,11 @@ namespace osum.GameModes.SongSelect
         private void InputManager_OnDown(InputSource source, TrackingPoint trackingPoint)
         {
 #if MODERN
-            if (Browsing) Highlight(-1);
+            if (Browsing)
+            {
+                velocity = 0;
+                Highlight(-1);
+            }
 #endif
             lastDownTime = Clock.ModeTime;
         }
@@ -507,6 +513,10 @@ namespace osum.GameModes.SongSelect
                     bool wasBound = isBound;
                     isBound = songSelectOffset == bound;
 
+#if MODERN
+                    if (!InputManager.IsPressed)
+                        Osuld.ScrollMotion.Advance(ref songSelectOffset, ref velocity, bound, Clock.ElapsedRatioToSixty);
+#else
                     if (!InputManager.IsPressed)
                     {
                         float lastOffset = songSelectOffset;
@@ -517,6 +527,7 @@ namespace osum.GameModes.SongSelect
                         else
                             velocity *= (1 - 0.06f * Clock.ElapsedRatioToSixty);
                     }
+#endif
 
 #if MODERN
                     float panelHeightPadded = RowStep;
@@ -549,7 +560,7 @@ namespace osum.GameModes.SongSelect
                                         SelectedPanelHoverGlow.FadeIn(time_to_hover);
 
                                         //cancel any previously scheduled preview that was not activated yet.
-                                        GameBase.Scheduler.Cancel(previewDelegate);
+                                        if (previewDelegate.Task != null) GameBase.Scheduler.Cancel(previewDelegate);
 
                                         previewDelegate = GameBase.Scheduler.Add(delegate
                                         {
@@ -592,7 +603,12 @@ namespace osum.GameModes.SongSelect
                         {
                             cancelHoverPreview();
                             if (!AudioEngine.Music.IsElapsing)
+                            {
+#if MODERN
+                                cancelLockedHoverPreview();
+#endif
                                 InitializeBgm();
+                            }
                         }
 
                         if (newIntOffset != lastIntOffset)
@@ -673,7 +689,11 @@ namespace osum.GameModes.SongSelect
         {
             SelectedPanel = null;
 #if MODERN
-            GameBase.Scheduler.Cancel(previewDelegate);
+            if (previewDelegate.Task != null)
+            {
+                GameBase.Scheduler.Cancel(previewDelegate);
+                previewDelegate = default;
+            }
 #endif
             if (SelectedPanelHoverGlow != null)
             {

@@ -65,6 +65,10 @@ namespace osum.Graphics.Sprites
                 return;
 
             float change = trackingPoint.WindowDelta.Y;
+#if MODERN
+            change /= GameBase.InputToFixedWidthAlign;
+            aimOffset = null;
+#endif
 
             movedY += Math.Abs(change);
             movedX += Math.Abs(trackingPoint.WindowDelta.X);
@@ -82,6 +86,9 @@ namespace osum.Graphics.Sprites
         {
             if (Alpha == 0) return;
 
+#if MODERN
+            velocity = 0;
+#endif
             base.HandleInputManagerOnDown(source, trackingPoint);
         }
 
@@ -165,12 +172,22 @@ namespace osum.Graphics.Sprites
 
             if (aimOffset != null)
             {
+#if MODERN
+                verticalDragOffset = Osuld.ScrollMotion.Approach(verticalDragOffset, aimOffset.Value, Clock.ElapsedRatioToSixty);
+                if (verticalDragOffset == aimOffset.Value) aimOffset = null;
+                bound = offsetBound;
+#else
                 if (Math.Abs(aimOffset.Value - verticalDragOffset) < 2)
                     aimOffset = null;
                 else
                     verticalDragOffset = verticalDragOffset * 0.8f + aimOffset.Value * 0.2f;
+#endif
             }
 
+#if MODERN
+            if (!InputManager.IsPressed)
+                Osuld.ScrollMotion.Advance(ref verticalDragOffset, ref velocity, bound, Clock.ElapsedRatioToSixty);
+#else
             if (!InputManager.IsPressed)
             {
                 verticalDragOffset = verticalDragOffset * (1 - 0.2f * Clock.ElapsedRatioToSixty) + bound * 0.2f * Clock.ElapsedRatioToSixty + velocity * Clock.ElapsedRatioToSixty;
@@ -180,6 +197,7 @@ namespace osum.Graphics.Sprites
                 else
                     velocity *= (1 - 0.06f * Clock.ElapsedRatioToSixty);
             }
+#endif
 
             hasMovement = lastFrameOffset != verticalDragOffset;
             lastFrameOffset = verticalDragOffset;
@@ -216,6 +234,7 @@ namespace osum.Graphics.Sprites
         {
             offset_min = Math.Min(0, GameBase.BaseSize.Y - bottom - Position.Y);
             EndBufferZone = offset_min < 0 ? 60 : 0;
+            if (aimOffset.HasValue) aimOffset = Math.Clamp(aimOffset.Value, offset_min - EndBufferZone, 0);
             scrollbar.Scale.Y = ActualHeight * ActualHeight / (ActualHeight - offset_min);
             scrollbar.Bypass = offset_min == 0;
         }

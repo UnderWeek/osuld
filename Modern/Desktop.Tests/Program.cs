@@ -300,11 +300,26 @@ void ImportFlow()
             "four original songs plus imported archive");
         Check(Directory.GetFiles(root, "*.osz").Length == 1, "a repeat import uses the existing archive");
     }
+    window.KeyTextInput("Archive only");
+    Settle(180);
+    KeyTap(PhysicalKey.ArrowDown);
     int revision = SongLibrary.Revision;
     KeyTap(PhysicalKey.F5);
     Until(() => SongLibrary.Revision > revision && !SongLibrary.Busy, "refresh library");
-    window.KeyTextInput("Archive only");
-    Settle(180);
+    Settle(100);
+    Check(Picker().VisiblePanelCount == 3, "refresh preserves the active search");
+    Picker().StartSelected();
+    Picker().StartSelected();
+    Picker().GoBack();
+    Settle(500);
+    Check(Picker()?.Browsing == true, "Escape cancels the queued start while loading");
+    KeyTap(PhysicalKey.Enter);
+    Settle(450);
+    KeyTap(PhysicalKey.Enter);
+    KeyTap(PhysicalKey.Escape);
+    Settle(900);
+    Check(Picker()?.Browsing == true && !Director.IsTransitioning && !Player.Autoplay,
+        "Escape cancels the start animation without a late transition");
     KeyTap(PhysicalKey.Enter);
     Until(() => Player.Beatmap?.Entry != null && !Picker().Browsing, "select imported archive");
     Check(Player.Beatmap.Title == "Archive only" && Player.Beatmap.Entry.ApproachRate == 6,

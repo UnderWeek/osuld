@@ -27,6 +27,19 @@ static void Check(bool success, string name)
 
 CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo("ru-RU");
 
+foreach (int hz in new[] { 10, 30, 60, 120, 144, 240 })
+{
+    float position = 0, speed = -15, overscroll = 100;
+    for (int frame = 0; frame < hz / 2; frame++)
+    {
+        ScrollMotion.Advance(ref position, ref speed, position, 60f / hz);
+        overscroll = ScrollMotion.Approach(overscroll, 0, 60f / hz);
+        Check(speed <= 0 && overscroll >= 0, $"scroll direction at {hz} Hz");
+    }
+    Check(Math.Abs(position + 50) < .05f && Math.Abs(overscroll - .12379f) < .01f,
+        $"consistent drag distance and spring return at {hz} Hz");
+}
+
 foreach (var (ar, expected) in new (float, int)[]
          { (0, 1800), (2.5f, 1500), (5, 1200), (9, 600), (9.5f, 525), (10, 450) })
 {

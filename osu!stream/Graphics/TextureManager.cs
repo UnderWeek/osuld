@@ -66,7 +66,9 @@ namespace osum.Graphics
 
             AnimationCache.Clear();
 
+#if !MODERN
             GameBase.OnScreenLayoutChanged += delegate { DisposeDisposable(); };
+#endif
         }
 
         public static void Update()

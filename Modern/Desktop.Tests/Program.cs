@@ -316,7 +316,11 @@ void MenuFlow()
         window.Height = size.Height;
         Settle(250);
         var centre = surface.ToGame(surface.Target.Center);
-        Check(Math.Abs(centre.X - 960) < .1 && Math.Abs(centre.Y - 540) < .1, "input transform on resize");
+        Check(Math.Abs(centre.X - GameBase.NativeSize.Width / 2f) < .1 &&
+              Math.Abs(centre.Y - GameBase.NativeSize.Height / 2f) < .1, "input transform on resize");
+        Check(Math.Abs(surface.Target.Height - size.Height) < 1, "no horizontal bars at native ratio");
+        if (size.Width < 1000)
+            Check(Math.Abs(surface.Target.Width - size.Width) < 1, "original 4:3 and 16:10 layouts fill the window");
         Capture($"size-{size.Width}");
     }
 }

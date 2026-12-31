@@ -68,16 +68,37 @@ internal sealed class GameHost : GameBase
     }
     public override void Run() => Initialize();
 
+    // Keep sprites at the original design density between the 1024x768 and
+    // 1136x640 layouts. Only windows beyond this range need black borders.
+    private const float desktopScale = 1920f / 1136;
+    internal static Size Viewport(double width, double height)
+    {
+        if (Mobile) return new Size(1152, 648);
+        double aspect = width <= 0 || height <= 0 ? 16d / 9 : Math.Clamp(width / height, 4d / 3, 16d / 9);
+        int pixels = (int)Math.Round(Math.Min(1136, 768 * aspect) * desktopScale);
+        return new Size(pixels, (int)Math.Round(pixels / aspect));
+    }
+
     public override void UpdateSpriteResolution()
     {
-        base.UpdateSpriteResolution();
-        // 16:9 desktop is the standard 1136x640 design, not a notched phone.
-        if (!Mobile && (float)NativeSize.Width / NativeSize.Height <= 16f / 9f)
-        {
-            IsSuperWide = false;
-            SpriteResolution = 1136;
-        }
+        if (Mobile) { base.UpdateSpriteResolution(); return; }
+        IsSuperWide = false;
+        SpriteResolution = MathF.Round(NativeSize.Width / desktopScale);
     }
+
+    internal void Resize(double width, double height)
+    {
+        if (Mobile) return;
+        var size = Viewport(width, height);
+        if (size == NativeSize) return;
+        float oldWidth = BaseSize.X;
+        NativeSize = size;
+        SetupScreen();
+        if (Director.CurrentMode is osum.GameModes.Options.Options options) options.Resize(oldWidth);
+        if (Director.CurrentMode is osum.GameModes.Store.StoreMode store) store.Resize();
+        if (Director.CurrentMode is osum.GameModes.SongSelect.SongSelectMode picker) picker.Resize();
+    }
+
     protected override NativeAssetManager InitializeAssetManager() => new Assets();
     protected override BackgroundAudioPlayer InitializeBackgroundAudio() => new ModernMusic();
     protected override void InitializeInput() => InputManager.AddSource(Input);

@@ -218,6 +218,13 @@ public partial class SongSelectMode
         Highlight(index);
     }
 
+    internal void Resize()
+    {
+        songSelectOffset = visibleOffset = offsetBound;
+        if (rankingSpriteManager != null && rankingScores != null)
+            rankingSpriteManager.FitContent(50 + (ScorePanel.PANEL_HEIGHT + 3) * rankingScores.Count);
+    }
+
     internal void Scroll(float delta)
     {
         if (State == SelectState.RankingDisplay) { rankingSpriteManager?.ScrollBy(delta * RowStep); return; }

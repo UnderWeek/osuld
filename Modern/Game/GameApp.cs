@@ -174,15 +174,18 @@ internal sealed class GameView : GameSurface
         if (top == null) return;
         if (!initialized)
         {
-            GameBase.NativeSize = GameHost.Mobile
-                ? new System.Drawing.Size(1152, 648)
-                : new System.Drawing.Size(1920, 1080);
+            GameBase.NativeSize = GameHost.Viewport(Bounds.Width, Bounds.Height);
             game.Run();
             if (!GameHost.Mobile) osum.Graphics.pTexture.PrepareHitSheet();
             initialized = true;
             SongLibrary.Initialize();
             Focus();
         }
+        // Preserve the playing field during a song. Only the presentation and
+        // inverse pointer transforms change until the player returns to a menu.
+        if (CanNavigate && !osum.Input.InputManager.IsPressed &&
+            Director.CurrentOsuMode is OsuMode.MainMenu or OsuMode.SongSelect or OsuMode.Store or OsuMode.Options)
+            game.Resize(Bounds.Width, Bounds.Height);
         game.Update();
         if (secondContact != null && (!StreamPlay || contactOwner != Director.CurrentMode))
             ReleaseAnchor();

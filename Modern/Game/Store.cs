@@ -256,6 +256,9 @@ public partial class StoreMode
     }
 
     internal void GoBack() => HandleBack(null, EventArgs.Empty);
+    internal void Resize() =>
+        scrollableSpriteManager.FitContent(HEADER_PADDING + packs.Sum(p => p.Height));
+
     internal void Scroll(float delta) => scrollableSpriteManager.ScrollBy(delta * PackPanel.ITEM_HEIGHT);
 
     internal void Navigate(int delta)

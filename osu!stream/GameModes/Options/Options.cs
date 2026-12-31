@@ -161,7 +161,8 @@ namespace osum.GameModes.Options
             text.MeasureText();
             smd.Add(text);
 #if MODERN
-            smd.FitContent(vPos + text.MeasureText().Y / GameBase.BaseToNativeRatioAligned);
+            contentHeight = vPos + text.MeasureText().Y / GameBase.BaseToNativeRatioAligned;
+            smd.FitContent(contentHeight);
 #endif
 
             vPos += (int)text.MeasureText().Y + 50;
@@ -291,7 +292,16 @@ namespace osum.GameModes.Options
         private pButton buttonEasyMode;
         private pSprite s_Header;
 #if MODERN
+        private float contentHeight;
         internal void Scroll(float delta) => smd.ScrollBy(delta * 70);
+        internal void Resize(float oldWidth)
+        {
+            float shift = (GameBase.BaseSize.X - oldWidth) * .5f;
+            foreach (var sprite in smd.Sprites)
+                if (sprite is SliderControl || sprite.Field == FieldTypes.Standard && sprite.Origin == OriginTypes.Centre)
+                    sprite.Position.X += shift;
+            smd.FitContent(contentHeight);
+        }
 #endif
         private pButton buttonMapperMode;
 

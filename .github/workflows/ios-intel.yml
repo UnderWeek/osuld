@@ -1,9 +1,6 @@
 name: iOS simulator on Intel
 on:
   workflow_dispatch:
-  push:
-    branches: [master, modern-platforms]
-    paths: ['Modern/iOS/**', '.github/workflows/ios-intel.yml']
 
 permissions:
   contents: read

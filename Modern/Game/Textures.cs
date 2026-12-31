@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Threading.Tasks;
 using OpenTK;
@@ -14,6 +15,8 @@ namespace osum.Graphics;
 public sealed class TextureGl : IDisposable
 {
     internal SKImage Image;
+    private SKShader imageShader;
+    internal SKShader ImageShader => imageShader ??= Image.ToShader();
     internal SKVertices Track;
     internal SKShader Profile; // owned by the hit object manager
     internal int TextureWidth, TextureHeight;
@@ -25,6 +28,8 @@ public sealed class TextureGl : IDisposable
     public TextureGl(int width, int height) => (TextureWidth, TextureHeight) = (width, height);
     public void Delete()
     {
+        imageShader?.Dispose();
+        imageShader = null;
         Image?.Dispose();
         Track?.Dispose();
         Image = null;
@@ -38,6 +43,8 @@ public sealed class TextureGl : IDisposable
         Delete();
         Image = other.Image;
         other.Image = null;
+        imageShader = other.imageShader;
+        other.imageShader = null;
         TextureWidth = other.TextureWidth;
         TextureHeight = other.TextureHeight;
         usedSinceLastModeChange = true;
@@ -46,6 +53,24 @@ public sealed class TextureGl : IDisposable
     // Only the UI thread records commands. Skia snapshots paint state for the
     // compositor, so subsequent sprites can reuse these native handles.
     private static readonly SKPaint spritePaint = new() { FilterQuality = SKFilterQuality.Low };
+    // A dense map draws many objects in the same few combo colours. Keep
+    // opacity on the paint so fades don't need a new filter on every frame.
+    private const int filterLimit = 128;
+    private static readonly Dictionary<SKColor, SKColorFilter> filters = new(filterLimit);
+    private static readonly Queue<SKColor> filterOrder = new(filterLimit);
+
+    private static SKColorFilter TintFilter(SKColor rgb)
+    {
+        if (rgb == SKColors.White) return null;
+        if (filters.TryGetValue(rgb, out var filter)) return filter;
+        if (filters.Count == filterLimit && filters.Remove(filterOrder.Dequeue(), out var old))
+            old.Dispose();
+        filter = SKColorFilter.CreateBlendMode(rgb, SKBlendMode.Modulate);
+        filters.Add(rgb, filter);
+        filterOrder.Enqueue(rgb);
+        return filter;
+    }
+
     public void Draw(Vector2 pos, Vector2 origin, Color4 tint, Vector2 scale, float rotation, Box2 rect)
     {
         if (!Loaded || tint.A <= 0 || rect.Width <= 0 || rect.Height <= 0) return;
@@ -54,9 +79,7 @@ public sealed class TextureGl : IDisposable
         spritePaint.BlendMode = GL.Blend;
         spritePaint.Color = SKColors.White.WithAlpha(color.Alpha);
         spritePaint.IsAntialias = rotation != 0;
-        using var filter = color.Red == 255 && color.Green == 255 && color.Blue == 255
-            ? null : SKColorFilter.CreateBlendMode(color.WithAlpha(255), SKBlendMode.Modulate);
-        spritePaint.ColorFilter = filter;
+        spritePaint.ColorFilter = TintFilter(color.WithAlpha(255));
         if (Track != null)
         {
             canvas.Save();

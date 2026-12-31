@@ -10,6 +10,7 @@ internal static class TrackTests
 {
     internal static void Run(SKBitmap bitmap, SKCanvas canvas)
     {
+        RecordedColours(bitmap, canvas);
         using var renderer = new SliderTrackRenderer();
         using var texture = new TextureGl(bitmap.Width, bitmap.Height);
         var bounds = new System.Drawing.Rectangle(0, 0, bitmap.Width, bitmap.Height);
@@ -55,6 +56,35 @@ internal static class TrackTests
         if (bitmap.GetPixel(300, 60).Alpha == 0 || bitmap.GetPixel(365, 60).Alpha == 0 ||
             bitmap.GetPixel(175, 80).Alpha == 0)
             throw new InvalidOperationException("Reversals require a round outside cap and an unbroken centre");
+        canvas.Clear(SKColors.Transparent);
+    }
+
+    // Recorded frames may reach the compositor after their filters have been
+    // evicted from the UI cache. The retained picture must own all 256 tints.
+    private static void RecordedColours(SKBitmap bitmap, SKCanvas canvas)
+    {
+        using var pixel = new SKBitmap(1, 1);
+        pixel.Erase(SKColors.White);
+        using var texture = new TextureGl(1, 1) { Image = SKImage.FromBitmap(pixel) };
+        using var recorder = new SKPictureRecorder();
+        GL.Canvas = recorder.BeginRecording(SKRect.Create(bitmap.Width, bitmap.Height));
+        for (int i = 0; i < 256; i++)
+        {
+            foreach (byte alpha in new byte[] { 255, 128 })
+                texture.Draw(new Vector2(i, alpha), Vector2.Zero, new Color4((byte)i, (byte)37, (byte)111, alpha),
+                    Vector2.One, 0, new Box2(0, 0, 1, 1));
+        }
+        using var frame = recorder.EndRecording();
+        GL.Canvas = canvas;
+        canvas.Clear(SKColors.Transparent);
+        canvas.DrawPicture(frame);
+        for (int i = 0; i < 256; i++)
+        {
+            var solid = bitmap.GetPixel(i, 255);
+            var faded = bitmap.GetPixel(i, 128);
+            if (solid != new SKColor((byte)i, 37, 111) || faded.Alpha != 128 || Math.Abs(faded.Red - i) > 1)
+                throw new InvalidOperationException($"Tint {i} changed during picture replay: {solid}, {faded}");
+        }
         canvas.Clear(SKColors.Transparent);
     }
 }

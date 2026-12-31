@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using osum.Graphics;
 using SkiaSharp;
 
@@ -59,12 +60,30 @@ internal static class GL
     public static void ColorPointer(int n, ColorPointerType type, int stride, IntPtr p) => colours = p;
     public static void TexCoordPointer(int n, TexCoordPointerType type, int stride, IntPtr p) => uv = p;
 
+    // SKVertices copies the input into native storage before DrawArrays returns.
+    // Quads and the progress fan can reuse the same UI-thread staging buffers.
+    private sealed class Buffers(int count)
+    {
+        internal readonly SKPoint[] Points = new SKPoint[count];
+        internal readonly SKColor[] Colours = new SKColor[count];
+        internal readonly SKPoint[] Coordinates = new SKPoint[count];
+    }
+
+    private static readonly Dictionary<int, Buffers> staging = new();
+    private static readonly SKPaint meshPaint = new() { IsAntialias = true };
+
     public static unsafe void DrawArrays(BeginMode mode, int first, int count)
     {
-        var points = new SKPoint[count];
-        var colors = new SKColor[count];
+        if (count < 3) return;
+        if (!staging.TryGetValue(count, out var buffer))
+        {
+            buffer = new Buffers(count);
+            if (count <= 128) staging.Add(count, buffer);
+        }
+        var points = buffer.Points;
+        var colors = buffer.Colours;
         var image = textured && uv != IntPtr.Zero ? Texture?.Image : null;
-        var coords = image == null ? null : new SKPoint[count];
+        var coords = image == null ? null : buffer.Coordinates;
         for (int i = 0; i < count; i++)
         {
             int j = i + first;
@@ -82,10 +101,10 @@ internal static class GL
             }
         }
 
-        using var paint = new SKPaint { BlendMode = Blend, IsAntialias = true };
-        using var shader = image?.ToShader();
-        paint.Shader = shader;
+        meshPaint.BlendMode = Blend;
+        meshPaint.Shader = image == null ? null : Texture.ImageShader;
         using var mesh = SKVertices.CreateCopy(mode == BeginMode.TriangleFan ? SKVertexMode.TriangleFan : SKVertexMode.TriangleStrip, points, coords, colors);
-        Canvas.DrawVertices(mesh, SKBlendMode.Modulate, paint);
+        Canvas.DrawVertices(mesh, SKBlendMode.Modulate, meshPaint);
+        meshPaint.Shader = null;
     }
 }

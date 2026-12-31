@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0-android</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>Osuld.Android</AssemblyName>
+    <SupportedOSPlatformVersion>24</SupportedOSPlatformVersion>
+    <Nullable>enable</Nullable>
+    <ApplicationId>com.underweek.osuld</ApplicationId>
+    <ApplicationVersion>1</ApplicationVersion>
+    <ApplicationDisplayVersion>1.0</ApplicationDisplayVersion>
+    <AndroidPackageFormats>apk</AndroidPackageFormats>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Game/Game.csproj" />
+    <PackageReference Include="Avalonia.Android" Version="$(AvaloniaVersion)" />
+    <!-- Avalonia's default Skia 2 binaries have 4 KiB ELF alignment. Android
+         phones with 16 KiB pages need the matching SkiaSharp 3 binaries. -->
+    <PackageReference Include="SkiaSharp" Version="3.119.4" />
+    <PackageReference Include="SkiaSharp.NativeAssets.Android" Version="3.119.4" />
+    <TrimmerRootAssembly Include="Realm" />
+    <AndroidResource Include="../../osu!stream/icon@144.png" Link="Resources/drawable/icon.png" />
+  </ItemGroup>
+  <Import Project="../Audio/Audio.props" />
+</Project>

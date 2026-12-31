@@ -64,11 +64,11 @@ namespace osum.GameModes.SongSelect
         private float difficultySelectOffset;
 
 #if MODERN
-        private float offset_min => Math.Min(0, GameBase.BaseSizeFixedWidth.Y - 100 - panels.Count * 63);
+        private float offset_min => rows.Count == 0 ? 0 : Math.Min(0, GameBase.BaseSize.Y - rows[^1].Top - RowStep - 75);
 #else
         private float offset_min => panels.Count * -70 + GameBase.BaseSizeFixedWidth.Y - s_Header.DrawHeight - 80;
-
 #endif
+
         private readonly float offset_max = 0;
         private float velocity;
 
@@ -100,11 +100,7 @@ namespace osum.GameModes.SongSelect
             background.AlphaBlend = false;
             spriteManager.Add(background);
 
-#if MODERN
-            s_Header = new Osuld.LibraryHeader();
-#else
             s_Header = new pSprite(TextureManager.Load(OsuTexture.songselect_header), new Vector2(0, 0));
-#endif
             s_Header.OnClick += delegate { };
             topmostSpriteManager.Add(s_Header);
 
@@ -131,9 +127,8 @@ namespace osum.GameModes.SongSelect
                 s_Header.Transform(new TransformationF(TransformationType.Rotation, -0.06f, 0, 0, 800, EasingTypes.In));
 
 #if MODERN
-                for (int i = 0; i < panels.Count; i++)
-                    foreach (var sprite in panels[i].Sprites)
-                        sprite.Position = new Vector2(280, 60 + i * 63 + songSelectOffset);
+                introStart = Clock.ModeTime;
+                LayoutPanels();
 #else
                 Vector2 pos = new Vector2(400, 0);
                 foreach (BeatmapPanel p in panels)
@@ -151,6 +146,9 @@ namespace osum.GameModes.SongSelect
             switch (State)
             {
                 case SelectState.SongSelect:
+#if MODERN
+                    if (query != null) { EndSearch(); return; }
+#endif
                     State = SelectState.Exiting;
                     Director.ChangeMode(OsuMode.MainMenu);
                     break;
@@ -177,7 +175,7 @@ namespace osum.GameModes.SongSelect
         {
 #if MODERN
             BeatmapDatabase.Initialize();
-            RefreshPage(true);
+            RebuildRows(true);
 #else
             string udid = GameBase.Instance.DeviceIdentifier; //cache the udid before possibly writing the database out.
 
@@ -312,6 +310,9 @@ namespace osum.GameModes.SongSelect
         private void panelSelected(object sender, EventArgs args)
         {
             if (!(((pDrawable)sender).Tag is BeatmapPanel panel) || State != SelectState.SongSelect) return;
+#if MODERN
+            if (filterChanged || revision != Osuld.SongLibrary.Revision) return;
+#endif
 
             showDifficultySelection(panel);
         }
@@ -339,7 +340,10 @@ namespace osum.GameModes.SongSelect
 
 #if MODERN
             previewGeneration++;
-            libraryPanels.Dispose();
+            GameBase.Scheduler.Cancel(previewDelegate);
+            foreach (var panel in panels)
+                if (panel.Beatmap != Player.Beatmap) panel.Beatmap?.Dispose();
+            libraryPanels?.Dispose();
 #endif
             topmostSpriteManager.Dispose();
             spriteManagerDifficultySelect.Dispose();
@@ -370,7 +374,7 @@ namespace osum.GameModes.SongSelect
         private void InputManager_OnDown(InputSource source, TrackingPoint trackingPoint)
         {
 #if MODERN
-            Highlight(-1);
+            if (Browsing) Highlight(-1);
 #endif
             lastDownTime = Clock.ModeTime;
         }
@@ -386,6 +390,10 @@ namespace osum.GameModes.SongSelect
                 case SelectState.SongSelect:
                 {
                     float change = InputManager.PrimaryTrackingPoint.WindowDelta.Y;
+#if MODERN
+                    change /= GameBase.InputToFixedWidthAlign;
+                    introStart = -1000;
+#endif
                     float bound = offsetBound;
 
                     if ((songSelectOffset - bound < 0 && change < 0) || (songSelectOffset - bound > 0 && change > 0))
@@ -397,8 +405,8 @@ namespace osum.GameModes.SongSelect
                 case SelectState.DifficultySelect:
                 {
 #if MODERN
-                    if (Player.Beatmap?.IsStandard == true) break;
-#endif
+                    DragCarousel(InputManager.PrimaryTrackingPoint.WindowDelta.X);
+#else
                     float change = InputManager.PrimaryTrackingPoint.WindowDelta.X;
                     float bound = Math.Min(mode_button_width, Math.Max(-mode_button_width, difficultySelectOffset));
 
@@ -407,6 +415,7 @@ namespace osum.GameModes.SongSelect
                     if ((difficultySelectOffset - bound < 0 && change < 0) || (difficultySelectOffset - bound > 0 && change > 0))
                         change *= Math.Min(1, 10 / Math.Max(0.1f, Math.Abs(difficultySelectOffset - bound)));
                     difficultySelectOffset = difficultySelectOffset + change;
+#endif
                 }
                     break;
             }
@@ -433,10 +442,14 @@ namespace osum.GameModes.SongSelect
         {
             base.Update();
 
+#if MODERN
+            UpdateCarousel();
+#endif
             spriteManagerDifficultySelect.Update();
             songInfoSpriteManager?.Update();
             rankingSpriteManager?.Update();
 #if MODERN
+            CheckLibrary();
             libraryPanels.Update();
 #endif
             topmostSpriteManager.Update();
@@ -450,6 +463,7 @@ namespace osum.GameModes.SongSelect
                     if (!AudioEngine.Music.IsElapsing)
                         playFromPreview();
 
+#if !MODERN
                     if (InputManager.IsPressed && !inputStolen)
                         pendingModeChange = true;
                     else if (pendingModeChange)
@@ -484,7 +498,7 @@ namespace osum.GameModes.SongSelect
                         s_ModeButtonStream.Update();
                         s_ModeButtonExpert.Update();
                     }
-
+#endif
                     break;
                 case SelectState.SongSelect:
 
@@ -503,7 +517,11 @@ namespace osum.GameModes.SongSelect
                             velocity *= (1 - 0.06f * Clock.ElapsedRatioToSixty);
                     }
 
+#if MODERN
+                    float panelHeightPadded = RowStep;
+#else
                     float panelHeightPadded = BeatmapPanel.PANEL_HEIGHT + 10;
+#endif
 
                     float newIntOffset = isBound ? (int)Math.Round(songSelectOffset / panelHeightPadded) : songSelectOffset / panelHeightPadded;
 

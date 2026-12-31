@@ -83,25 +83,19 @@ namespace osum.GameModes.SongSelect
                 {
                     s_Text.Text = beatmap.Title;
                     s_TextArtist.Text = beatmap.Artist;
-#if MODERN
-                    if (beatmap.Entry is { } entry)
-                    {
-                        s_Text.Text = SongSelectMode.Shorten(entry.Title, 36);
-                        s_Text.TextAlignment = s_TextArtist.TextAlignment = Graphics.Renderers.TextAlignment.LeftFixed;
-                        s_Text.TextBounds = s_TextArtist.TextBounds = new Vector2(365, 0);
-                        s_TextArtist.TextSize = 21;
-                        s_TextArtist.Text = $"{SongSelectMode.Shorten(entry.Artist, 21)}  [{SongSelectMode.Shorten(entry.Version, 20)}]";
-                        Sprites.Add(approachRate = new pText($"AR {entry.ApproachRate:0.##}", 24, Vector2.Zero, .54f, true, Color4.White)
-                        {
-                            Field = FieldTypes.StandardSnapRight, Origin = OriginTypes.TopRight,
-                            Offset = new Vector2(30, 14), Bold = true
-                        });
-                    }
-#endif
 #if !DIST && !iOS
                     if (s_TextCreator != null) s_TextCreator.Text = beatmap.Creator;
 #endif
-                    starCount = beatmap.DifficultyStars / 2f;
+#if MODERN
+                    if (beatmap.Entry is { } chart)
+                    {
+                        s_Text.TextAlignment = s_TextArtist.TextAlignment = Graphics.Renderers.TextAlignment.LeftFixed;
+                        s_Text.TextBounds = s_TextArtist.TextBounds = new Vector2(362, 0);
+                        starCount = (float)chart.OverallDifficulty / 2f;
+                    }
+                    else
+#endif
+                        starCount = beatmap.DifficultyStars / 2f;
                 }
                 catch
                 {
@@ -203,14 +197,15 @@ namespace osum.GameModes.SongSelect
                 }
 
                 Sprites.Add(s_Star);
-#if MODERN
-                if (beatmap.IsStandard) s_Star.Bypass = s_StarBg.Bypass = true;
-#endif
 #endif
 
                 foreach (DifficultyScoreInfo diffInfo in Beatmap.BeatmapInfo.DifficultyScores.Values)
                 {
-                    if (diffInfo.HighScore != null)
+                    if (diffInfo.HighScore != null
+#if MODERN
+                        || Beatmap.IsStandard && diffInfo.difficulty == Difficulty.Normal
+#endif
+                       )
                     {
                         int offset = 0;
                         switch (diffInfo.difficulty)
@@ -226,10 +221,7 @@ namespace osum.GameModes.SongSelect
                                 break;
                         }
 
-#if MODERN
-                        if (beatmap.IsStandard) offset = 135;
-#endif
-                        pSprite rankingSprite = new pSprite(diffInfo.HighScore.RankingTextureTiny, Vector2.Zero)
+                        pSprite rankingSprite = new pSprite(diffInfo.HighScore?.RankingTextureTiny, Vector2.Zero)
                         {
                             Origin = OriginTypes.TopRight,
                             Field = FieldTypes.StandardSnapRight,
@@ -244,7 +236,15 @@ namespace osum.GameModes.SongSelect
         }
 
 #if MODERN
-        private readonly pText approachRate;
+        private int MeterWidth(double od) => od <= 0 ? 0 : od >= 10 ? s_Star.Texture.Width :
+            (int)((s_Star.Texture.Width - 4) * od / 10) + 2;
+
+        internal Osuld.Song Track;
+        internal int RowIndex;
+        internal void PositionAt(Vector2 position)
+        {
+            foreach (var sprite in Sprites) sprite.Position = position;
+        }
 #endif
         private readonly List<pDrawable> rankSprites = new List<pDrawable>();
         public bool NewSection;
@@ -260,9 +260,6 @@ namespace osum.GameModes.SongSelect
 
         internal void HideRankings(bool instant)
         {
-#if MODERN
-            if (approachRate != null) approachRate.Bypass = true;
-#endif
             foreach (pDrawable p in rankSprites)
                 p.FadeOut(instant ? 0 : 300);
             s_StarBg.FadeOut(instant ? 0 : 300);
@@ -272,7 +269,12 @@ namespace osum.GameModes.SongSelect
         internal void ShowRankings()
         {
 #if MODERN
-            if (approachRate != null) approachRate.Bypass = false;
+            if (Beatmap.Entry is { } chart)
+            {
+                s_Star.DrawWidth = MeterWidth(chart.OverallDifficulty);
+                if (rankSprites.Count > 0)
+                    ((pSprite)rankSprites[0]).Texture = Beatmap.BeatmapInfo.DifficultyScores[Difficulty.Normal].HighScore?.RankingTextureTiny;
+            }
 #endif
             foreach (pDrawable p in rankSprites)
                 p.FadeIn(200);

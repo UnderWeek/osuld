@@ -24,8 +24,7 @@ internal static class GL
     private static bool colourArray, textured, blend, additive;
     private static SKColor colour;
 
-    public static void Clear(ClearBufferMask mask) => Canvas?.Clear(osum.Director.CurrentOsuMode == osum.GameModes.OsuMode.MainMenu
-        ? new SKColor(26, 28, 34) : SKColors.Black);
+    public static void Clear(ClearBufferMask mask) => Canvas?.Clear(SKColors.Black);
     public static void PushMatrix() => Canvas.Save();
     public static void PopMatrix() => Canvas.Restore();
     public static void Translate(float x, float y, float z) => Canvas.Translate(x, y);

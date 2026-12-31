@@ -10,7 +10,6 @@
   <ItemGroup>
     <PackageReference Include="Avalonia" Version="$(AvaloniaVersion)" />
     <PackageReference Include="Avalonia.Skia" Version="$(AvaloniaVersion)" />
-    <PackageReference Include="Avalonia.Themes.Fluent" Version="$(AvaloniaVersion)" />
     <InternalsVisibleTo Include="Gameplay.Tests" />
     <None Include="../../LICENCE" Link="LICENCE-osuld.txt" CopyToOutputDirectory="PreserveNewest" />
     <ProjectReference Include="../Library/Library.csproj" />

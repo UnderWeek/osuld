@@ -1,13 +1,18 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
-using Avalonia.Themes.Fluent;
-using Avalonia.Styling;
-using Avalonia.Media;
+using Avalonia.Controls.Templates;
 using Avalonia.Input;
-using Avalonia.Rendering.SceneGraph;
+using Avalonia.Input.Platform;
+using Avalonia.Media;
 using Avalonia.Platform;
+using Avalonia.Platform.Storage;
+using Avalonia.Rendering.SceneGraph;
 using Avalonia.Skia;
 using OpenTK.Graphics.OpenGL;
 using osum;
@@ -15,6 +20,8 @@ using osum.Audio;
 using osum.GameModes;
 using osum.GameModes.Play;
 using osum.GameModes.SongSelect;
+using osum.GameModes.Store;
+using Osuld.Library;
 using SkiaSharp;
 using PointF = System.Drawing.PointF;
 
@@ -23,22 +30,19 @@ namespace Osuld;
 public sealed class GameApp : Application
 {
     private static GameView view;
-    public override void Initialize()
-    {
-        Name = "osuld";
-        Styles.Add(new FluentTheme());
-        RequestedThemeVariant = ThemeVariant.Dark;
-    }
+    public override void Initialize() => Name = "osuld";
 
     public override void OnFrameworkInitializationCompleted()
     {
         view = new GameView();
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
+            // The game surface is the entire client area. All menus are game sprites.
             var window = new Window
             {
                 Title = "osuld", Width = 1120, Height = 630, MinWidth = 720, MinHeight = 405,
-                WindowStartupLocation = WindowStartupLocation.CenterScreen, Content = view
+                WindowStartupLocation = WindowStartupLocation.CenterScreen,
+                Template = new FuncControlTemplate<Window>((_, _) => view)
             };
             window.Deactivated += (_, _) => Suspend();
             desktop.Exit += (_, _) => Shutdown();
@@ -49,34 +53,66 @@ public sealed class GameApp : Application
         base.OnFrameworkInitializationCompleted();
     }
 
+    // Only sandboxed mobile platforms require a system document grant.
+    internal static async Task<bool> ChooseMobileFiles(MapSource kind, bool localFolder, CancellationToken token)
+    {
+        if (!GameHost.Mobile) return false;
+        var storage = TopLevel.GetTopLevel(view).StorageProvider;
+        string root = SongLibrary.Local;
+        if (kind == MapSource.Local && !localFolder)
+        {
+            var files = await storage.OpenFilePickerAsync(new FilePickerOpenOptions
+            {
+                AllowMultiple = true, Title = "Import .osz",
+                FileTypeFilter = [new FilePickerFileType("osu! beatmaps") { Patterns = ["*.osz"], AppleUniformTypeIdentifiers = ["public.data"] }]
+            });
+            if (files.Count == 0) return false;
+            foreach (var file in files)
+            {
+                using var item = file;
+                await using var stream = await file.OpenReadAsync();
+                await SongLibrary.Import(stream, file.Name, token);
+            }
+        }
+        else
+        {
+            using var folder = (await storage.OpenFolderPickerAsync(new FolderPickerOpenOptions
+            {
+                Title = kind == MapSource.Lazer ? "osu!lazer • client.realm + files" : "osu! • Songs"
+            })).FirstOrDefault();
+            if (folder == null) return false;
+            root = await MobileFolders.Copy(folder, kind, SongLibrary.Local, SongLibrary.Cache, token);
+        }
+        return await SongLibrary.Select(kind, root, token);
+    }
+
     internal static void OpenLink(Uri uri) => TopLevel.GetTopLevel(view)?.Launcher.LaunchUriAsync(uri);
     public static void Suspend() => view?.Suspend();
     public static void Resume() => view?.Resume();
     public static bool Back() => view?.Back() ?? false;
     public static void Shutdown()
     {
+        SongLibrary.Cancel();
         GameBase.Config?.SaveConfig();
         ModernAudio.Shutdown();
     }
 }
 
-internal sealed class GameView : Grid
+internal sealed class GameView : GameSurface
 {
-    private readonly GameSurface surface = new();
-    private readonly LibraryBar bar = new();
     private readonly GameHost game = new();
+    private readonly HashSet<Key> pressedCommands = new();
     private PointF pointer;
-    private readonly System.Collections.Generic.HashSet<Key> pressedCommands = new();
     private TopLevel top;
     private bool initialized;
     private const int Left = -1, Right = -2, Z = -3, X = -4;
+    private static SongSelectMode Picker => Director.CurrentMode as SongSelectMode;
+    private static StoreMode Store => Director.CurrentMode as StoreMode;
+    private static bool CanNavigate => !Director.IsTransitioning && GameBase.ActiveNotification == null && !GameBase.GloballyDisableInput;
 
     internal GameView()
     {
-        Background = Brushes.Black;
         Focusable = true;
-        Children.Add(surface);
-        Children.Add(bar);
         AttachedToVisualTree += (_, _) =>
         {
             top = TopLevel.GetTopLevel(this);
@@ -84,78 +120,76 @@ internal sealed class GameView : Grid
             Focus();
         };
         DetachedFromVisualTree += (_, _) => top = null;
-        surface.PointerPressed += (_, e) =>
+        PointerPressed += (_, e) =>
         {
+            if (!initialized || !Target.Contains(e.GetPosition(this))) return;
             Focus();
-            if (!GameHost.Mobile && bar.DismissOptions())
-            {
-                e.Handled = true;
-                return;
-            }
-            e.Pointer.Capture(surface);
+            e.Pointer.Capture(this);
             Track(e, true);
         };
-        surface.PointerMoved += (_, e) => Track(e, false);
-        surface.PointerReleased += (_, e) =>
+        PointerMoved += (_, e) => Track(e, false);
+        PointerReleased += (_, e) =>
         {
             Track(e, false);
             if (e.Pointer.Type != PointerType.Mouse) game.Input.Up(e.Pointer.Id);
-            var state = e.GetCurrentPoint(surface).Properties;
+            var state = e.GetCurrentPoint(this).Properties;
             if (!state.IsLeftButtonPressed && !state.IsRightButtonPressed) e.Pointer.Capture(null);
         };
-        surface.PointerCaptureLost += (_, e) =>
+        PointerCaptureLost += (_, e) =>
         {
             if (e.Pointer.Type != PointerType.Mouse) game.Input.Up(e.Pointer.Id);
             else { game.Input.Up(Left); game.Input.Up(Right); }
         };
-        surface.PointerWheelChanged += (_, e) =>
+        PointerWheelChanged += (_, e) =>
         {
-            if (GameBase.ActiveNotification != null || bar.OptionsOpen) return;
-            Picker?.Scroll((float)e.Delta.Y);
-            if (Director.CurrentMode is osum.GameModes.Options.Options options) options.Scroll((float)e.Delta.Y);
+            if (!CanNavigate || !Target.Contains(e.GetPosition(this))) return;
+            float amount = (float)e.Delta.Y;
+            Picker?.Scroll(amount);
+            Store?.Scroll(amount);
+            if (Director.CurrentMode is osum.GameModes.Options.Options options) options.Scroll(amount);
         };
-        AddHandler(KeyDownEvent, KeyPressed, Avalonia.Interactivity.RoutingStrategies.Tunnel);
-        AddHandler(KeyUpEvent, (_, e) =>
+        KeyDown += KeyPressed;
+        KeyUp += (_, e) =>
         {
             pressedCommands.Remove(e.Key);
             int key = HitKey(e);
             if (key != 0) game.Input.Up(key);
-        }, Avalonia.Interactivity.RoutingStrategies.Tunnel);
+        };
+        TextInput += (_, e) =>
+        {
+            if (CanNavigate && Picker?.Browsing == true && !string.IsNullOrEmpty(e.Text))
+                Picker.TypeSearch(e.Text);
+        };
     }
 
-    private static SongSelectMode Picker => Director.CurrentMode as SongSelectMode;
     private void Frame(TimeSpan now)
     {
         if (top == null) return;
         if (!initialized)
         {
-            // Fixed virtual framebuffer keeps hit targets stable during a live resize.
             GameBase.NativeSize = GameHost.Mobile
                 ? new System.Drawing.Size(1152, 648)
                 : new System.Drawing.Size(1920, 1080);
             game.Run();
             if (!GameHost.Mobile) osum.Graphics.pTexture.PrepareHitSheet();
             initialized = true;
-            bar.Initialize();
+            SongLibrary.Initialize();
+            Focus();
         }
         game.Update();
-        bar.Sync(Picker);
-        if (!GameHost.Mobile && bar.IsVisible) bar.AlignTo(surface.Target);
-        surface.InvalidateVisual();
+        InvalidateVisual();
         top?.RequestAnimationFrame(Frame);
     }
 
     private void Track(PointerEventArgs e, bool down)
     {
         if (!initialized) return;
-        var state = e.GetCurrentPoint(surface);
-        var position = surface.ToGame(state.Position);
+        var state = e.GetCurrentPoint(this);
+        var position = ToGame(state.Position);
         if (e.Pointer.Type == PointerType.Mouse)
         {
             pointer = position;
-            // Capture starts on the game surface. A drag from a toolbar control
-            // or another window must never register as a fresh hit.
-            bool captured = e.Pointer.Captured == surface;
+            bool captured = e.Pointer.Captured == this;
             MouseButton(Left, captured && state.Properties.IsLeftButtonPressed);
             MouseButton(Right, captured && state.Properties.IsRightButtonPressed);
             game.Input.Move(Z, pointer);
@@ -167,55 +201,103 @@ internal sealed class GameView : Grid
 
     private void MouseButton(int button, bool pressed)
     {
-        if (pressed)
-        {
-            game.Input.Down(button, pointer);
-            game.Input.Move(button, pointer);
-        }
-        else game.Input.Up(button);
+        if (!pressed) { game.Input.Up(button); return; }
+        game.Input.Down(button, pointer);
+        game.Input.Move(button, pointer);
     }
 
     private static int HitKey(KeyEventArgs e) => e.PhysicalKey switch
     {
         PhysicalKey.Z => Z, PhysicalKey.X => X, _ => 0
     };
+
+    private async void Paste()
+    {
+        var mode = Director.CurrentMode;
+        if (top?.Clipboard == null) return;
+        try
+        {
+            string value = await top.Clipboard.TryGetTextAsync();
+            if (mode != Director.CurrentMode || !CanNavigate || string.IsNullOrWhiteSpace(value)) return;
+            Store?.PastePath(value);
+            Picker?.TypeSearch(value);
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or NotSupportedException)
+        {
+            GameBase.Notify(SongLibrary.T("Unable to paste text.", "Не удалось вставить текст."));
+        }
+    }
+
     private void KeyPressed(object sender, KeyEventArgs e)
     {
         if (!initialized) return;
-        // Preserve repeats for navigation and text editing only.
-        if (e.Key is Key.Enter or Key.Escape or Key.F11 or Key.F5)
+        bool command = (e.KeyModifiers & (KeyModifiers.Control | KeyModifiers.Meta)) != 0;
+        if ((command || e.Key is Key.Enter or Key.Escape or Key.F11 or Key.F5) && !pressedCommands.Add(e.Key))
         {
-            if (!pressedCommands.Add(e.Key))
-            {
-                e.Handled = true;
-                return;
-            }
+            e.Handled = true;
+            return;
         }
+
         if (e.Key == Key.F11 && top is Window w)
         {
             w.WindowState = w.WindowState == WindowState.FullScreen ? WindowState.Normal : WindowState.FullScreen;
             e.Handled = true;
             return;
         }
-        if (GameBase.ActiveNotification != null) return;
-        if (bar.HandleKey(e)) { e.Handled = true; return; }
-        if (bar.OptionsOpen) return;
-        if (bar.IsKeyboardFocusWithin && e.Key != Key.Escape) return;
-        if (e.Key == Key.Escape)
+        if (GameBase.ActiveNotification is { } alert)
         {
-            Focus();
-            Back();
-            e.Handled = true;
+            if (e.Key is Key.Escape or Key.Enter) alert.Answer(e.Key == Key.Enter);
+            return;
         }
-        else if (Director.CurrentOsuMode == OsuMode.MainMenu && e.Key == Key.Enter && !Director.IsTransitioning)
+        if (e.Key == Key.Escape) { e.Handled = Back(); return; }
+        if (!CanNavigate) return;
+        if (command)
+        {
+            if (e.Key == Key.V && (Store != null || Picker?.Browsing == true)) Paste();
+            else if (e.Key == Key.F && Picker?.Browsing == true) Picker.BeginSearch();
+            else if (e.Key == Key.O && (Picker?.Browsing == true || Director.CurrentOsuMode == OsuMode.MainMenu))
+                Director.ChangeMode(OsuMode.Store);
+            else return;
+            e.Handled = true;
+            return;
+        }
+        if (Director.CurrentOsuMode == OsuMode.MainMenu && e.Key == Key.Enter)
             Director.ChangeMode(OsuMode.SongSelect);
-        else if (Picker != null && e.Key == Key.Enter) Picker.StartSelected();
-        else if (Picker != null && e.Key is Key.Up or Key.Down) Picker.Navigate(e.Key == Key.Up ? -1 : 1);
+        else if (Picker is { } picker)
+        {
+            switch (e.Key)
+            {
+                case Key.Enter: picker.StartSelected(); break;
+                case Key.Up: picker.Navigate(-1); break;
+                case Key.Down: picker.Navigate(1); break;
+                case Key.PageUp: picker.Navigate(-5); break;
+                case Key.PageDown: picker.Navigate(5); break;
+                case Key.Home: picker.Navigate(int.MinValue); break;
+                case Key.End: picker.Navigate(int.MaxValue); break;
+                case Key.Left: picker.ChangeVariant(-1); break;
+                case Key.Right: picker.ChangeVariant(1); break;
+                case Key.Back: picker.Backspace(); break;
+                case Key.F5 when picker.Browsing: _ = SongLibrary.Refresh(); break;
+                default: return;
+            }
+        }
+        else if (Store is { } store)
+        {
+            switch (e.Key)
+            {
+                case Key.Up: store.Navigate(-1); break;
+                case Key.Down: store.Navigate(1); break;
+                case Key.Enter: store.Confirm(); break;
+                case Key.Back: store.UpDirectory(); break;
+                default: return;
+            }
+        }
         else if (Director.CurrentMode is Player && HitKey(e) != 0)
         {
-            if (surface.IsPointerOver) game.Input.Down(HitKey(e), pointer);
-            e.Handled = true;
+            if (IsPointerOver) game.Input.Down(HitKey(e), pointer);
         }
+        else return;
+        e.Handled = true;
     }
 
     private bool resumeMusic;
@@ -226,8 +308,9 @@ internal sealed class GameView : Grid
     }
     public bool Back()
     {
-        if (GameBase.ActiveNotification != null || Director.IsTransitioning) return true;
+        if (!CanNavigate) return true;
         if (Picker != null) Picker.GoBack();
+        else if (Store != null) Store.GoBack();
         else if (Director.CurrentOsuMode == OsuMode.Play && Director.CurrentMode is Player player) player.menu?.Toggle();
         else if (Director.CurrentOsuMode == OsuMode.MainMenu) return false;
         else Director.ChangeMode(Director.CurrentOsuMode == OsuMode.Results ? OsuMode.SongSelect : OsuMode.MainMenu);
@@ -247,7 +330,7 @@ internal sealed class GameView : Grid
     }
 }
 
-internal sealed class GameSurface : Control
+internal class GameSurface : Control
 {
     private double Ratio => Math.Min(Bounds.Width / GameBase.NativeSize.Width, Bounds.Height / GameBase.NativeSize.Height);
     internal Rect Target => new Rect(Bounds.Size).CenterRect(new Rect(0, 0,

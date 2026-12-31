@@ -113,7 +113,7 @@ namespace osum.Graphics.Sprites
 
         internal float ScrollPosition => verticalDragOffset;
 
-        internal float ScrollPercentage => verticalDragOffset / offset_min;
+        internal float ScrollPercentage => offset_min == 0 ? 0 : verticalDragOffset / offset_min;
 
         private float verticalDragOffset;
         private float offset_min;
@@ -205,6 +205,20 @@ namespace osum.Graphics.Sprites
             ScrollTo(-(sprite.Position.Y - 50 - padding));
         }
 
+#if MODERN
+        internal void ScrollBy(float change)
+        {
+            velocity = 0;
+            ScrollTo((aimOffset ?? verticalDragOffset) + change);
+        }
+
+        internal void ResetScroll()
+        {
+            velocity = verticalDragOffset = offset_min = Offset.Y = 0;
+            aimOffset = null;
+            scrollbar.Scale.Y = 0;
+        }
+#endif
         internal void ScrollTo(float scrollPoint)
         {
             aimOffset = Math.Max(offset_min - EndBufferZone, Math.Min(0, scrollPoint));

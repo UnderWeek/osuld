@@ -57,9 +57,20 @@ internal sealed class GameHost : GameBase
     public GameHost()
     {
         IsHandheld = Mobile;
-        Config.SetValue("MapperMode", false);
+        Mapper = Config.GetValue("MapperMode", false);
     }
     public override void Run() => Initialize();
+
+    public override void UpdateSpriteResolution()
+    {
+        base.UpdateSpriteResolution();
+        // 16:9 desktop is the standard 1136x640 design, not a notched phone.
+        if (!Mobile && (float)NativeSize.Width / NativeSize.Height <= 16f / 9f)
+        {
+            IsSuperWide = false;
+            SpriteResolution = 1136;
+        }
+    }
     protected override NativeAssetManager InitializeAssetManager() => new Assets();
     protected override BackgroundAudioPlayer InitializeBackgroundAudio() => new ModernMusic();
     protected override void InitializeInput() => InputManager.AddSource(Input);

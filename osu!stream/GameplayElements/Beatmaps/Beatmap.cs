@@ -90,7 +90,8 @@ namespace osum.GameplayElements.Beatmaps
 #endif
 
 #if MODERN
-        public string PackageIdentifier => Entry?.Id ?? Artist + Title;
+        internal string AudioIdentifier { get; set; }
+        public string PackageIdentifier => AudioIdentifier ?? Entry?.Id ?? Artist + Title;
 #else
         public string PackageIdentifier => Artist + Title;
 #endif
@@ -130,7 +131,7 @@ namespace osum.GameplayElements.Beatmaps
             if (IsStandard)
             {
                 if (filename == BeatmapFilename) return Entry.OpenMap();
-                if (filename == "thumb-512.jpg" || filename == "thumb-128.jpg")
+                if (filename is "thumb-512.jpg" or "thumb-256.jpg" or "thumb-128.jpg")
                     return Entry.BackgroundFilename == null ? null : Entry.OpenFile(Entry.BackgroundFilename);
                 return Entry.OpenFile(filename);
             }

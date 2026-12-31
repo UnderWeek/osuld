@@ -105,6 +105,9 @@ namespace osum.GameModes.Store
         private const string PREFERRED_FORMAT = "mp3";
 #endif
 
+#if MODERN
+        internal Action Use;
+#endif
         public string PackId;
         public bool IsFree;
         public bool Ready;
@@ -183,6 +186,15 @@ namespace osum.GameModes.Store
                 Sprites.Add(s_LoadingPrice);
             }
 
+#if MODERN
+            // Use the two original local thumbnails. No artwork is downloaded.
+            var icon = packId == "Local" ? OsuTexture.songselect_thumb_restore : OsuTexture.songselect_thumb_dl;
+            Sprites.Add(s_Thumbnail = new pSprite(TextureManager.Load(icon), Vector2.Zero)
+            {
+                DrawDepth = base_depth + 0.02f,
+                Offset = new Vector2(38.5f, 3.8f)
+            });
+#else
             if (PackId == RESTORE_PACK_ID)
             {
                 Sprites.Add(s_Thumbnail = new pSprite(TextureManager.Load(OsuTexture.songselect_thumb_restore), Vector2.Zero)
@@ -199,6 +211,7 @@ namespace osum.GameModes.Store
                     Offset = new Vector2(38.5f, 3.8f)
                 });
             }
+#endif
         }
 
         public void SetPrice(string price, bool isFree = false)
@@ -366,7 +379,9 @@ namespace osum.GameModes.Store
             PackItemSprites.Add(preview);
             songPreviewButtons.Add(preview);
 
+#if !MODERN
             pSprite videoPreview = null;
+#endif
 
             pRectangle back = new pRectangle(Vector2.Zero, new Vector2(GameBase.BaseSizeFixedWidth.X, 40), true, base_depth, new Color4(40, 40, 40, 0));
             PackItemSprites.Add(back);
@@ -381,6 +396,15 @@ namespace osum.GameModes.Store
                 if (back.TagNumeric != 1) back.FadeColour(new Color4(40, 40, 40, 0), 200);
             };
 
+#if MODERN
+            item.Backing = back;
+            back.OnClick += delegate
+            {
+                if (!Expanded || Director.IsTransitioning) return;
+                AudioEngine.PlaySample(OsuSamples.MenuClick);
+                item.Activate?.Invoke();
+            };
+#else
             back.OnClick += delegate
             {
                 bool isPausing = back.TagNumeric == 1;
@@ -433,6 +457,7 @@ namespace osum.GameModes.Store
                 videoPreview.FadeColour(Color4.White, 200);
             };
 
+#endif
             songPreviewBacks.Add(back);
 
             back.Origin = OriginTypes.CentreLeft;
@@ -445,6 +470,10 @@ namespace osum.GameModes.Store
             string titleString;
             float textOffset = 50 + GameBase.SuperWidePadding;
 
+#if MODERN
+            artistString = item.Title;
+            titleString = item.Detail;
+#else
             if (item.Title == null)
             {
                 //ooold fallback; probably not needed anymore
@@ -460,6 +489,7 @@ namespace osum.GameModes.Store
                 titleString = item.Title.Substring(item.Title.IndexOf('-') + 1).Trim();
             }
 
+#endif
             pText artist = new pText(artistString, 26, Vector2.Zero, Vector2.Zero, base_depth + 0.01f, true, Color4.SkyBlue, false);
             artist.Bold = true;
             artist.Offset = new Vector2(textOffset, ExpandedHeight + 4);
@@ -469,9 +499,14 @@ namespace osum.GameModes.Store
             pText title = new pText(titleString, 26, Vector2.Zero, Vector2.Zero, base_depth + 0.01f, true, Color4.White, false);
 
             title.Offset = new Vector2(textOffset + 15 + artist.MeasureText().X / GameBase.BaseToNativeRatioAligned, ExpandedHeight + 4);
+#if MODERN
+            title.TextAlignment = Graphics.Renderers.TextAlignment.LeftFixed;
+            title.TextBounds.X = Math.Max(1, (GameBase.BaseSize.X - title.Offset.X - 30) * GameBase.InputToFixedWidthAlign);
+#endif
             PackItemSprites.Add(title);
             Sprites.Add(title);
 
+#if !MODERN
             videoPreview = new pSprite(TextureManager.Load(OsuTexture.songselect_video), Vector2.Zero)
             {
                 DrawDepth = base_depth + 0.02f,
@@ -498,6 +533,7 @@ namespace osum.GameModes.Store
             Sprites.Add(videoPreview);
             PackItemSprites.Add(videoPreview);
             songPreviewButtons.Add(videoPreview);
+#endif
 
             ExpandedHeight += ITEM_HEIGHT;
         }
@@ -517,6 +553,18 @@ namespace osum.GameModes.Store
         public string UpdateChecksum;
         public string Title;
 
+#if MODERN
+        internal pDrawable Backing;
+        internal readonly Action Activate;
+        internal readonly string Detail;
+
+        internal PackItem(string title, string detail, Action activate)
+        {
+            Title = title;
+            Detail = detail;
+            Activate = activate;
+        }
+#endif
         public PackItem(string filename, string title, string updateChecksum = null)
         {
             Filename = filename;

@@ -15,7 +15,7 @@ using osum.Localisation;
 
 namespace osum.GameModes.Store
 {
-    public class StoreMode : GameMode
+    public partial class StoreMode : GameMode
     {
         private readonly SpriteManager topMostSpriteManager = new SpriteManager();
         private readonly SpriteManagerDraggable scrollableSpriteManager = new SpriteManagerDraggable();
@@ -61,8 +61,32 @@ namespace osum.GameModes.Store
             s_Header = new pSprite(TextureManager.Load(OsuTexture.store_header), new Vector2(0, 0));
             topMostSpriteManager.Add(s_Header);
 
-            s_ButtonBack = new BackButton(delegate
-            {
+            s_ButtonBack = new BackButton(HandleBack, true);
+            topMostSpriteManager.Add(s_ButtonBack);
+
+#if MODERN
+            s_Header.HandleInput = true;
+            scrollableSpriteManager.AutomaticHeight = false;
+            ShowSources();
+#else
+            GameBase.ShowLoadingOverlay = true;
+
+            fetchRequest?.Abort();
+            fetchRequest = new StringNetRequest("https://www.osustream.com/dl/list3.php");
+            fetchRequest.onFinish += handlePackInfo;
+            NetManager.AddRequest(fetchRequest);
+#endif
+            if (GameBase.IsSlowDevice)
+                GameBase.ThrottleExecution = true;
+
+            SongSelectMode.InitializeBgm();
+        }
+
+        private void HandleBack(object sender, EventArgs args)
+        {
+#if MODERN
+                if (BackToSources()) return;
+#endif
                 switch (Director.LastOsuMode)
                 {
                     case OsuMode.SongSelect:
@@ -72,20 +96,6 @@ namespace osum.GameModes.Store
                         Director.ChangeMode(OsuMode.MainMenu);
                         break;
                 }
-            }, true);
-            topMostSpriteManager.Add(s_ButtonBack);
-
-            GameBase.ShowLoadingOverlay = true;
-
-            fetchRequest?.Abort();
-            fetchRequest = new StringNetRequest("https://www.osustream.com/dl/list3.php");
-            fetchRequest.onFinish += handlePackInfo;
-            NetManager.AddRequest(fetchRequest);
-
-            if (GameBase.IsSlowDevice)
-                GameBase.ThrottleExecution = true;
-
-            SongSelectMode.InitializeBgm();
         }
 
         public override void Restore()
@@ -98,6 +108,9 @@ namespace osum.GameModes.Store
         {
             GameBase.ShowLoadingOverlay = false;
 
+#if MODERN
+            CancelBrowse();
+#endif
             scrollableSpriteManager.Dispose();
             topMostSpriteManager.Dispose();
 
@@ -311,7 +324,11 @@ namespace osum.GameModes.Store
         {
             if (!(Director.CurrentMode is StoreMode instance)) return;
 
+#if MODERN
+            if (packPanel.Expanded) packPanel.Use?.Invoke();
+#else
             instance.purchase(packPanel);
+#endif
         }
 
         /// <summary>
@@ -362,7 +379,13 @@ namespace osum.GameModes.Store
             foreach (PackPanel p in instance.packs)
                 p.Expanded = p == pack;
 
+#if MODERN
+            instance.ExpandedPack = pack;
+            instance.FocusItem(-1);
+            AudioEngine.PlaySample(OsuSamples.MenuClick);
+#else
             if (preview) pack.StartPreviewing();
+#endif
 
             instance.recalculateHeights();
             instance.scrollableSpriteManager.ScrollTo(pack.s_BackingPlate, HEADER_PADDING);

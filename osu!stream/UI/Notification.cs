@@ -174,8 +174,14 @@ namespace osum.UI
             }
         }
 
+#if MODERN
+        internal void Answer(bool yes) => dismiss(yes || Style == NotificationStyle.Okay);
+#endif
+        private bool closing;
         private void dismiss(bool completed)
         {
+            if (closing) return;
+            closing = true;
             AudioEngine.PlaySample(OsuSamples.ButtonTap);
 
             GameBase.Scheduler.Add(delegate

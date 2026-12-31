@@ -51,6 +51,9 @@ namespace osum.GameModes.SongSelect
             cancelHoverPreview();
             cancelLockedHoverPreview();
 
+#if MODERN
+            Highlight(-1);
+#endif
             SelectedPanel = panel;
             Player.Beatmap = panel.Beatmap;
 
@@ -111,9 +114,6 @@ namespace osum.GameModes.SongSelect
             if (!AudioEngine.Music.IsElapsing)
                 playFromPreview();
 
-#if MODERN
-            Highlight(-1);
-#endif
             if (s_ModeButtonStream == null)
                 initializeDifficultySelection();
 
@@ -229,6 +229,7 @@ namespace osum.GameModes.SongSelect
 
         private void footer_onClick(object sender, EventArgs e)
         {
+            if (State != SelectState.DifficultySelect || InputManager.PrimaryTrackingPoint == null) return;
             if (InputManager.PrimaryTrackingPoint.BasePosition.X / GameBase.BaseSizeFixedWidth.X > (GameBase.BaseSize.X - 214) / GameBase.BaseSize.X)
             {
                 Player.Autoplay = true;
@@ -277,6 +278,15 @@ namespace osum.GameModes.SongSelect
             else
                 newDifficulty = Difficulty.Normal;
 
+#if MODERN
+            if (State != SelectState.DifficultySelect || Math.Abs(dragDistance) > 25) return;
+            if (SelectedTrack?.IsStandard == true)
+            {
+                if (newDifficulty == DisplayMode) onStartButtonPressed(sender, e);
+                else ChangeVariant((int)newDifficulty - (int)DisplayMode);
+                return;
+            }
+#endif
             if (newDifficulty == Player.Difficulty)
                 onStartButtonPressed(sender, e);
             else
@@ -293,13 +303,10 @@ namespace osum.GameModes.SongSelect
             if (Player.Beatmap == null) return;
 
 #if MODERN
-            bool standard = Player.Beatmap.IsStandard;
-            s_ModeArrowLeft.Bypass = s_ModeArrowRight.Bypass = standard;
-            s_ModeButtonEasy.Bypass = s_ModeButtonExpert.Bypass = standard;
-            if (standard)
+            if (Player.Beatmap.IsStandard)
             {
                 Player.Difficulty = Difficulty.Normal;
-                updateModeSelectionArrows(force || isNewDifficulty);
+                updateModeSelectionArrows(true);
                 return;
             }
 #endif
@@ -333,6 +340,10 @@ namespace osum.GameModes.SongSelect
         private void onSelectPreviousMode(object sender, EventArgs e)
         {
             if (State == SelectState.Starting) return;
+#if MODERN
+            if (State != SelectState.DifficultySelect) return;
+            if (SelectedTrack?.IsStandard == true) { ChangeVariant(-1); return; }
+#endif
 
             switch (Player.Difficulty)
             {
@@ -348,6 +359,10 @@ namespace osum.GameModes.SongSelect
         private void onSelectNextMode(object sender, EventArgs e)
         {
             if (State == SelectState.Starting) return;
+#if MODERN
+            if (State != SelectState.DifficultySelect) return;
+            if (SelectedTrack?.IsStandard == true) { ChangeVariant(1); return; }
+#endif
 
             switch (Player.Difficulty)
             {
@@ -377,7 +392,11 @@ namespace osum.GameModes.SongSelect
 
             velocity = 0;
 
+#if MODERN
+            switch (DisplayMode)
+#else
             switch (Player.Difficulty)
+#endif
             {
                 case Difficulty.Easy:
                     hasNext = true;
@@ -401,8 +420,7 @@ namespace osum.GameModes.SongSelect
             }
 
 #if MODERN
-            if (Player.Beatmap.Entry is { } entry)
-                text = $"{Shorten(entry.Version, 27)}   /   AR {entry.ApproachRate:0.##}";
+            ApplyChart(ref hasPrevious, ref hasNext, ref text);
 #endif
             s_ModeArrowLeft.Colour = hasPrevious ? Color4.White : Color4.DarkGray;
             s_ModeArrowRight.Colour = hasNext ? Color4.White : Color4.DarkGray;
@@ -415,8 +433,14 @@ namespace osum.GameModes.SongSelect
                     s_ModeDescriptionText.FadeOut(100);
                 }
 
+#if MODERN
+                int generation = ++descriptionGeneration;
+#endif
                 GameBase.Scheduler.Add(delegate
                 {
+#if MODERN
+                    if (generation != descriptionGeneration || Director.CurrentMode != this) return;
+#endif
                     //could have hit the back button really fast.
                     if (State == SelectState.DifficultySelect)
                     {
@@ -458,6 +482,7 @@ namespace osum.GameModes.SongSelect
         {
 #if MODERN
             previewGeneration++;
+            descriptionGeneration++;
 #endif
             Player.Beatmap = null;
             bmi = null;
@@ -500,7 +525,7 @@ namespace osum.GameModes.SongSelect
 
         private void onStartButtonPressed(object sender, EventArgs args)
         {
-            if (State == SelectState.Starting) return;
+            if (State != SelectState.DifficultySelect || Player.Beatmap == null) return;
 
             if (Player.Difficulty == Difficulty.Expert && mapRequiresUnlock && !Player.Autoplay)
             {
@@ -514,7 +539,11 @@ namespace osum.GameModes.SongSelect
 
             pDrawable activatedSprite = null;
 
+#if MODERN
+            switch (DisplayMode)
+#else
             switch (Player.Difficulty)
+#endif
             {
                 case Difficulty.Easy:
                     s_ModeButtonStream.FadeOut(200);

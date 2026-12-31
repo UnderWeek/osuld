@@ -68,7 +68,12 @@ internal sealed class NativeTextRendererDesktop : NativeTextRenderer
         };
         // Original Futura files don't contain glyphs for every localisation.
         using var fallback = MatchMissingGlyph(paint.Typeface, text, bold);
-        if (fallback != null) paint.Typeface = fallback;
+        if (fallback != null)
+        {
+            paint.Typeface = fallback;
+            paint.FakeBoldText = bold && !fallback.IsBold;
+            if (bold) paint.TextScaleX = .9f;
+        }
 
         int maxWidth = Math.Clamp((int)(bounds.X > 0 ? bounds.X : GameBase.NativeSize.Width), 1, 8192);
         if (alignment is TextAlignment.LeftFixed or TextAlignment.Path)
@@ -91,14 +96,14 @@ internal sealed class NativeTextRendererDesktop : NativeTextRenderer
             if (lines.Count >= 128) break;
         }
         var metrics = paint.FontMetrics;
-        float step = metrics.Descent - metrics.Ascent + metrics.Leading;
+        float step = Math.Max(metrics.Descent - metrics.Ascent + metrics.Leading, paint.TextSize * 1.18f);
         int w = Math.Clamp((int)Math.Ceiling(lines.Max(s => paint.MeasureText(s))) + 2, 1, maxWidth);
         int h = Math.Clamp((int)Math.Ceiling(step * lines.Count), 1, 4096);
         measured = new Vector2(w, h);
         if (measureOnly) return null;
         using var surface = SKSurface.Create(new SKImageInfo(w, h));
         surface.Canvas.Clear(SKColors.Transparent);
-        float y = -metrics.Ascent;
+        float y = -metrics.Ascent + Math.Max(0, step - metrics.Descent + metrics.Ascent) * .5f;
         foreach (var line in lines)
         {
             float spare = w - paint.MeasureText(line);

@@ -22,7 +22,8 @@ using SkiaSharp;
 var root = Directory.CreateTempSubdirectory("osuld-desktop-").FullName;
 Environment.SetEnvironmentVariable("OSULD_HOME", root);
 string stable = LibraryFixture.Write(Path.Join(root, "cache", "fixtures"));
-File.WriteAllText(Path.Join(root, "osum.cfg"), $"firstrun = 0\nVolumeEffect = 0\nVolumeMusic = 0\nPathStable = {stable}\n");
+bool menus = args.Contains("--menus");
+File.WriteAllText(Path.Join(root, "osum.cfg"), $"firstrun = {(menus ? 1 : 0)}\nVolumeEffect = 0\nVolumeMusic = 0\nPathStable = {stable}\n");
 string frames = Environment.GetEnvironmentVariable("OSULD_TEST_FRAMES");
 if (!string.IsNullOrEmpty(frames)) Directory.CreateDirectory(frames);
 CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo(args.Contains("--ru") ? "ru-RU" : "en-US");
@@ -40,6 +41,12 @@ try
     window.Show();
     Until(() => Director.CurrentOsuMode == OsuMode.MainMenu && SongLibrary.Songs.Count >= 4, "initial load");
     Check(window.GetVisualDescendants().OfType<Control>().All(c => c is GameView), "only the game draws UI");
+    if (menus)
+    {
+        MenuFlow();
+        Console.WriteLine("Desktop menu tests passed.");
+        return;
+    }
     if (frames != null && !args.Contains("--fast")) Settle(5300);
     Capture("menu");
     KeyTap(PhysicalKey.Enter);
@@ -256,4 +263,60 @@ void PointerPair(bool stream)
     window.KeyReleaseQwerty(PhysicalKey.Space, RawInputModifiers.None);
     Tick();
     Check(InputManager.TrackingPoints.Count == 0 && !InputManager.IsPressed, "no stuck contacts");
+}
+
+
+void MenuFlow()
+{
+    Until(() => GameBase.ActiveNotification != null, "welcome");
+    Settle(880);
+    Capture("welcome");
+    KeyTap(PhysicalKey.Enter);
+    Until(() => Director.CurrentOsuMode == OsuMode.Tutorial && !Director.IsTransitioning, "tutorial");
+    Settle(920);
+    Capture("tutorial");
+    Click(568, 260);
+    Settle(900);
+    Capture("tutorial-2");
+    KeyTap(PhysicalKey.Escape);
+    Until(() => GameBase.ActiveNotification != null, "tutorial exit prompt");
+    Settle(830);
+    Capture("exit");
+    KeyTap(PhysicalKey.Enter);
+    Until(() => Director.CurrentOsuMode == OsuMode.MainMenu && !Director.IsTransitioning, "leave tutorial");
+    Settle(2150);
+    Capture("logo");
+    Click(568, 285);
+    Settle(2300);
+    Capture("menu-open");
+    Click(590, 530);
+    Until(() => Director.CurrentOsuMode == OsuMode.Options && !Director.IsTransitioning, "Options");
+    Settle(510);
+    Capture("options");
+    window.MouseWheel(new Point(700, 395), new Vector(0, -9));
+    Settle(700);
+    Capture("audio");
+    KeyTap(PhysicalKey.Escape);
+    Until(() => Director.CurrentOsuMode == OsuMode.MainMenu && !Director.IsTransitioning, "back to menu");
+    Settle(2000);
+    Click(565, 280);
+    Settle(2300);
+    Click(660, 404);
+    Until(() => Director.CurrentMode is StoreMode && !Director.IsTransitioning, "open Store from logo");
+    Settle(460);
+    Capture("store-from-menu");
+    KeyTap(PhysicalKey.Escape);
+    Until(() => Director.CurrentOsuMode == OsuMode.MainMenu && !Director.IsTransitioning, "leave Store");
+    KeyTap(PhysicalKey.Enter);
+    Until(() => Picker() != null && !Director.IsTransitioning, "resize while browsing");
+    var surface = window.GetVisualDescendants().OfType<GameView>().Single();
+    foreach (var size in new[] { new Size(800, 600), new Size(1536, 648), new Size(960, 600) })
+    {
+        window.Width = size.Width;
+        window.Height = size.Height;
+        Settle(250);
+        var centre = surface.ToGame(surface.Target.Center);
+        Check(Math.Abs(centre.X - 960) < .1 && Math.Abs(centre.Y - 540) < .1, "input transform on resize");
+        Capture($"size-{size.Width}");
+    }
 }

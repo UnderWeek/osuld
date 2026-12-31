@@ -54,9 +54,8 @@ namespace osum.GameModes.Play
             s_Demo = new pSprite(TextureManager.Load(OsuTexture.demo), new Vector2(0, 50)) { Alpha = 0, Field = FieldTypes.StandardSnapTopCentre, Origin = OriginTypes.Centre };
             spriteManager.Add(s_Demo);
 
-            GameBase.Scheduler.Add(delegate
+            ScheduleTutorial(delegate
             {
-                if (Director.CurrentMode != this) return;
                 backButton = new BackButton(delegate { RequestExit(); }, true);
                 backButton.FadeInFromZero(500);
                 topMostSpriteManager.Add(backButton);
@@ -81,6 +80,14 @@ namespace osum.GameModes.Play
             tutorialSegmentManager.Dispose();
 
             base.Dispose();
+        }
+
+        private void ScheduleTutorial(VoidDelegate action, int delay)
+        {
+            GameBase.Scheduler.Add(delegate
+            {
+                if (Director.CurrentMode == this) action();
+            }, delay);
         }
 
         private void showDemo()
@@ -109,7 +116,7 @@ namespace osum.GameModes.Play
 
             touchToContinue = true;
 
-            GameBase.Scheduler.Add(delegate
+            ScheduleTutorial(delegate
             {
                 touchToContinueText.Transformations.Clear();
                 touchToContinueText.Transform(new TransformationF(TransformationType.Fade, 1, 1, Clock.ModeTime, Clock.ModeTime + 600, EasingTypes.In) { LoopDelay = 800, Looping = true });
@@ -252,7 +259,7 @@ namespace osum.GameModes.Play
 
                     showText(LocalisationManager.GetString(OsuString.MeetTheTwoFingerGuides), -80);
 
-                    GameBase.Scheduler.Add(delegate { showTouchToContinue(); }, 1000);
+                    ScheduleTutorial(delegate { showTouchToContinue(); }, 1000);
 
                     int elapsed = Clock.Time;
                     currentSegmentDelegate = delegate
@@ -347,14 +354,14 @@ namespace osum.GameModes.Play
 
                     c.SpriteApproachCircle.FadeOut(200);
 
-                    GameBase.Scheduler.Add(delegate
+                    ScheduleTutorial(delegate
                     {
                         AudioEngine.PlaySample(OsuSamples.HitNormal, SampleSet.Normal);
                         showText(LocalisationManager.GetString(OsuString.Good), 80).FadeOut(1000);
                         c.HitAnimation(ScoreChange.Hit50);
                     }, 2000);
 
-                    GameBase.Scheduler.Add(delegate
+                    ScheduleTutorial(delegate
                     {
                         AudioEngine.PlaySample(OsuSamples.HitNormal, SampleSet.Normal);
                         AudioEngine.PlaySample(OsuSamples.HitWhistle, SampleSet.Normal);
@@ -362,7 +369,7 @@ namespace osum.GameModes.Play
                         c.HitAnimation(ScoreChange.Hit100);
                     }, 3000);
 
-                    GameBase.Scheduler.Add(delegate
+                    ScheduleTutorial(delegate
                     {
                         AudioEngine.PlaySample(OsuSamples.HitNormal, SampleSet.Normal);
                         AudioEngine.PlaySample(OsuSamples.HitFinish, SampleSet.Normal);
@@ -370,7 +377,7 @@ namespace osum.GameModes.Play
                         c.HitAnimation(ScoreChange.Hit300);
                     }, 4000);
 
-                    GameBase.Scheduler.Add(delegate { loadNextSegment(); }, 6500);
+                    ScheduleTutorial(delegate { loadNextSegment(); }, 6500);
                 }
                     break;
                 case TutorialSegments.HitCircle_6:
@@ -528,7 +535,7 @@ namespace osum.GameModes.Play
                 case TutorialSegments.Hold_Judge:
                     judge();
 
-                    GameBase.Scheduler.Add(delegate
+                    ScheduleTutorial(delegate
                     {
                         if (CurrentScore.countMiss > 3 || CurrentScore.count50 > 5)
                         {
@@ -577,14 +584,14 @@ namespace osum.GameModes.Play
                     HitObjectManager.PostProcessing();
                     HitObjectManager.SetActiveStream(Difficulty.Easy);
 
-                    GameBase.Scheduler.Add(delegate { showText(LocalisationManager.GetString(OsuString.Slider1_1), 80); }, 1000);
+                    ScheduleTutorial(delegate { showText(LocalisationManager.GetString(OsuString.Slider1_1), 80); }, 1000);
                 }
                     break;
                 case TutorialSegments.Slider_2:
                 {
                     showText(LocalisationManager.GetString(OsuString.Slider2), -100);
 
-                    GameBase.Scheduler.Add(delegate { showText(LocalisationManager.GetString(OsuString.Slider2_1), 120); }, 1000);
+                    ScheduleTutorial(delegate { showText(LocalisationManager.GetString(OsuString.Slider2_1), 120); }, 1000);
 
                     currentSegmentDelegate = delegate
                     {
@@ -630,7 +637,7 @@ namespace osum.GameModes.Play
                         }
                     };
 
-                    GameBase.Scheduler.Add(delegate { arrowAtEnd = showText(LocalisationManager.GetString(OsuString.Slider3_2), 120); }, 1000);
+                    ScheduleTutorial(delegate { arrowAtEnd = showText(LocalisationManager.GetString(OsuString.Slider3_2), 120); }, 1000);
 
                     break;
                 case TutorialSegments.Slider_4:
@@ -659,7 +666,7 @@ namespace osum.GameModes.Play
                 case TutorialSegments.Slider_Judge:
                     judge();
 
-                    GameBase.Scheduler.Add(delegate
+                    ScheduleTutorial(delegate
                     {
                         if (CurrentScore.countMiss > 1 || CurrentScore.count50 > 3)
                         {
@@ -722,7 +729,7 @@ namespace osum.GameModes.Play
                         }
                     };
 
-                    GameBase.Scheduler.Add(delegate { showText(LocalisationManager.GetString(OsuString.Spinner2_1), 80); }, 800);
+                    ScheduleTutorial(delegate { showText(LocalisationManager.GetString(OsuString.Spinner2_1), 80); }, 800);
                 }
                     break;
                 case TutorialSegments.Spinner_3:
@@ -764,7 +771,7 @@ namespace osum.GameModes.Play
                 case TutorialSegments.Spinner_Judge:
                     judge();
 
-                    GameBase.Scheduler.Add(delegate
+                    ScheduleTutorial(delegate
                     {
                         if (CurrentScore.countMiss > 1)
                         {
@@ -893,7 +900,7 @@ namespace osum.GameModes.Play
                 case TutorialSegments.Multitouch_Judge:
                     judge();
 
-                    GameBase.Scheduler.Add(delegate
+                    ScheduleTutorial(delegate
                     {
                         if (CurrentScore.countMiss + CurrentScore.count50 > 5)
                         {
@@ -1004,7 +1011,7 @@ namespace osum.GameModes.Play
                 case TutorialSegments.Stacked_Judge:
                     judge();
 
-                    GameBase.Scheduler.Add(delegate
+                    ScheduleTutorial(delegate
                     {
                         if (CurrentScore.countMiss > 3 || CurrentScore.count50 > 4)
                         {
@@ -1284,7 +1291,7 @@ namespace osum.GameModes.Play
                     showText(LocalisationManager.GetString(OsuString.Score3));
                 {
                     backButton.FadeOut(500);
-                    GameBase.Scheduler.Add(delegate
+                    ScheduleTutorial(delegate
                     {
                         comboCounter = new ComboCounter();
                         comboCounter.SetCombo(35);
@@ -1307,7 +1314,7 @@ namespace osum.GameModes.Play
                 case TutorialSegments.Score_4:
                     comboCounter.SetCombo(0);
                     showText(LocalisationManager.GetString(OsuString.Score4));
-                    GameBase.Scheduler.Add(delegate
+                    ScheduleTutorial(delegate
                     {
                         backButton.FadeOut(500);
                         showTouchToContinue();
@@ -1379,7 +1386,7 @@ namespace osum.GameModes.Play
 
                     judge();
 
-                    GameBase.Scheduler.Add(delegate
+                    ScheduleTutorial(delegate
                     {
                         if (CurrentScore.countMiss > 10 || CurrentScore.count50 > 20)
                         {

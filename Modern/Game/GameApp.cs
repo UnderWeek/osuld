@@ -342,6 +342,7 @@ internal sealed class GameView : GameSurface
         else if (Store != null) Store.GoBack();
         else if (Director.CurrentMode is Tutorial tutorial) tutorial.RequestExit();
         else if (Director.CurrentOsuMode == OsuMode.Play && Director.CurrentMode is Player player) player.menu?.Toggle();
+        else if (Director.CurrentOsuMode == OsuMode.Credits) Director.ChangeMode(OsuMode.Options);
         else if (Director.CurrentOsuMode == OsuMode.MainMenu) return false;
         else Director.ChangeMode(Director.CurrentOsuMode == OsuMode.Results ? OsuMode.SongSelect : OsuMode.MainMenu);
         return true;

@@ -102,8 +102,13 @@ namespace osum.GameModes.Options
             smd.Add(text);
 
             vPos += 80;
+#if MODERN
+            float sliderX = button_x_offset;
+#else
+            float sliderX = button_x_offset - 30;
+#endif
 
-            soundEffectSlider = new SliderControl(LocalisationManager.GetString(OsuString.EffectVolume), AudioEngine.Effect.Volume, new Vector2(button_x_offset - 30, vPos),
+            soundEffectSlider = new SliderControl(LocalisationManager.GetString(OsuString.EffectVolume), AudioEngine.Effect.Volume, new Vector2(sliderX, vPos),
                 delegate(float v)
                 {
                     AudioEngine.Effect.Volume = v;
@@ -129,7 +134,7 @@ namespace osum.GameModes.Options
 
             vPos += 60;
 
-            soundEffectSlider = new SliderControl(LocalisationManager.GetString(OsuString.MusicVolume), AudioEngine.Music.MaxVolume, new Vector2(button_x_offset - 30, vPos),
+            soundEffectSlider = new SliderControl(LocalisationManager.GetString(OsuString.MusicVolume), AudioEngine.Music.MaxVolume, new Vector2(sliderX, vPos),
                 delegate(float v) { AudioEngine.Music.MaxVolume = v; });
             smd.Add(soundEffectSlider);
 
@@ -137,7 +142,7 @@ namespace osum.GameModes.Options
 
             const int offset_range = 32;
 
-            universalOffsetSlider = new SliderControl(LocalisationManager.GetString(OsuString.UniversalOffset), (float)(Clock.USER_OFFSET + offset_range) / (offset_range * 2), new Vector2(button_x_offset - 30, vPos),
+            universalOffsetSlider = new SliderControl(LocalisationManager.GetString(OsuString.UniversalOffset), (float)(Clock.USER_OFFSET + offset_range) / (offset_range * 2), new Vector2(sliderX, vPos),
                 delegate(float v)
                 {
                     GameBase.Config.SetValue("offset", (Clock.USER_OFFSET = (int)((v - 0.5f) * offset_range * 2)));
@@ -152,9 +157,12 @@ namespace osum.GameModes.Options
             text.Field = FieldTypes.StandardSnapTopCentre;
             text.Origin = OriginTypes.TopCentre;
             text.TextAlignment = TextAlignment.Centre;
-            text.MeasureText(); //force a measure as this is the last sprite to be added to the draggable area (need height to be precalculated)
             text.TextBounds.X = 600;
+            text.MeasureText();
             smd.Add(text);
+#if MODERN
+            smd.FitContent(vPos + text.MeasureText().Y / GameBase.BaseToNativeRatioAligned);
+#endif
 
             vPos += (int)text.MeasureText().Y + 50;
 

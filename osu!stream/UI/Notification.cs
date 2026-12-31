@@ -54,6 +54,13 @@ namespace osum.UI
 
             Style = style;
 
+#if MODERN
+            // Keep the entire title in the original frame, including locales
+            // with a wider fallback font. Reserve space above the two buttons.
+            titleText.TextBounds = Vector2.Zero;
+            titleText.Fit(495, 52);
+            descText.Fit(495, 150);
+#endif
             AddControls(style);
 
             Add(back);

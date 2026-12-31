@@ -29,7 +29,11 @@ namespace osum.UI
             };
             Add(FrontPlate);
 
+#if MODERN
+            Vector2 offset = new Vector2(BackingPlate.DrawWidth, BackingPlate.DrawHeight) * (-GameBase.SpriteToBaseRatio / 2);
+#else
             Vector2 offset = new Vector2(-BackingPlate.DisplayRectangle.Width / 2, -BackingPlate.DisplayRectangle.Height / 2);
+#endif
 
             BackingPlate.Offset = offset;
             FrontPlate.Offset = offset;

@@ -61,6 +61,9 @@ namespace osum.Graphics.Sprites
 
             s_Text = new pText(text, 25, position, base_depth + 0.01f, true, Color4.White);
             s_Text.Origin = OriginTypes.Centre;
+#if MODERN
+            s_Text.Fit(294, 43);
+#endif
             Sprites.Add(s_Text);
 
             s_Status = new pSprite(TextureManager.Load(OsuTexture.notification_button_toggle), position + new Vector2(-185, 0))

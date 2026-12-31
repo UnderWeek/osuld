@@ -109,6 +109,14 @@ namespace osum.Graphics.Sprites
             base.Dispose();
         }
 #endif
+#if MODERN
+        internal void Fit(float width, float height)
+        {
+            Vector2 size = MeasureText();
+            if (size.X <= 0 || size.Y <= 0) return;
+            ScaleScalar = Math.Min(1, GameBase.BaseToNativeRatioAligned * Math.Min(width / size.X, height / size.Y));
+        }
+#endif
         private Vector2 lastMeasure;
 
         internal Vector2 MeasureText()

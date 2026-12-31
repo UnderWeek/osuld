@@ -8,7 +8,9 @@ The modern port lives in [Modern](Modern). Use .NET 10 to run the original UI an
 dotnet run --project Modern/Desktop -c Release
 ```
 
-Open **Play** and choose **Local**, **osu!stable** or **osu!lazer** at the top right. Local maps go in `~/.osuld` (Windows `%USERPROFILE%\.osuld`). Select stable’s Songs folder or the lazer data folder containing both `client.realm` and `files`. Each osu!standard difficulty uses its own base AR. Aim with the mouse and tap Z/X. Press Esc to pause or F11 for fullscreen.
+Use **Play** for the song list. Open the original **Store** from the main menu or press **Ctrl+O** (**⌘O** on Mac) to choose **Local songs**, **osu!stable** or **osu!lazer**. Expand a source, choose its folder and press **Use**. You can paste a path inside the in-game browser. Stable reads from `Songs`. Lazer needs its data folder with `client.realm` and `files`. Local maps go in `~/.osuld` (Windows `%USERPROFILE%\.osuld`).
+
+Type in the song list to search. Press **Enter** to select a track, **←/→** to choose a difficulty and **Enter** to play. Each osu!standard chart uses its own base AR. Aim with the mouse and tap **Z/X**. Press **Esc** to pause or go back, **F5** to rescan the song list and **Alt+Enter** or **F11** to toggle fullscreen.
 
 Build [the desktop solution](Modern/osuld.slnx) or the separate [Android](Modern/Android) and [iOS](Modern/iOS) projects. The original project notes and legacy build instructions follow.
 

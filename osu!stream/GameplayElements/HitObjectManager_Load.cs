@@ -73,7 +73,7 @@ namespace osum.GameplayElements
                 }
 
                 //using (TextReader reader = (fn == 0 ? (TextReader)new StreamReader(BeatmapManager.Current.GetFileStream(readableFiles[fn])) : new StringReader(osqEngine.Encode())))
-                TextReader reader = new StreamReader(beatmap.GetFileStream(readableFiles[fn]));
+                using (TextReader reader = new StreamReader(beatmap.GetFileStream(readableFiles[fn])))
                 {
                     linenumber = 0;
 

@@ -196,10 +196,15 @@ try
         using (var target = File.Create(file))
             raw.CopyTo(target);
         using var classic = new Beatmap(file);
+        // Reading a child entry must not close the archive shared with the
+        // preview, decoder and subsequent visits to Song Info.
+        Check(classic.GetFileBytes("thumb-128.jpg") is { Length: > 0 }, "Pack thumbnail");
+        Check(classic.GetFileBytes(classic.AudioFilename) is { Length: > 0 }, "Audio after thumbnail");
         using var classicManager = new HitObjectManager(classic);
         classicManager.LoadFile();
         classicManager.SetActiveStream();
         Check(classicManager.ActiveStreamObjects.Count > 0, "Stream difficulty: " + resource);
+        Check(classic.GetFileBytes("thumb-128.jpg") is { Length: > 0 }, "Thumbnail after playing");
         bundles++;
     }
     Check(bundles > 0, "Packaged beatmaps");

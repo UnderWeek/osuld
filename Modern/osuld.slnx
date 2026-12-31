@@ -3,6 +3,7 @@
   <Project Path="Game/Game.csproj" />
   <Project Path="Library/Library.csproj" />
   <Folder Name="/Tests/">
+    <Project Path="Desktop.Tests/Desktop.Tests.csproj" />
     <Project Path="Library.Tests/Library.Tests.csproj" />
     <Project Path="Gameplay.Tests/Gameplay.Tests.csproj" />
   </Folder>

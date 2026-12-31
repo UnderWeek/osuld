@@ -789,21 +789,10 @@ namespace osum.Helpers
 
             if (fFiles.ContainsKey(filename))
             {
-                //if (!raw)
-                //{
-                MapStream ms = new MapStream(fHandle, fOffsetData + fFiles[filename].Offset, fFiles[filename].Length, fIV, k);
-                //fMapStreamsOpen.Add(ms);
-                //ms.OnStreamClosed += MapStream_OnStreamClosed;
-                stream = ms;
-                /*}
-                else
-                {
-                    byte[] file = new byte[fFiles[filename].Length - 4];
-                    FileStream fs =  File.Open(fFilename, FileMode.Open, FileAccess.Read, FileShare.Read);
-                    fs.Seek(fOffsetData + fFiles[filename].Offset + 4, SeekOrigin.Begin);
-                    fs.Read(file, 0, file.Length);
-                    stream = new MemoryStream(file, false);
-                }*/
+                // The package owns fHandle. Closing an individual reader must
+                // leave sibling entries available until the package is closed.
+                stream = new MapStream(fHandle, fOffsetData + fFiles[filename].Offset,
+                    fFiles[filename].Length, fIV, k, leaveOpen: true);
             }
             else if (fFilesToAdd.ContainsKey(filename))
             {

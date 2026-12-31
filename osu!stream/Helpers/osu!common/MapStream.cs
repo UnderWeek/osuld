@@ -13,6 +13,7 @@ namespace osum.Helpers
 
 
         private readonly int fLength;
+        private readonly bool leaveOpen;
 #if STRONG_ENCRYPTION
         private readonly Aes fAes;
         private readonly CryptoStream fStream;
@@ -29,9 +30,10 @@ namespace osum.Helpers
         private readonly int fOffset;
         private long fPosition;
 
-        public MapStream(Stream str, int offset, int length, byte[] iv, byte[] key)
+        public MapStream(Stream str, int offset, int length, byte[] iv, byte[] key, bool leaveOpen = false)
         {
             internalStream = str;
+            this.leaveOpen = leaveOpen;
 
             byte[] data = new byte[4];
             internalStream.Seek(offset, SeekOrigin.Begin);
@@ -202,7 +204,7 @@ namespace osum.Helpers
         protected override void Dispose(bool disposing)
         {
             IsDisposed = true;
-            if (disposing)
+            if (disposing && !leaveOpen)
                 internalStream.Dispose();
 
             base.Dispose(disposing);

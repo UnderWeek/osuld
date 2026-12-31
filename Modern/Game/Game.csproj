@@ -11,6 +11,7 @@
     <PackageReference Include="Avalonia" Version="$(AvaloniaVersion)" />
     <PackageReference Include="Avalonia.Skia" Version="$(AvaloniaVersion)" />
     <InternalsVisibleTo Include="Gameplay.Tests" />
+    <InternalsVisibleTo Include="Desktop.Tests" />
     <None Include="../../LICENCE" Link="LICENCE-osuld.txt" CopyToOutputDirectory="PreserveNewest" />
     <ProjectReference Include="../Library/Library.csproj" />
     <Compile Include="../../OpenTK/OpenTK/Math/*.cs;../../OpenTK/OpenTK/Graphics/Color4.cs" />

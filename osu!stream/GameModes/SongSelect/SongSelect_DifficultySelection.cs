@@ -147,6 +147,13 @@ namespace osum.GameModes.SongSelect
 
             //preview has finished loading.
             State = SelectState.DifficultySelect;
+#if MODERN
+            if (returnToRanking)
+            {
+                returnToRanking = false;
+                Ranking_Show();
+            }
+#endif
         }
 
         private void playFromPreview()
@@ -237,12 +244,7 @@ namespace osum.GameModes.SongSelect
             }
             else if (InputManager.PrimaryTrackingPoint.BasePosition.X / GameBase.BaseSizeFixedWidth.X > (GameBase.BaseSize.X - 214 * 2) / GameBase.BaseSize.X)
             {
-#if MODERN
-                if (bmi?.HighScore == null) GameBase.Notify("No local score yet.");
-                else Handle_ScoreInfoOnClick(sender, e);
-#else
                 Ranking_Show();
-#endif
             }
 #if !DIST
             else if (GameBase.Mapper)

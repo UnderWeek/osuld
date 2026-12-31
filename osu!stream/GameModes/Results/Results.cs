@@ -309,6 +309,9 @@ namespace osum.GameModes.Results
                     RankableScore.comboBonusScore = Score.MAX_SCORE - RankableScore.accuracyBonusScore - RankableScore.hitScore;
 
                 DifficultyScoreInfo bmi = BeatmapDatabase.GetDifficultyInfo(Player.Beatmap, Player.Difficulty);
+#if MODERN
+                Osuld.LocalScores.Record(Player.Beatmap, Player.Difficulty, RankableScore, bmi.HighScore);
+#endif
                 if (bmi.HighScore == null || RankableScore.totalScore > bmi.HighScore.totalScore)
                 {
                     if (
@@ -327,7 +330,14 @@ namespace osum.GameModes.Results
 
                 //Average Timing
                 avg = (float)RankableScore.hitOffsetMilliseconds / Math.Max(1, RankableScore.hitOffsetCount);
-                pText heading = new pText(LocalisationManager.GetString(OsuString.AvgTiming) + Math.Round(Math.Abs(avg), 1) + (RankableScore.hitOffsetMilliseconds > 0 ? "ms late" : "ms early"), 16, new Vector2(0, 20), 0.5f, true, Color4.White)
+                string timing = LocalisationManager.GetString(OsuString.AvgTiming) + " " + Math.Round(Math.Abs(avg), 1);
+#if MODERN
+                timing += RankableScore.hitOffsetMilliseconds > 0
+                    ? Osuld.SongLibrary.T(" ms late", " мс позже") : Osuld.SongLibrary.T(" ms early", " мс раньше");
+#else
+                timing += RankableScore.hitOffsetMilliseconds > 0 ? "ms late" : "ms early";
+#endif
+                pText heading = new pText(timing, 16, new Vector2(0, 20), 0.5f, true, Color4.White)
                 {
                     Field = FieldTypes.StandardSnapBottomCentre,
                     Origin = OriginTypes.BottomCentre
@@ -498,6 +508,16 @@ namespace osum.GameModes.Results
                 offset += trackingPoint.WindowDelta.Y;
         }
 
+        // Escape can leave this mode before its score animations finish. Never
+        // access disposed sprites or play their sounds over the next song.
+        private void ScheduleResult(VoidDelegate callback, int delay)
+        {
+            GameBase.Scheduler.Add(delegate
+            {
+                if (Director.CurrentMode == this) callback();
+            }, delay);
+        }
+
         private void Director_OnTransitionEnded()
         {
             //hit -> combo -> accuracy -> spin
@@ -505,7 +525,7 @@ namespace osum.GameModes.Results
             int time = cameFromSongSelect ? 0 : 500;
             int increment = cameFromSongSelect ? 0 : 500;
 
-            GameBase.Scheduler.Add(delegate
+            ScheduleResult(delegate
             {
                 AudioEngine.PlaySample(OsuSamples.RankingBam);
                 countScoreHit.ShowInt(RankableScore.hitScore, 6);
@@ -518,7 +538,7 @@ namespace osum.GameModes.Results
 
             time += increment;
 
-            GameBase.Scheduler.Add(delegate
+            ScheduleResult(delegate
             {
                 AudioEngine.PlaySample(OsuSamples.RankingBam);
                 countScoreCombo.ShowInt(RankableScore.comboBonusScore, 6);
@@ -532,7 +552,7 @@ namespace osum.GameModes.Results
 
             time += increment;
 
-            GameBase.Scheduler.Add(delegate
+            ScheduleResult(delegate
             {
                 AudioEngine.PlaySample(OsuSamples.RankingBam);
                 countScoreAccuracy.ShowInt(RankableScore.accuracyBonusScore, 6);
@@ -545,7 +565,7 @@ namespace osum.GameModes.Results
 
             time += increment;
 
-            GameBase.Scheduler.Add(delegate
+            ScheduleResult(delegate
             {
                 AudioEngine.PlaySample(OsuSamples.RankingBam);
                 countScoreSpin.ShowInt(RankableScore.spinnerBonusScore, 6);
@@ -558,7 +578,7 @@ namespace osum.GameModes.Results
 
             time += increment;
 
-            GameBase.Scheduler.Add(delegate
+            ScheduleResult(delegate
             {
                 if (RankableScore.Ranking == Rank.D)
                 {
@@ -566,7 +586,7 @@ namespace osum.GameModes.Results
                     rankGraphic.FadeIn(2000);
                     rankGraphic.ScaleScalar = 0.7f;
                     rankGraphic.ScaleTo(1, 1400, EasingTypes.In);
-                    GameBase.Scheduler.Add(delegate
+                    ScheduleResult(delegate
                     {
                         int interval = 100;
                         rankGraphic.Transform(new TransformationF(TransformationType.Rotation, 0, 0.3f, Clock.Time, Clock.Time + interval));
@@ -579,7 +599,7 @@ namespace osum.GameModes.Results
                     AudioEngine.PlaySample(OsuSamples.RankPass);
                     rankGraphic.FadeIn(4000);
 
-                    GameBase.Scheduler.Add(delegate
+                    ScheduleResult(delegate
                     {
                         rankGraphic.Transformations.Clear();
                         rankGraphic.Alpha = 1;
@@ -592,7 +612,7 @@ namespace osum.GameModes.Results
 
             if (isPersonalBest)
             {
-                GameBase.Scheduler.Add(delegate
+                ScheduleResult(delegate
                 {
                     pSprite personalBest = new pSprite(TextureManager.Load(OsuTexture.personalbest), FieldTypes.StandardSnapBottomRight, OriginTypes.Centre, ClockTypes.Mode, new Vector2(80, 250),
                         1, true, Color4.White);
@@ -601,7 +621,7 @@ namespace osum.GameModes.Results
                     personalBest.RotateTo(0.2f, 250);
                     personalBest.ScaleTo(1, 250, EasingTypes.Out);
 
-                    GameBase.Scheduler.Add(delegate { personalBest.AdditiveFlash(1000, 1).ScaleTo(1.05f, 1000); }, 250);
+                    ScheduleResult(delegate { personalBest.AdditiveFlash(1000, 1).ScaleTo(1.05f, 1000); }, 250);
 
                     layer1.Add(personalBest);
                 }, time);
@@ -610,7 +630,7 @@ namespace osum.GameModes.Results
             time += increment;
 
             if (!cameFromSongSelect)
-                GameBase.Scheduler.Add(finishDisplaying, time);
+                ScheduleResult(finishDisplaying, time);
         }
 
         private void finishDisplaying()

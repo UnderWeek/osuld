@@ -163,7 +163,6 @@ namespace osum.GameModes.SongSelect
                     break;
                 case SelectState.RankingDisplay:
                     Ranking_Hide();
-                    showDifficultySelection2();
                     break;
             }
         }

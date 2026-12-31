@@ -130,6 +130,31 @@ try
     Settle(500);
     Check(Player.Beatmap?.Entry?.ApproachRate == 9.5, "preserve selected chart");
     Capture("returned");
+    var history = LocalScores.Load(Player.Beatmap, Player.Difficulty);
+    Check(history.Count == 1 && history.Single().totalScore == score.totalScore && history.Single().date != default,
+        "offline ranking survives reload");
+    Click(644, 605);
+    Settle(450);
+    Capture("ranking");
+    Click(460, 199);
+    Until(() => Director.CurrentOsuMode == OsuMode.Results && !Director.IsTransitioning, "view local score");
+    Settle(550);
+    Check(LocalScores.Load(Player.Beatmap, Player.Difficulty).Count == 1, "viewing scores doesn't record another play");
+    KeyTap(PhysicalKey.Escape);
+    Until(() => Picker() != null && !Director.IsTransitioning, "return to ranking");
+    Settle(650);
+    Capture("back-to-ranking");
+    KeyTap(PhysicalKey.Escape);
+    Settle(520);
+    KeyTap(PhysicalKey.ArrowLeft);
+    Settle(350);
+    Check(Player.Beatmap.Entry.ApproachRate == 7.5 && LocalScores.Load(Player.Beatmap, Player.Difficulty).Count == 0,
+        "per-chart ranking");
+    KeyTap(PhysicalKey.Escape);
+    Settle(550);
+    KeyTap(PhysicalKey.Escape);
+    Settle(150);
+    Check(Picker()?.VisiblePanelCount is > 4 and < 13, "Esc exits search");
     Console.WriteLine("Desktop tests passed.");
 }
 finally

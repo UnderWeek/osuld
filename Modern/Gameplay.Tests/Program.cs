@@ -126,6 +126,24 @@ Check(clock.IsElapsing && clock.CurrentTime == 1.75, "Final judgement past EOF")
 string dir = Directory.CreateTempSubdirectory("osuld-gameplay-").FullName;
 try
 {
+    string configPath = Path.Join(dir, "osum.cfg");
+    File.WriteAllText(configPath, "MapSource = 2\n# custom profile\nnot a setting\nEasyMode = \noffset = invalid\nPathLazer = A=B\n");
+    File.SetLastWriteTimeUtc(configPath, DateTime.UnixEpoch);
+    using (var config = new pConfigManager(configPath))
+    {
+        Check(config.GetValue("PathLazer", "") == "A=B", "keep reading after comments and malformed lines");
+        Check(config.GetValue("EasyMode", false) == false && config.GetValue("offset", 0) == 0, "safe defaults");
+        config.SetValue("MapSource", 2);
+        config.GetValue<string>("username", null);
+        config.SaveConfig();
+        Check(File.GetLastWriteTimeUtc(configPath) == DateTime.UnixEpoch, "unchanged profile is not rewritten");
+        config.SetValue("offset", -23);
+        config.SaveConfig();
+    }
+    using (var saved = new pConfigManager(configPath))
+        Check(saved.GetValue("offset", 0) == -23 && saved.GetValue("PathLazer", "") == "A=B" &&
+            !Directory.EnumerateFiles(dir, "*.tmp").Any(), "save changed profile atomically");
+
     File.WriteAllText(Path.Join(dir, "test.osu"), mapText);
     File.WriteAllBytes(Path.Join(dir, "silence.ogg"), [0]); // No decoder or audio device needed.
     var entry = (await MapIndex.ScanAsync(MapSource.Local, dir, Path.Join(dir, "cache"))).Single();

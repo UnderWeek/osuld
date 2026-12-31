@@ -54,13 +54,17 @@ namespace osum.Helpers
             switch (ty)
             {
                 case "Boolean":
-                    obj = raw[0] == '1';
+                    if (raw == "0" || raw == "1") obj = raw == "1";
+                    else if (bool.TryParse(raw, out bool boolean)) obj = boolean;
+                    else return defaultValue;
                     break;
                 case "Int32":
-                    obj = int.Parse(raw);
+                    if (!int.TryParse(raw, out int number)) return defaultValue;
+                    obj = number;
                     break;
                 case "Int64":
-                    obj = long.Parse(raw);
+                    if (!long.TryParse(raw, out long largeNumber)) return defaultValue;
+                    obj = largeNumber;
                     break;
                 case "String":
                     obj = raw;
@@ -75,6 +79,7 @@ namespace osum.Helpers
 
         public void SetValue<T>(string key, T value)
         {
+            entriesRaw.TryGetValue(key, out string previous);
             switch (typeof(T).Name)
             {
                 default:
@@ -89,6 +94,7 @@ namespace osum.Helpers
             }
 
             entriesParsed[key] = value;
+            if (previous == entriesRaw[key]) return;
 
             dirty = true;
 
@@ -99,6 +105,7 @@ namespace osum.Helpers
         {
             entriesRaw.Clear();
             entriesParsed.Clear();
+            dirty = false;
 
             configFilename = configName;
             ReadConfigFile(configName);
@@ -119,7 +126,9 @@ namespace osum.Helpers
                             continue;
 
                         int equals = line.IndexOf('=');
+                        if (equals <= 0) continue;
                         string key = line.Remove(equals).Trim();
+                        if (key.Length == 0 || key[0] == '#') continue;
                         string value = line.Substring(equals + 1).Trim();
                         entriesRaw[key] = value;
                     }
@@ -134,22 +143,32 @@ namespace osum.Helpers
             if (configFilename == null)
                 throw new Exception("Not initialized.");
 
-            WriteConfigFile(configFilename);
-
-            dirty = false;
+            if (dirty && WriteConfigFile(configFilename)) dirty = false;
         }
 
         private bool WriteConfigFile(string filename)
         {
+#if MODERN
+            string output = filename + "." + Guid.NewGuid().ToString("N") + ".tmp";
+#else
+            string output = filename;
+#endif
             try
             {
-                using (StreamWriter w = new StreamWriter(filename, false))
+                using (StreamWriter w = new StreamWriter(output, false))
                     foreach (KeyValuePair<string, string> p in entriesRaw)
                         if (p.Value != null)
                             w.WriteLine("{0} = {1}", p.Key, p.Value);
+#if MODERN
+                File.Move(output, filename, true);
+#endif
             }
             catch
             {
+#if MODERN
+                try { File.Delete(output); }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+#endif
                 return false;
             }
 

@@ -66,6 +66,7 @@ internal sealed class GameView : Grid
     private readonly LibraryBar bar = new();
     private readonly GameHost game = new();
     private PointF pointer;
+    private readonly System.Collections.Generic.HashSet<Key> pressedCommands = new();
     private TopLevel top;
     private bool initialized;
     private const int Left = -1, Right = -2, Z = -3, X = -4;
@@ -86,6 +87,11 @@ internal sealed class GameView : Grid
         surface.PointerPressed += (_, e) =>
         {
             Focus();
+            if (!GameHost.Mobile && bar.DismissOptions())
+            {
+                e.Handled = true;
+                return;
+            }
             e.Pointer.Capture(surface);
             Track(e, true);
         };
@@ -104,12 +110,17 @@ internal sealed class GameView : Grid
         };
         surface.PointerWheelChanged += (_, e) =>
         {
-            if (GameBase.ActiveNotification != null) return;
+            if (GameBase.ActiveNotification != null || bar.OptionsOpen) return;
             Picker?.Scroll((float)e.Delta.Y);
             if (Director.CurrentMode is osum.GameModes.Options.Options options) options.Scroll((float)e.Delta.Y);
         };
         AddHandler(KeyDownEvent, KeyPressed, Avalonia.Interactivity.RoutingStrategies.Tunnel);
-        AddHandler(KeyUpEvent, (_, e) => game.Input.Up(HitKey(e)), Avalonia.Interactivity.RoutingStrategies.Tunnel);
+        AddHandler(KeyUpEvent, (_, e) =>
+        {
+            pressedCommands.Remove(e.Key);
+            int key = HitKey(e);
+            if (key != 0) game.Input.Up(key);
+        }, Avalonia.Interactivity.RoutingStrategies.Tunnel);
     }
 
     private static SongSelectMode Picker => Director.CurrentMode as SongSelectMode;
@@ -129,6 +140,7 @@ internal sealed class GameView : Grid
         }
         game.Update();
         bar.Sync(Picker);
+        if (!GameHost.Mobile && bar.IsVisible) bar.AlignTo(surface.Target);
         surface.InvalidateVisual();
         top?.RequestAnimationFrame(Frame);
     }
@@ -141,8 +153,11 @@ internal sealed class GameView : Grid
         if (e.Pointer.Type == PointerType.Mouse)
         {
             pointer = position;
-            MouseButton(Left, state.Properties.IsLeftButtonPressed);
-            MouseButton(Right, state.Properties.IsRightButtonPressed);
+            // Capture starts on the game surface. A drag from a toolbar control
+            // or another window must never register as a fresh hit.
+            bool captured = e.Pointer.Captured == surface;
+            MouseButton(Left, captured && state.Properties.IsLeftButtonPressed);
+            MouseButton(Right, captured && state.Properties.IsRightButtonPressed);
             game.Input.Move(Z, pointer);
             game.Input.Move(X, pointer);
         }
@@ -167,6 +182,15 @@ internal sealed class GameView : Grid
     private void KeyPressed(object sender, KeyEventArgs e)
     {
         if (!initialized) return;
+        // Preserve repeats for navigation and text editing only.
+        if (e.Key is Key.Enter or Key.Escape or Key.F11 or Key.F5)
+        {
+            if (!pressedCommands.Add(e.Key))
+            {
+                e.Handled = true;
+                return;
+            }
+        }
         if (e.Key == Key.F11 && top is Window w)
         {
             w.WindowState = w.WindowState == WindowState.FullScreen ? WindowState.Normal : WindowState.FullScreen;
@@ -175,6 +199,7 @@ internal sealed class GameView : Grid
         }
         if (GameBase.ActiveNotification != null) return;
         if (bar.HandleKey(e)) { e.Handled = true; return; }
+        if (bar.OptionsOpen) return;
         if (bar.IsKeyboardFocusWithin && e.Key != Key.Escape) return;
         if (e.Key == Key.Escape)
         {
@@ -188,7 +213,7 @@ internal sealed class GameView : Grid
         else if (Picker != null && e.Key is Key.Up or Key.Down) Picker.Navigate(e.Key == Key.Up ? -1 : 1);
         else if (Director.CurrentMode is Player && HitKey(e) != 0)
         {
-            game.Input.Down(HitKey(e), pointer);
+            if (surface.IsPointerOver) game.Input.Down(HitKey(e), pointer);
             e.Handled = true;
         }
     }
@@ -211,6 +236,7 @@ internal sealed class GameView : Grid
 
     public void Suspend()
     {
+        pressedCommands.Clear();
         game.Input.ReleaseAll();
         if (Director.CurrentOsuMode == OsuMode.Play && Director.CurrentMode is Player player && !player.IsPaused) player.menu?.Toggle();
         else if (GameHost.Mobile && AudioEngine.Music?.IsElapsing == true)
@@ -224,7 +250,7 @@ internal sealed class GameView : Grid
 internal sealed class GameSurface : Control
 {
     private double Ratio => Math.Min(Bounds.Width / GameBase.NativeSize.Width, Bounds.Height / GameBase.NativeSize.Height);
-    private Rect Target => new Rect(Bounds.Size).CenterRect(new Rect(0, 0,
+    internal Rect Target => new Rect(Bounds.Size).CenterRect(new Rect(0, 0,
         GameBase.NativeSize.Width * Ratio, GameBase.NativeSize.Height * Ratio));
     public PointF ToGame(Point p) => new((float)((p.X - Target.X) / Ratio), (float)((p.Y - Target.Y) / Ratio));
 

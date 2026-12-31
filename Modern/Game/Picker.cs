@@ -12,6 +12,7 @@ public partial class SongSelectMode
 {
     private readonly SpriteManager libraryPanels = new() { CheckSpritesAreOnScreenBeforeRendering = true };
     private int keyboardIndex = -1;
+    internal long LoadedRevision { get; private set; } = -1;
     internal bool Browsing => State == SelectState.SongSelect;
 
     internal static string Shorten(string text, int length) =>
@@ -47,6 +48,7 @@ public partial class SongSelectMode
         if (Player.Beatmap != null && !maps.Any(m => m.ContainerFilename == Player.Beatmap.ContainerFilename))
             Player.Beatmap = null;
         songSelectOffset = offsetBound;
+        LoadedRevision = LibraryBar.PageRevision;
     }
 
     // Retargeting every sprite tween on every scroll event produced heavy GC
@@ -62,13 +64,15 @@ public partial class SongSelectMode
             pos.Y += (target - pos.Y) * lerp;
             if (Math.Abs(pos.X) < .1f) pos.X = 0;
             if (Math.Abs(target - pos.Y) < .1f) pos.Y = target;
-            foreach (var sprite in panel.Sprites) sprite.Position = pos;
+            if (pos != panel.s_BackingPlate.Position)
+                foreach (var sprite in panel.Sprites) sprite.Position = pos;
             target += 63;
         }
     }
 
     private void Highlight(int index)
     {
+        if (keyboardIndex == index) return;
         if (keyboardIndex >= 0) panels[keyboardIndex].s_BackingPlate2.Alpha = 0;
         keyboardIndex = index;
         if (index >= 0)

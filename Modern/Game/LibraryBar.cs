@@ -28,8 +28,8 @@ internal sealed class LibraryBar : StackPanel
     internal static bool OpenOnEntry;
     private static Beatmap[] all = [], results = [];
     private static int page;
+    private string appliedQuery = "";
     internal static IEnumerable<Beatmap> VisibleMaps() => results.Skip(page * PageSize).Take(PageSize);
-    private static SongSelectMode Picker => Director.CurrentMode as SongSelectMode;
     private static bool Russian => System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "ru";
     private static string T(string en, string ru) => Russian ? ru : en;
     private readonly TextBox search = new() { Width = 165, Watermark = T("Search maps", "Поиск карт") };
@@ -38,12 +38,35 @@ internal sealed class LibraryBar : StackPanel
     private readonly Button source = new();
     private readonly Button previous = new() { Content = "‹" }, next = new() { Content = "›" };
     private readonly Border options;
+    private readonly Viewbox toolbar;
+    private Rect viewport;
     private readonly Button folder = new();
     private readonly DispatcherTimer debounce = new() { Interval = TimeSpan.FromMilliseconds(180) };
     private CancellationTokenSource scanning;
     private MapSource active;
-    private bool pending;
+    internal static long PageRevision { get; private set; }
     private bool busy;
+
+    internal bool OptionsOpen => IsVisible && options.IsVisible;
+
+    internal bool DismissOptions()
+    {
+        if (!OptionsOpen) return false;
+        ShowOptions(false);
+        (Parent as Control)?.Focus();
+        return true;
+    }
+
+    // The rendered field can be letterboxed on 4:3 and ultrawide displays.
+    // Position controls relative to that field, in logical window units.
+    internal void AlignTo(Rect field)
+    {
+        if (field == viewport || field.Width <= 0 || field.Height <= 0) return;
+        viewport = field;
+        Margin = new Thickness(0, field.Y + 4, field.X + 9, 0);
+        toolbar.MaxWidth = field.Width * .54;
+        toolbar.MaxHeight = Math.Min(44, field.Height * .078);
+    }
 
     public LibraryBar()
     {
@@ -60,11 +83,12 @@ internal sealed class LibraryBar : StackPanel
         tools.Children.Add(previous);
         tools.Children.Add(status);
         tools.Children.Add(next);
-        Children.Add(new Viewbox
+        toolbar = new Viewbox
         {
             Child = PanelFor(tools), StretchDirection = Avalonia.Media.StretchDirection.DownOnly,
             HorizontalAlignment = HorizontalAlignment.Right, MaxHeight = 42
-        });
+        };
+        Children.Add(toolbar);
         source.Click += (_, _) => ShowOptions(!options.IsVisible);
         previous.Click += (_, _) => ChangePage(-1);
         next.Click += (_, _) => ChangePage(1);
@@ -129,10 +153,9 @@ internal sealed class LibraryBar : StackPanel
             ShowOptions(true);
             OpenOnEntry = false;
         }
-        if (IsVisible && pending)
+        if (IsVisible && picker.LoadedRevision != PageRevision)
         {
             picker.RefreshPage();
-            pending = false;
             if (!options.IsVisible && !search.IsFocused) (Parent as Control)?.Focus();
         }
     }
@@ -153,12 +176,15 @@ internal sealed class LibraryBar : StackPanel
     {
         page = Math.Clamp(page + delta, 0, Math.Max(0, (results.Length - 1) / PageSize));
         UpdateCount();
-        pending = true;
+        PageRevision++;
     }
 
     private void Filter()
     {
-        var words = (search.Text ?? "").Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        string query = (search.Text ?? "").Trim();
+        if (string.Equals(query, appliedQuery, StringComparison.OrdinalIgnoreCase)) return;
+        appliedQuery = query;
+        var words = query.Split(' ', StringSplitOptions.RemoveEmptyEntries);
         results = words.Length == 0 ? all : all.Where(m => words.All(word =>
             m.Title.Contains(word, StringComparison.OrdinalIgnoreCase) || m.Artist.Contains(word, StringComparison.OrdinalIgnoreCase) ||
             m.Creator.Contains(word, StringComparison.OrdinalIgnoreCase) || (m.Entry?.Version.Contains(word, StringComparison.OrdinalIgnoreCase) ?? false))).ToArray();
@@ -178,9 +204,10 @@ internal sealed class LibraryBar : StackPanel
     public bool HandleKey(KeyEventArgs e)
     {
         if (!IsVisible) return false;
-        if (e.Key == Key.Escape && options.IsVisible) { ShowOptions(false); return true; }
+        if (e.Key == Key.Escape && DismissOptions()) return true;
         if (e.Key == Key.F && (e.KeyModifiers.HasFlag(KeyModifiers.Control) || e.KeyModifiers.HasFlag(KeyModifiers.Meta)))
         {
+            DismissOptions();
             search.Focus(); search.SelectAll();
             return true;
         }
@@ -190,9 +217,24 @@ internal sealed class LibraryBar : StackPanel
             (Parent as Control)?.Focus();
             return true;
         }
-        if (e.Key == Key.Enter && search.IsFocused) { (Parent as Control)?.Focus(); return true; }
+        if (e.Key == Key.Enter && search.IsFocused)
+        {
+            debounce.Stop();
+            Filter();
+            (Parent as Control)?.Focus();
+            return true;
+        }
+        // The freshly filtered page is installed on the next animation frame.
+        // Ignore a second Enter until the visible rows match the active query.
+        if (e.Key == Key.Enter && Director.CurrentMode is SongSelectMode picker && picker.LoadedRevision != PageRevision)
+            return true;
         if (e.Key == Key.F5) { _ = Select(active); return true; }
-        if (e.Key == Key.PageDown || e.Key == Key.PageUp) { ChangePage(e.Key == Key.PageDown ? 1 : -1); return true; }
+        if (!OptionsOpen && (e.Key is Key.PageDown or Key.PageUp))
+        {
+            if (e.Key == Key.PageDown && next.IsEnabled) ChangePage(1);
+            if (e.Key == Key.PageUp && previous.IsEnabled) ChangePage(-1);
+            return true;
+        }
         return false;
     }
 
@@ -244,6 +286,7 @@ internal sealed class LibraryBar : StackPanel
             GameBase.Config.SaveConfig();
             source.Content = Label(kind) + " ▾";
             all = maps.ToArray();
+            appliedQuery = null;
             search.Clear();
             debounce.Stop();
             Filter();

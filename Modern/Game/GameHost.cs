@@ -82,7 +82,7 @@ internal sealed class Controls : InputSource
     }
     public void Move(int key, PointF p)
     {
-        if (!held.TryGetValue(key, out var point)) return;
+        if (!held.TryGetValue(key, out var point) || point.Location == p) return;
         point.Location = p;
         TriggerOnMove(point);
     }

@@ -71,6 +71,21 @@ try
     Until(() => Player.Beatmap != null && !Picker().Browsing, "select song");
     Settle(1150);
     Capture("modes");
+    if (args.Contains("--classic"))
+    {
+        Click(969, 605);
+        Until(() => Director.CurrentOsuMode == OsuMode.Play && Player.Autoplay && !Director.IsTransitioning, "Autoplay");
+        Until(() => ((Player)Director.CurrentMode).CurrentScore.totalSuccessfulHits >= 15, "first stream patterns", 30000);
+        Check(((Player)Director.CurrentMode).CurrentScore.countMiss == 0, "stream autoplay has no misses");
+        Capture("stream");
+        KeyTap(PhysicalKey.Escape);
+        Settle(450);
+        Click(889, 80);
+        Until(() => Picker() != null && !Director.IsTransitioning && !Player.Autoplay, "leave stream autoplay");
+        Check(LocalScores.Load(Player.Beatmap, Player.Difficulty).Count == 0, "autoplay creates no scores");
+        Console.WriteLine("Desktop stream autoplay passed.");
+        return;
+    }
     KeyTap(PhysicalKey.Enter);
     Until(() => Director.CurrentOsuMode == OsuMode.Play && !Director.IsTransitioning, "Play a stream pack");
     Check(Player.Beatmap is { IsStandard: false }, "original stream chart");
@@ -211,12 +226,12 @@ void Tick()
     Thread.Sleep(8);
 }
 
-void Until(Func<bool> done, string reason)
+void Until(Func<bool> done, string reason, int timeout = 7000)
 {
     var t = Stopwatch.StartNew();
     while (!done())
     {
-        if (t.ElapsedMilliseconds > 7000)
+        if (t.ElapsedMilliseconds > timeout)
         {
             Capture("failure");
             throw new TimeoutException($"{reason}, mode {Director.CurrentOsuMode}, pending {Director.PendingOsuMode}, time {Clock.ModeTime}");

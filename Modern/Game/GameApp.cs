@@ -173,6 +173,7 @@ internal sealed class GameView : GameSurface
     private void Frame(TimeSpan now)
     {
         if (top == null) return;
+        long start = FrameProbe.Start();
         if (!initialized)
         {
             GameBase.NativeSize = GameHost.Viewport(Bounds.Width, Bounds.Height);
@@ -190,6 +191,7 @@ internal sealed class GameView : GameSurface
         game.Update();
         if (secondContact != null && (!StreamPlay || contactOwner != Director.CurrentMode))
             ReleaseAnchor();
+        FrameProbe.End(start, "update");
         InvalidateVisual();
         top?.RequestAnimationFrame(Frame);
     }
@@ -384,11 +386,13 @@ internal class GameSurface : Control
     {
         context.FillRectangle(Brushes.Black, new Rect(Bounds.Size));
         if (GameBase.Instance == null || GameBase.NativeSize.Width == 0) return;
+        long start = FrameProbe.Start();
         using var recorder = new SKPictureRecorder();
         GL.Canvas = recorder.BeginRecording(SKRect.Create(GameBase.NativeSize.Width, GameBase.NativeSize.Height));
         GameBase.Instance.Draw();
         GL.Canvas = null;
         context.Custom(new FramePicture(recorder.EndRecording(), Target, (float)Ratio));
+        FrameProbe.End(start, "record");
     }
 
     // Only immutable pictures cross onto Avalonia's compositor thread.
@@ -405,12 +409,14 @@ internal class GameSurface : Control
             using var lease = feature.Lease();
             var canvas = lease.SkCanvas;
             FrameProbe.Present(lease.GrContext == null ? "software" : "GPU");
+            long start = FrameProbe.Start();
             canvas.Save();
             canvas.Translate((float)target.X, (float)target.Y);
             canvas.Scale(ratio);
             canvas.ClipRect(picture.CullRect);
             canvas.DrawPicture(picture);
             canvas.Restore();
+            FrameProbe.End(start, "draw");
         }
     }
 }

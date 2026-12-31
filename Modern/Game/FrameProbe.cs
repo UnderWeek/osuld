@@ -2,6 +2,7 @@ using System;
 using System.Diagnostics;
 
 using osum;
+using osum.Helpers;
 
 namespace Osuld;
 
@@ -13,6 +14,15 @@ internal static class FrameProbe
     private static readonly double[] times = new double[120];
     private static int index;
     private static long last, bytes;
+    internal static long Start() => enabled ? Stopwatch.GetTimestamp() : 0;
+    internal static void End(long start, string stage)
+    {
+        if (!enabled) return;
+        double ms = Stopwatch.GetElapsedTime(start).TotalMilliseconds;
+        if (ms > 8)
+            Console.WriteLine($"{Director.CurrentOsuMode} {Clock.ModeTime} ms: {stage} {ms:F1} ms");
+    }
+
     public static void Present(string backend)
     {
         if (!enabled) return;
@@ -20,6 +30,8 @@ internal static class FrameProbe
         double elapsed = Stopwatch.GetElapsedTime(last, now).TotalMilliseconds;
         last = now;
         if (index == 0) bytes = GC.GetTotalAllocatedBytes();
+        if (elapsed is >= 30 and < 10000)
+            Console.WriteLine($"{Director.CurrentOsuMode} {Clock.ModeTime} ms: frame interval {elapsed:F1} ms");
         if (elapsed < 10000) times[index++] = elapsed;
         if (index < times.Length) return;
         double total = 0;

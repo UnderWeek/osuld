@@ -56,19 +56,22 @@ namespace osum.GameModes.Play
 
             GameBase.Scheduler.Add(delegate
             {
-                backButton = new BackButton(delegate
-                {
-                    GameBase.Notify(new Notification(LocalisationManager.GetString(OsuString.Notice), LocalisationManager.GetString(OsuString.ExitTutorial), NotificationStyle.YesNo, delegate(bool yes)
-                    {
-                        if (yes)
-                            Director.ChangeMode(OsuMode.MainMenu);
-                    }));
-                }, true);
+                if (Director.CurrentMode != this) return;
+                backButton = new BackButton(delegate { RequestExit(); }, true);
                 backButton.FadeInFromZero(500);
                 topMostSpriteManager.Add(backButton);
             }, 500);
 
             loadNextSegment();
+        }
+
+        internal void RequestExit()
+        {
+            GameBase.Notify(new Notification(LocalisationManager.GetString(OsuString.Notice),
+                LocalisationManager.GetString(OsuString.ExitTutorial), NotificationStyle.YesNo, yes =>
+                {
+                    if (yes) Director.ChangeMode(OsuMode.MainMenu);
+                }));
         }
 
         public override void Dispose()

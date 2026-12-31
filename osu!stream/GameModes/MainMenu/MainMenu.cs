@@ -203,7 +203,7 @@ namespace osum.GameModes.MainMenu
                     AudioEngine.PlaySample(OsuSamples.MainMenu_Intro);
                     GameBase.Scheduler.Add(delegate
                     {
-                        if (AudioEngine.Music != null) AudioEngine.Music.Play();
+                        if (Director.CurrentMode == this && AudioEngine.Music != null) AudioEngine.Music.Play();
                     }, 2950);
                 }, true);
 
@@ -225,7 +225,11 @@ namespace osum.GameModes.MainMenu
                             GameBase.Config.SaveConfig();
                         });
 
-                    GameBase.Scheduler.Add(delegate { GameBase.Notify(notification); }, initial_display + 1500);
+                    GameBase.Scheduler.Add(delegate
+                    {
+                        if (Director.CurrentMode == this && !Director.IsTransitioning) GameBase.Notify(notification);
+                        else notification.Dispose();
+                    }, initial_display + 1500);
                 }
             }
             else

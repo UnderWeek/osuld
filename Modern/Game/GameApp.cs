@@ -103,6 +103,12 @@ internal sealed class GameView : GameSurface
     private readonly GameHost game = new();
     private readonly HashSet<Key> pressedCommands = new();
     private PointF pointer;
+    private PointF? secondContact;
+    private Player contactOwner;
+    private bool StreamPlay => !GameHost.Mobile && Director.CurrentMode is Player player &&
+        !player.IsPaused && !player.Completed && !Player.Autoplay && Player.Beatmap?.IsStandard == false;
+    private PointF Secondary => contactOwner == Director.CurrentMode && StreamPlay ? secondContact ?? pointer : pointer;
+
     private TopLevel top;
     private bool initialized;
     private const int Left = -1, Right = -2, Z = -3, X = -4;
@@ -152,6 +158,7 @@ internal sealed class GameView : GameSurface
         KeyUp += (_, e) =>
         {
             pressedCommands.Remove(e.Key);
+            if (e.PhysicalKey == PhysicalKey.Space) ReleaseAnchor();
             int key = HitKey(e);
             if (key != 0) game.Input.Up(key);
         };
@@ -177,6 +184,8 @@ internal sealed class GameView : GameSurface
             Focus();
         }
         game.Update();
+        if (secondContact != null && (!StreamPlay || contactOwner != Director.CurrentMode))
+            ReleaseAnchor();
         InvalidateVisual();
         top?.RequestAnimationFrame(Frame);
     }
@@ -193,7 +202,7 @@ internal sealed class GameView : GameSurface
             MouseButton(Left, captured && state.Properties.IsLeftButtonPressed);
             MouseButton(Right, captured && state.Properties.IsRightButtonPressed);
             game.Input.Move(Z, pointer);
-            game.Input.Move(X, pointer);
+            game.Input.Move(X, Secondary);
         }
         else if (down) game.Input.Down(e.Pointer.Id, position);
         else game.Input.Move(e.Pointer.Id, position);
@@ -202,8 +211,18 @@ internal sealed class GameView : GameSurface
     private void MouseButton(int button, bool pressed)
     {
         if (!pressed) { game.Input.Up(button); return; }
-        game.Input.Down(button, pointer);
-        game.Input.Move(button, pointer);
+        var position = button == Right ? Secondary : pointer;
+        game.Input.Down(button, position);
+        game.Input.Move(button, position);
+    }
+
+    private void ReleaseAnchor()
+    {
+        if (secondContact == null) return;
+        secondContact = null;
+        contactOwner = null;
+        game.Input.Move(X, pointer);
+        game.Input.Move(Right, pointer);
     }
 
     private static int HitKey(KeyEventArgs e) => e.PhysicalKey switch
@@ -256,7 +275,10 @@ internal sealed class GameView : GameSurface
             if (e.Key == Key.V && (Store != null || Picker?.Browsing == true)) Paste();
             else if (e.Key == Key.F && Picker?.Browsing == true) Picker.BeginSearch();
             else if (e.Key == Key.O && (Picker?.Browsing == true || Director.CurrentOsuMode == OsuMode.MainMenu))
-                Director.ChangeMode(OsuMode.Store);
+            {
+                if (Picker != null) Picker.OpenStore();
+                else Director.ChangeMode(OsuMode.Store);
+            }
             else return;
             e.Handled = true;
             return;
@@ -292,9 +314,16 @@ internal sealed class GameView : GameSurface
                 default: return;
             }
         }
+        else if (StreamPlay && e.PhysicalKey == PhysicalKey.Space && IsPointerOver)
+        {
+            // Pin a second aim point for two-finger stream patterns. Space
+            // itself never produces a press or chooses a note for the player.
+            secondContact ??= pointer;
+            contactOwner = (Player)Director.CurrentMode;
+        }
         else if (Director.CurrentMode is Player && HitKey(e) != 0)
         {
-            if (IsPointerOver) game.Input.Down(HitKey(e), pointer);
+            if (IsPointerOver) game.Input.Down(HitKey(e), HitKey(e) == X ? Secondary : pointer);
         }
         else return;
         e.Handled = true;
@@ -311,6 +340,7 @@ internal sealed class GameView : GameSurface
         if (!CanNavigate) return true;
         if (Picker != null) Picker.GoBack();
         else if (Store != null) Store.GoBack();
+        else if (Director.CurrentMode is Tutorial tutorial) tutorial.RequestExit();
         else if (Director.CurrentOsuMode == OsuMode.Play && Director.CurrentMode is Player player) player.menu?.Toggle();
         else if (Director.CurrentOsuMode == OsuMode.MainMenu) return false;
         else Director.ChangeMode(Director.CurrentOsuMode == OsuMode.Results ? OsuMode.SongSelect : OsuMode.MainMenu);
@@ -321,6 +351,7 @@ internal sealed class GameView : GameSurface
     {
         pressedCommands.Clear();
         game.Input.ReleaseAll();
+        ReleaseAnchor();
         if (Director.CurrentOsuMode == OsuMode.Play && Director.CurrentMode is Player player && !player.IsPaused) player.menu?.Toggle();
         else if (GameHost.Mobile && AudioEngine.Music?.IsElapsing == true)
         {

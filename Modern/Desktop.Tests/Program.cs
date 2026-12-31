@@ -16,6 +16,7 @@ using osum.GameModes.SongSelect;
 using osum.GameModes.Store;
 using osum.GameplayElements;
 using osum.Helpers;
+using osum.Input;
 using SkiaSharp;
 
 var root = Directory.CreateTempSubdirectory("osuld-desktop-").FullName;
@@ -50,6 +51,15 @@ try
     Until(() => Player.Beatmap != null && !Picker().Browsing, "select song");
     Settle(1150);
     Capture("modes");
+    KeyTap(PhysicalKey.Enter);
+    Until(() => Director.CurrentOsuMode == OsuMode.Play && !Director.IsTransitioning, "Play a stream pack");
+    Check(Player.Beatmap is { IsStandard: false }, "original stream chart");
+    PointerPair(true);
+    KeyTap(PhysicalKey.Escape);
+    Settle(450);
+    Click(889, 80);
+    Until(() => Picker() != null && !Director.IsTransitioning, "quit through original pause menu");
+    Settle(700);
     KeyTap(PhysicalKey.Escape);
     Settle(600);
     Click(335, 603);
@@ -107,6 +117,7 @@ try
     KeyTap(PhysicalKey.Enter);
     Until(() => Director.CurrentOsuMode == OsuMode.Play && !Director.IsTransitioning, "Play a standard chart");
     Check(DifficultyManager.PreEmpt == 525, "selected AR 9.5");
+    PointerPair(false);
     KeyTap(PhysicalKey.Escape);
     Check(((Player)Director.CurrentMode).IsPaused, "pause");
     Settle(520);
@@ -222,4 +233,27 @@ void Click(double x, double y)
     Tick();
     window.MouseUp(point, MouseButton.Left);
     Tick();
+}
+
+void PointerPair(bool stream)
+{
+    window.MouseMove(new Point(221, 280));
+    window.KeyPressQwerty(PhysicalKey.Space, RawInputModifiers.None);
+    Tick();
+    Check(!InputManager.IsPressed, "Space never scores a hit");
+    window.MouseMove(new Point(811, 320));
+    window.KeyPressQwerty(PhysicalKey.Z, RawInputModifiers.None);
+    window.KeyPressQwerty(PhysicalKey.X, RawInputModifiers.None);
+    Tick();
+    Check(InputManager.TrackingPoints.Count == 2, "independent Z and X contacts");
+    var z = InputManager.TrackingPoints[0];
+    var x = InputManager.TrackingPoints[1];
+    Check((z.Location.X - x.Location.X > 500) == stream, "secondary aim only in original stream maps");
+    window.MouseMove(new Point(907, 320));
+    Check((z.Location.X - x.Location.X > 500) == stream, "independent hold follows its own pointer");
+    window.KeyReleaseQwerty(PhysicalKey.X, RawInputModifiers.None);
+    window.KeyReleaseQwerty(PhysicalKey.Z, RawInputModifiers.None);
+    window.KeyReleaseQwerty(PhysicalKey.Space, RawInputModifiers.None);
+    Tick();
+    Check(InputManager.TrackingPoints.Count == 0 && !InputManager.IsPressed, "no stuck contacts");
 }

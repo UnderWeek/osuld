@@ -4,13 +4,15 @@ using System.Security.Cryptography;
 namespace Osuld.Library;
 
 internal sealed record MapMetadata(string Id, string Title, string Artist, string Creator, string Version,
-                                   double ApproachRate, int PreviewTime, string AudioFilename, string? BackgroundFilename)
+                                   double ApproachRate, double OverallDifficulty, int PreviewTime,
+                                   string AudioFilename, string? BackgroundFilename,
+                                   string? TitleUnicode, string? ArtistUnicode, string? Source)
 {
     internal static MapMetadata? Parse(Stream stream)
     {
         using var reader = new StreamReader(stream, leaveOpen: true);
         string title = "", artist = "", creator = "", version = "", section = "";
-        string? audio = null, background = null;
+        string? audio = null, background = null, nativeTitle = null, nativeArtist = null, source = null;
         double? ar = null;
         double od = 5;
         int preview = -1, offset = 0;
@@ -54,7 +56,8 @@ internal sealed record MapMetadata(string Id, string Title, string Artist, strin
 
                     stream.Position = 0;
                     return new MapMetadata(Convert.ToHexString(SHA256.HashData(stream)), title, artist, creator, version,
-                        Math.Clamp(ar ?? od, 0, 10), preview == -1 ? preview : preview + offset, audio, background);
+                        Math.Clamp(ar ?? od, 0, 10), Math.Clamp(od, 0, 10), preview == -1 ? preview : preview + offset,
+                        audio, background, nativeTitle, nativeArtist, source);
             }
 
             int colon = line.IndexOf(':');
@@ -72,6 +75,9 @@ internal sealed record MapMetadata(string Id, string Title, string Artist, strin
                 case ("[General]", "PreviewTime") when int.TryParse(value, out int ms): preview = ms; break;
                 case ("[Metadata]", "Title"): title = value; break;
                 case ("[Metadata]", "Artist"): artist = value; break;
+                case ("[Metadata]", "TitleUnicode"): nativeTitle = value; break;
+                case ("[Metadata]", "ArtistUnicode"): nativeArtist = value; break;
+                case ("[Metadata]", "Source"): source = value; break;
                 case ("[Metadata]", "Creator"): creator = value; break;
                 case ("[Metadata]", "Version"): version = value; break;
                 case ("[Difficulty]", "OverallDifficulty"): od = Difficulty(value); break;

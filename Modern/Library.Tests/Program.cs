@@ -13,6 +13,9 @@ const string sample = """
 
     [Metadata]
     Title: Test: Title
+    TitleUnicode: テスト
+    ArtistUnicode: Артист
+    Source: Test series
     Artist: Artist
     Creator: Mapper
     Version: Hard
@@ -128,6 +131,27 @@ try
     Verify((await MapIndex.ScanAsync(MapSource.Local, songs, cache)).Single());
     Check(!Directory.Exists(Path.Join(songs, "nested")), "archive is read in place");
     Console.WriteLine("Passed stable root, Songs folder, local .osz and archive safety");
+
+    string same = Path.Join(songs, "one");
+    string other = Path.Join(songs, "two");
+    Directory.CreateDirectory(same);
+    Directory.CreateDirectory(other);
+    foreach (string folder in new[] { same, other })
+        File.WriteAllText(Path.Join(folder, "audio.ogg"), "audio fixture");
+    File.WriteAllText(Path.Join(same, "a.osu"), sample.Replace("Hard", "Insane"));
+    File.WriteAllText(Path.Join(same, "b.osu"), sample.Replace("Hard", "Easy").Replace("9.3", "2.5").Replace("audio.ogg", "AUDIO.OGG"));
+    File.WriteAllText(Path.Join(other, "a.osu"), sample.Replace("Hard", "Extra"));
+    for (int pass = 0; pass < 2; pass++)
+    {
+        var sets = MapSet.Group(await MapIndex.ScanAsync(MapSource.Stable, stable, cache)).ToArray();
+        Check(sets.Length == 3, "Distinct folders and archives stay separate");
+        var pair = sets.Single(g => g.Difficulties.Count == 2).Difficulties;
+        Check(pair[0].Version == "Easy" && pair[1].Version == "Insane", "Order variants of one track");
+        Check(pair[0].ApproachRate == 2.5 && pair[1].ApproachRate == 9.3, "Keep each chart's AR");
+        Check(pair[0].OverallDifficulty == 8 && pair[0].ArtistUnicode == "Артист" &&
+              pair[0].TitleUnicode == "テスト" && pair[0].Source == "Test series", "Song info metadata");
+    }
+    Console.WriteLine("Passed chart grouping and cached native metadata");
 
     using var cts = new CancellationTokenSource();
     cts.Cancel();

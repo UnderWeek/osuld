@@ -35,7 +35,7 @@ public static class MapIndex
         public IReadOnlyList<MapEntry> Run()
         {
             var id = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes($"{source}:{root}")));
-            string cache = Path.Join(cacheDirectory, $"maps-v1-{id}.json");
+            string cache = Path.Join(cacheDirectory, $"maps-v2-{id}.json");
             try
             {
                 using var stream = File.OpenRead(cache);

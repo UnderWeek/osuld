@@ -22,11 +22,21 @@ public sealed record MapEntry
     public string Artist => metadata.Artist;
     public string Creator => metadata.Creator;
     public string Version => metadata.Version;
+    public string? TitleUnicode => metadata.TitleUnicode;
+    public string? ArtistUnicode => metadata.ArtistUnicode;
+    public string? Source => metadata.Source;
+    public double OverallDifficulty => metadata.OverallDifficulty;
     public string Filename => Path.GetFileName(path);
     public double ApproachRate => metadata.ApproachRate;
     public int PreviewTime => metadata.PreviewTime;
     public string AudioFilename => metadata.AudioFilename;
     public string? BackgroundFilename => metadata.BackgroundFilename;
+
+    // A FolderFiles spans the whole installation, an ArchiveFiles or LazerFiles
+    // represents just one set. Include the relative audio path so unrelated
+    // folders with the same title (and files named audio.mp3) remain separate.
+    internal (MapFiles, string, string, string) TrackKey =>
+        (files, ResolveFile(AudioFilename)!.ToUpperInvariant(), Artist.ToUpperInvariant(), Title.ToUpperInvariant());
 
     public Stream OpenMap() => files.Open(path, MapFiles.MapSizeLimit)
         ?? throw new FileNotFoundException("Map no longer available. Refresh the library.", Filename);

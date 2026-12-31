@@ -381,7 +381,9 @@ namespace osum.GameplayElements.HitObjects.Osu
                     if (DifficultyManager.IsStandard) smoothPoints.Add(controlPoints[controlPoints.Count - 1]);
                     break;
                 case CurveTypes.Linear:
-                    smoothPoints = pMathHelper.CreateLinear(controlPoints, 10);
+                    // Straight segments already interpolate exactly in the modern
+                    // renderer. Avoid expanding large lines into tiny segments.
+                    smoothPoints = DifficultyManager.IsStandard ? controlPoints : pMathHelper.CreateLinear(controlPoints, 10);
                     break;
                 case CurveTypes.PerfectCurve:
 

@@ -77,6 +77,14 @@ Check(map.Notes[1].Slider is { Velocity: 560, TickDistance: 140, Spans: 2 } && m
 Check(map.Notes[1].Slider.Sounds.Count == 3 && map.Notes[1].Slider.Samples.Count == 3, "Missing slider edges");
 Check(map.Notes[2].Slider is { Velocity: 350, TickDistance: 70 }, "Timing point resets SV");
 Check(double.IsPositiveInfinity(map.Notes[3].Slider.TickDistance), "Disabled ticks");
+// A large but valid segmented curve must survive next to individual records
+// that the osu! legacy decoder ignores for out-of-range declared lengths.
+string manyPoints = string.Concat(Enumerable.Repeat("|117:150|120:200|120:200|118:150|100:200|100:200", 2400));
+var large = Read(mapText + "\n100,200,6000,2,0,B" + manyPoints + ",1,12500\n" +
+                    "100,200,7200,2,0,L|170:150,1,700000000000\n" +
+                    "256,192,8000,1,0");
+Check(large.Notes.Count == 7 && large.Notes[5].Slider.Points.Count == 14400 &&
+    large.Notes[^1].Time == 8000, "Large path with invalid sibling");
 var legacy = Read(mapText.Replace("format v14", "format v4"));
 Check(legacy.Notes[0].Time == 24 && legacy.Timing[0].offset == 24 && legacy.Notes[1].Slider.TickDistance == 70,
     "Pre-v5 offset and pre-v8 tick spacing");

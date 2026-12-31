@@ -52,6 +52,11 @@ namespace osum.GameplayElements.Beatmaps
         private int remainingSliderElements = 200_000;
         private int TimeOffset => formatVersion < 5 ? 24 : 0;
         private const int maxTime = 86_400_000;
+        // The legacy osu! decoder bounds a slider's declared length before
+        // decoding its path. Reject that individual record, not the whole song.
+        private const int maxCoordinate = 131_072;
+        private const int maxPathPoints = 32_768;
+        private const int maxLineLength = 1_048_576;
 
         private static double Number(string s)
         {
@@ -99,9 +104,13 @@ namespace osum.GameplayElements.Beatmaps
                 }
                 else if (section == "[HitObjects]")
                 {
-                    if (objects.Count >= 50_000 || line.Length > 65_536) throw new InvalidDataException("Beatmap exceeds object limits.");
+                    if (objects.Count >= 50_000) throw new InvalidDataException("Beatmap exceeds object limits.");
+                    if (line.Length > maxLineLength) continue;
                     var fields = line.Split(',', 12);
-                    if (fields.Length < 5) throw new InvalidDataException("Incomplete hit object.");
+                    if (fields.Length < 5) continue;
+                    if ((Int(fields[3]) & (int)HitObjectType.Slider) != 0 &&
+                        (fields.Length < 8 || Math.Abs(Number(fields[7])) > maxCoordinate))
+                        continue;
                     objects.Add(fields);
                 }
                 else if (section is "[General]" or "[Difficulty]")
@@ -248,12 +257,13 @@ namespace osum.GameplayElements.Beatmaps
 
             int spans = Math.Max(1, Int(fields[6]));
             double length = Number(fields[7]);
-            if (spans > 9000 || length > 100_000 || path.Length > 4096)
+            if (spans > 9000 || path.Length > maxPathPoints)
                 throw new InvalidDataException("Slider exceeds path limits.");
 
             var points = new List<Vector2>();
             Vector2 previous = start;
             int degree = 0;
+            double polygonLength = 0;
             foreach (string part in path.Skip(1))
             {
                 var coords = part.Split(':');
@@ -261,12 +271,17 @@ namespace osum.GameplayElements.Beatmaps
                 var point = Point(coords[0], coords[1]);
                 // A duplicated point begins a new Bezier segment. Evaluating a
                 // single very high-degree curve with de Casteljau is quadratic.
+                polygonLength += (point - previous).Length;
                 degree = point == previous ? 0 : degree + 1;
                 if (degree > 128 && curve is CurveTypes.Bezier or CurveTypes.PerfectCurve)
                     throw new InvalidDataException("Bezier segment exceeds point limit.");
                 points.Add(point);
                 previous = point;
             }
+            // A dense path of short segments is cheap. A few thousand large
+            // jumps can otherwise create millions of intermediate vertices.
+            if (polygonLength > maxCoordinate * 4)
+                throw new InvalidDataException("Slider control polygon exceeds the supported length.");
             // Degenerate paths have no playable length. Keep their head as a tap.
             if (length <= 0 || points.All(p => p == start)) return null;
 
@@ -275,6 +290,8 @@ namespace osum.GameplayElements.Beatmaps
             double scoringDistance = SliderMultiplier * 100 * speed;
             double velocity = scoringDistance * 1000 / beatLength;
             double tickDistance = ticks ? scoringDistance / TickRate / (formatVersion < 8 ? speed : 1) : double.PositiveInfinity;
+            // Bound tick generation while preserving the original end time.
+            if (length > 100_000) tickDistance *= length / 100_000;
             if (length / tickDistance > 10_000) throw new InvalidDataException("Slider has too many ticks.");
             remainingSliderElements -= spans + points.Count + (int)(length / tickDistance);
             if (remainingSliderElements < 0) throw new InvalidDataException("Too many slider elements.");

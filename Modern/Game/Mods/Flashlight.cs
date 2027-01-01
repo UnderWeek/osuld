@@ -19,7 +19,7 @@ internal sealed class Flashlight : IDisposable
     internal Flashlight()
     {
         using var falloff = SKShader.CreateRadialGradient(SKPoint.Empty, 1,
-            [SKColors.Transparent, SKColors.Transparent, SKColors.Black],
+            [SKColors.Black.WithAlpha(0), SKColors.Black.WithAlpha(0), SKColors.Black],
             [0f, .73f, 1f], SKShaderTileMode.Clamp);
         mask.Shader = falloff;
     }

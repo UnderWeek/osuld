@@ -4,6 +4,7 @@ using OpenTK.Graphics;
 using osum;
 using osum.GameModes;
 using osum.GameModes.Options;
+using osum.GameModes.Play;
 using osum.GameModes.SongSelect;
 using osum.Graphics;
 using osum.Graphics.Sprites;
@@ -36,10 +37,12 @@ internal sealed class DesktopIndicators
 
     internal void Update(double rate)
     {
+        bool cinema = Director.CurrentMode is Player { Cinema: true };
+        if (cinema) rate = 0;
         if (Settings.ShowFps && rate > 0) counter ??= new Counter();
         counter?.Update(rate);
 
-        int age = Clock.Time - changedAt;
+        int age = cinema ? -1 : Clock.Time - changedAt;
         if (age is >= 0 and < 1150) feedback ??= new ShortcutDisplay();
         feedback?.Update(age, clicks);
     }

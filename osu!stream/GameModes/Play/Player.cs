@@ -628,6 +628,9 @@ namespace osum.GameModes.Play
 
         protected virtual void hitObjectManager_OnScoreChanged(ScoreChange change, HitObject hitObject)
         {
+#if MODERN
+            if (Completed || targetMissed || failPending || retryPending) return;
+#endif
             double healthChange = 0;
             bool increaseCombo = false;
 
@@ -962,7 +965,7 @@ namespace osum.GameModes.Play
                 //this needs to be run even when paused to draw sliders on resuming from resign.
 #if MODERN
                 UpdateConditions();
-                HitObjectManager.Update(!Failed && !Recovering);
+                HitObjectManager.Update(!Failed && !Recovering && !Completed && !IsPaused);
                 UpdateAimEffects();
                 if (!FinishModFrame()) CheckForCompletion();
 #else

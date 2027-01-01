@@ -29,8 +29,9 @@ var root = Directory.CreateTempSubdirectory("osuld-desktop-").FullName;
 Environment.SetEnvironmentVariable("OSULD_HOME", root);
 bool devices = args.Contains("--input");
 bool mods = args.Contains("--mods");
+bool modPlays = args.Contains("--mod-plays");
 if (mods) ModResultTests.LegacyFile(root);
-string stable = LibraryFixture.Write(Path.Join(root, "cache", "fixtures"), includeSlider: devices || mods);
+string stable = LibraryFixture.Write(Path.Join(root, "cache", "fixtures"), includeSlider: devices || mods || modPlays);
 bool menus = args.Contains("--menus");
 int inspect = Array.IndexOf(args, "--inspect-lazer");
 bool remapped = args.Contains("--remapped");
@@ -40,7 +41,7 @@ PhysicalKey pin = remapped ? PhysicalKey.G : PhysicalKey.Space;
 File.WriteAllText(Path.Join(root, "osum.cfg"), $"firstrun = {(menus ? 1 : 0)}\nVolumeEffect = 0\nVolumeMusic = 0\nPathStable = {stable}\n");
 if (remapped)
     File.AppendAllText(Path.Join(root, "osum.cfg"), "KeyHit1 = D\nKeyHit2 = F\nKeyAnchor = G\nMouseButtons = 0\n");
-if (devices || mods)
+if (devices || mods || modPlays)
     File.AppendAllText(Path.Join(root, "osum.cfg"), "MapSource = 1\nKeyHit1 = D\nKeyHit2 = F\nMouseButtons = 0\nGameCursor = 1\nFpsLimit = 0\n");
 if (inspect >= 0)
     File.AppendAllText(Path.Join(root, "osum.cfg"), $"MapSource = 2\nPathLazer = {Path.GetFullPath(args[inspect + 1])}\n");
@@ -72,6 +73,12 @@ try
     window.Show();
     Until(() => Director.CurrentOsuMode == OsuMode.MainMenu && SongLibrary.Songs.Count > 0, "initial load", inspect >= 0 ? 60000 : 7000);
     Check(window.GetVisualDescendants().OfType<Control>().All(c => c is GameView), "only the game draws UI");
+    if (modPlays)
+    {
+        ModPlayTests.Run(window, Tick, Capture);
+        Console.WriteLine("Desktop modifier playthroughs passed.");
+        return;
+    }
     if (mods)
     {
         ModFlow();

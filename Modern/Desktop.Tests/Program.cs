@@ -40,6 +40,8 @@ if (!string.IsNullOrEmpty(frames)) Directory.CreateDirectory(frames);
 CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo(args.Contains("--ru") ? "ru-RU" : "en-US");
 using var lifetime = new ClassicDesktopStyleApplicationLifetime();
 GameApp.CalculateStars = DesktopRatings.Calculate;
+var frameLimits = new FrameLimitTests();
+GameApp.FrameScheduler = frameLimits;
 if (args.Contains("--circles") || args.Contains("--desktop"))
 {
     LibraryFixture.WriteCircleSets(root);
@@ -421,6 +423,7 @@ void LanguageFlow()
 
 void DesktopShortcuts()
 {
+    FrameLimitTests.Run(root);
     var config = GameHost.Controls;
     var centre = new Point(568, 320);
     void Wheel(double delta, RawInputModifiers modifiers = RawInputModifiers.Alt)
@@ -501,16 +504,20 @@ void DesktopShortcuts()
 
     Section();
     Capture("counter-options");
-    Check(config.FrameLimit == 60, "default cap");
+    Check(config.FrameLimit == 60 && frameLimits.Limit == 60, "default cap");
     foreach (var (x, expected) in new[] { (414, 120), (502, 144), (590, 240), (745, 0), (325, 60) })
     {
         Click(x, 219);
-        Check(config.FrameLimit == expected, $"clicked {expected}, got {config.FrameLimit}");
+        Check(config.FrameLimit == expected && frameLimits.Limit == expected, $"clicked {expected}, got {config.FrameLimit}");
     }
     Click(568, 306);
     Check(!config.ShowFps && !HasFps(), "native FPS toggle");
     Click(745, 219);
     Check(config.FrameLimit == 0 && !HasFps(), "uncapped with counter hidden");
+    window.WindowState = WindowState.Minimized;
+    Check(frameLimits.Limit == 15 && config.FrameLimit == 0, "minimize without replacing the selected limit");
+    window.WindowState = WindowState.Normal;
+    Check(frameLimits.Limit == 0, "restore uncapped rendering");
     Settle(450);
     Capture("unlimited");
     Click(502, 219);

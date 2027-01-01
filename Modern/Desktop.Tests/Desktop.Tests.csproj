@@ -7,6 +7,7 @@
   <ItemGroup>
     <ProjectReference Include="../Game/Game.csproj" />
     <Compile Include="../Desktop/DesktopRatings.cs" Link="DesktopRatings.cs" />
+    <Compile Include="../Desktop/FrameSchedule.cs" Link="FrameSchedule.cs" />
     <PackageReference Include="Avalonia.Headless" Version="$(AvaloniaVersion)" />
   </ItemGroup>
   <Import Project="../Audio/Audio.props" />

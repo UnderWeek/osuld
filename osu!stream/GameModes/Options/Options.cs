@@ -22,6 +22,9 @@ namespace osum.GameModes.Options
     {
         private BackButton s_ButtonBack;
 
+        // Register the fixed header before the scrolling controls so it
+        // receives presses first, even when a slider is passing behind it.
+        private readonly SpriteManager topMostSpriteManager = new SpriteManager();
         private readonly SpriteManagerDraggable smd = new SpriteManagerDraggable
         {
             Scrollbar = true
@@ -30,9 +33,9 @@ namespace osum.GameModes.Options
         private SliderControl soundEffectSlider;
         private SliderControl universalOffsetSlider;
 
-        private readonly SpriteManager topMostSpriteManager = new SpriteManager();
-
+#if !MODERN
         internal static float ScrollPosition;
+#endif
 
         public override void Initialize()
         {
@@ -40,7 +43,13 @@ namespace osum.GameModes.Options
             smd.AutomaticHeight = false;
 #endif
             s_Header = new pSprite(TextureManager.Load(OsuTexture.options_header), new Vector2(0, 0));
+#if MODERN
+            s_Header.DrawDepth = .95f;
+            s_Header.HandleClickOnUp = true;
+            s_Header.OnClick += delegate { ShowSections(); };
+#else
             s_Header.OnClick += delegate { };
+#endif
             topMostSpriteManager.Add(s_Header);
 
             pDrawable background =
@@ -59,19 +68,16 @@ namespace osum.GameModes.Options
             if (MainMenu.MainMenu.InitializeBgm())
                 AudioEngine.Music.Play();
 
+#if MODERN
+            BuildSettings();
+#else
             const int header_x_offset = 60;
 
             float button_x_offset = GameBase.BaseSize.X / 2;
 
             int vPos = 70;
-#if MODERN
-            vPos = AddGeneral(vPos);
-#endif
 
             pText text = new pText(LocalisationManager.GetString(OsuString.About), 36, new Vector2(header_x_offset, vPos), 1, true, Color4.White) { Bold = true, TextShadow = true };
-#if MODERN
-            sections.Add(vPos);
-#endif
             smd.Add(text);
 
             vPos += 90;
@@ -88,9 +94,6 @@ namespace osum.GameModes.Options
             vPos += 60;
 
             text = new pText(LocalisationManager.GetString(OsuString.DifficultySettings), 36, new Vector2(header_x_offset, vPos), 1, true, Color4.White) { Bold = true, TextShadow = true };
-#if MODERN
-            sections.Add(vPos);
-#endif
             smd.Add(text);
 
             vPos += 90;
@@ -104,26 +107,16 @@ namespace osum.GameModes.Options
             smd.Add(buttonEasyMode);
 
             vPos += 70;
-#if MODERN
-            string mapperLabel = Osuld.SongLibrary.T("Mapper mode", "Режим маппера");
-#else
             string mapperLabel = "Mapper mode";
-#endif
             buttonMapperMode = new pButton(mapperLabel, new Vector2(button_x_offset, vPos), new Vector2(280, 50), Color4.SkyBlue, delegate { DisplayMapperModeDialog(); });
             smd.Add(buttonMapperMode);
             
             vPos += 60;
 
             text = new pText(LocalisationManager.GetString(OsuString.Audio), 36, new Vector2(header_x_offset, vPos), 1, true, Color4.White) { Bold = true, TextShadow = true };
-#if MODERN
-            sections.Add(vPos);
-#endif
             smd.Add(text);
 
             vPos += 80;
-#if MODERN
-            vPos = AddAudio(vPos);
-#else
             float sliderX = button_x_offset - 30;
             {
                 soundEffectSlider = new SliderControl(LocalisationManager.GetString(OsuString.EffectVolume), AudioEngine.Effect.Volume, new Vector2(sliderX, vPos),
@@ -169,7 +162,6 @@ namespace osum.GameModes.Options
                     });
                 smd.Add(universalOffsetSlider);
             }
-#endif
 
             vPos += 40;
 
@@ -180,12 +172,6 @@ namespace osum.GameModes.Options
             text.TextBounds.X = 600;
             text.MeasureText();
             smd.Add(text);
-#if MODERN
-            contentHeight = vPos + text.MeasureText().Y / GameBase.BaseToNativeRatioAligned;
-            if (Osuld.GameHost.Mobile) AddDisplay(contentHeight + 45);
-            else AddDesktopOptions();
-            smd.FitContent(contentHeight);
-#endif
 
             vPos += (int)text.MeasureText().Y + 50;
 
@@ -193,9 +179,6 @@ namespace osum.GameModes.Options
 
             vPos += 50;
 
-#if MODERN
-            smd.JumpTo(ScrollPosition);
-#else
             smd.ScrollTo(ScrollPosition);
 #endif
         }
@@ -318,16 +301,7 @@ namespace osum.GameModes.Options
         private pButton buttonEasyMode;
         private pSprite s_Header;
 #if MODERN
-        private float contentHeight;
         internal void Scroll(float delta) => smd.ScrollBy(delta * 70);
-        internal void Resize(float oldWidth)
-        {
-            float shift = (GameBase.BaseSize.X - oldWidth) * .5f;
-            foreach (var sprite in smd.Sprites)
-                if (sprite is SliderControl || sprite.Field == FieldTypes.Standard && sprite.Origin == OriginTypes.Centre)
-                    sprite.Position.X += shift;
-            smd.FitContent(contentHeight);
-        }
 #endif
         private pButton buttonMapperMode;
 
@@ -404,8 +378,10 @@ namespace osum.GameModes.Options
         {
 #if MODERN
             libraryRequest?.Cancel();
-#endif
+            savedSection = SectionPosition;
+#else
             ScrollPosition = smd.ScrollPosition;
+#endif
 
             GameBase.Config.SetValue("VolumeEffect", (int)Math.Round(AudioEngine.Effect.Volume * 100));
             GameBase.Config.SetValue("VolumeMusic", (int)Math.Round(AudioEngine.Music.MaxVolume * 100));
@@ -429,8 +405,10 @@ namespace osum.GameModes.Options
         {
 #if MODERN
             if (libraryRequest == null && libraryRevision != Osuld.SongLibrary.Revision) UpdateLibrary();
-#endif
+            UpdateSectionLink();
+#else
             s_Header.Position.Y = Math.Min(0, -smd.ScrollPercentage * 20);
+#endif
 
             smd.Update();
             base.Update();

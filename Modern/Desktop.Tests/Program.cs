@@ -148,6 +148,12 @@ try
         Console.WriteLine("Desktop mouse, pen and keyboard tests passed.");
         return;
     }
+    if (args.Contains("--sections"))
+    {
+        SectionsFlow();
+        Console.WriteLine("Settings navigation passed.");
+        return;
+    }
     if (args.Contains("--language"))
     {
         LanguageFlow();
@@ -841,6 +847,71 @@ void PointerPair(bool stream)
 }
 
 
+void SectionsFlow()
+{
+    Until(() => !Director.IsTransitioning, "initial load");
+    KeyTap(PhysicalKey.Comma, RawInputModifiers.Control);
+    Until(() => Director.CurrentMode is Options && !Director.IsTransitioning, "open bindings");
+    void At(int section)
+    {
+        Until(() => Director.CurrentMode is Options options && !Director.IsTransitioning &&
+            Math.Abs(options.SectionPosition - section) < .001f, $"show settings section {section}");
+        Settle(120);
+    }
+
+    void Top()
+    {
+        Click(820, 24);
+        At(0);
+    }
+
+    At(6);
+    Top();
+    Capture("index");
+    string[] names = ["general", "beatmaps", "gameplay", "audio", "keyboard", "mouse", "window", "fps"];
+    for (int i = 0; i < names.Length; i++)
+    {
+        Click(i % 2 == 0 ? 390 : 747, 213 + i / 2 * 93);
+        At(i < 4 ? i + 1 : i + 2);
+        Capture(names[i]);
+        if (i == 3)
+        {
+            Check(((Options)Director.CurrentMode).MasterVisible, "audio jump");
+            Click(568, 590);
+            At(5);
+            Capture("volume");
+        }
+        Top();
+    }
+
+    // Ordinary wheel scrolling still moves continuously between groups.
+    window.MouseWheel(new Point(230, 360), new Vector(0, -2));
+    Settle(600);
+    Check(((Options)Director.CurrentMode).SectionPosition is > .25f and < .5f, "smooth settings scroll");
+    KeyTap(PhysicalKey.Home);
+    At(0);
+    window.Width = 800;
+    window.Height = 600;
+    Settle(380);
+    Capture("index-narrow");
+    KeyTap(PhysicalKey.Tab, RawInputModifiers.Shift);
+    At(9);
+    Capture("fps-narrow");
+    KeyTap(PhysicalKey.Tab);
+    At(0);
+    Capture("index-return");
+    Click(539, 361);
+    At(7);
+    Click(400, 313);
+    Check(GameHost.Controls.ScrollSpeed == 125, "resized slider matches pointer");
+    Capture("mouse-narrow");
+    window.Width = 1470;
+    window.Height = 920;
+    Settle(350);
+    At(7);
+    Capture("mouse-wide");
+}
+
 void LanguageFlow()
 {
     Until(() => !Director.IsTransitioning, "initial load");
@@ -851,6 +922,8 @@ void LanguageFlow()
     Until(() => Director.CurrentOsuMode == OsuMode.Options && !Director.IsTransitioning, "Options from song select");
     KeyTap(PhysicalKey.Home);
     Settle(900);
+    Click(390, 213);
+    Settle(800);
     Capture("language");
     foreach (string language in new[] { system == "ru" ? "en" : "ru", system })
     {
@@ -880,7 +953,7 @@ void RepeatSetup()
     string rootBefore = SongLibrary.ActivePath;
     void Open()
     {
-        Click(568, 324);
+        Click(568, 312);
         Until(() => Director.CurrentMode is InitialSetup { Step: InitialSetup.Page.Language } &&
             !Director.IsTransitioning, "repeat setup from language selection");
         Check(!InitialSetup.Required, "optional setup does not reset first launch");
@@ -888,10 +961,23 @@ void RepeatSetup()
 
     Open();
     Capture("repeat-language");
+    if (!ru)
+    {
+        window.Width = 800;
+        window.Height = 600;
+        Settle(300);
+    }
     if (ru) Click(40, 610);
     else KeyTap(PhysicalKey.Escape);
     Until(() => Director.CurrentMode is Options && !Director.IsTransitioning, "leave optional setup");
     Check(SongLibrary.Revision == revision && !InitialSetup.Required, "back leaves the library and startup intact");
+    Check(Math.Abs(((Options)Director.CurrentMode).SectionPosition - 1) < .01f, "restore General after setup");
+    if (!ru)
+    {
+        Capture("general-restored");
+        window.Width = 1136;
+        window.Height = 640;
+    }
     Settle(300);
     Open();
     KeyTap(PhysicalKey.Enter);
@@ -972,31 +1058,32 @@ void DesktopShortcuts()
         KeyTap(PhysicalKey.Tab, back ? shift : RawInputModifiers.None);
         Settle(720);
     }
-    Section();
+    Section(true);
     Capture("volume-options");
-    Click(725, 318);
+    Click(725, 282);
     Check(config.VolumeStep == 8, $"volume step slider ({config.VolumeStep})");
-    Click(568, 408);
+    Click(568, 372);
     Check(config.BackgroundVolume == 50, "inactive volume slider");
-    Click(568, 219);
+    Click(568, 195);
     Check(config.MasterVolume == 0, "mute button");
-    Click(568, 219);
+    Click(568, 195);
     Check(config.MasterVolume == 97, "unmute button");
     Wheel(-2);
     Check(config.MasterVolume == 81, "configured wheel step in options");
-    Click(568, 507);
+    Click(568, 459);
     Check(!config.ShowVolume, "wheel shortcuts keep options in place");
-    Click(568, 507);
+    Click(568, 459);
     Check(config.ShowVolume, "enable volume display");
     GameApp.Suspend();
     Check(config.EffectiveVolume == 41 && config.MasterVolume == 81, "inactive gain leaves master unchanged");
     GameApp.Resume();
     Check(config.EffectiveVolume == 81, "restore focus volume");
 
-    Section();
+    KeyTap(PhysicalKey.End);
+    Settle(840);
     Capture("counter-options");
     Check(config.FrameLimit == 60 && frameLimits.Limit == 60, "default cap");
-    foreach (var (x, expected) in new[] { (414, 120), (502, 144), (590, 240), (745, 0), (325, 60) })
+    foreach (var (x, expected) in new[] { (430, 120), (516, 144), (601, 240), (739, 0), (344, 60) })
     {
         Click(x, 219);
         Check(config.FrameLimit == expected && frameLimits.Limit == expected, $"clicked {expected}, got {config.FrameLimit}");
@@ -1014,7 +1101,7 @@ void DesktopShortcuts()
     window.Width = 800;
     window.Height = 600;
     Settle(300);
-    Click(418, 171);
+    Click(426, 190);
     Check(config.FrameLimit == 240 && frameLimits.Limit == 240, "240 FPS at 4:3 after resizing");
     Settle(400);
     Capture("frame-limit-narrow");
@@ -1034,31 +1121,34 @@ void DesktopShortcuts()
     Capture("counter-detail");
     using (var frame = ReadFrame())
     {
-        var status = frame.GetPixel(313, 306);
+        var status = frame.GetPixel(340, 306);
         Check(status.Green > status.Red, $"quick FPS toggle left an incorrect status light: {status}");
     }
-    Section();
-    Capture("shortcuts");
-    Click(568, 219);
-    Click(568, 309);
-    Check(config.ScrollSpeed == 125 && config.RetryDelay == 800, "scroll speed and retry hold time");
-    Section();
+    Section(true);
     Capture("window-controls");
-    Click(568, 219);
+    Click(568, 312);
     Check(!config.RememberWindowSize, "disable window size restore");
-    Click(568, 219);
-    Click(568, 417);
+    Click(568, 312);
+    Section(true);
+    Capture("mouse-controls");
+    Click(568, 272);
     Check(config.RememberWindowSize && !config.MouseBack, "remember size and disable mouse back");
-    Click(568, 417);
-    Click(568, 516);
+    Click(568, 272);
+    Click(568, 578);
     Check(config.MouseBack && config.CursorColour == CursorTint.Pink, "select pink game cursor");
+    Click(568, 348);
     Section(true);
-    Section(true);
+    Capture("shortcuts");
+    Click(568, 491);
+    Check(config.ScrollSpeed == 125 && config.RetryDelay == 800, "scroll speed and retry hold time");
+    KeyTap(PhysicalKey.End);
+    Settle(840);
     for (int i = 0; i < 4; i++) Click(568, 572);
     Check(config.CounterCorner == CounterPosition.Automatic, "all corners cycle back to Auto");
-    Section(true);
-    Section(true);
-    Section(true);
+    KeyTap(PhysicalKey.Home);
+    Settle(840);
+    Click(747, 306);
+    Settle(840);
     Wheel(-2);
     Settle(150);
     Capture("master-sync");
@@ -1129,19 +1219,19 @@ void ControlsFlow()
     Settle(820);
     Capture("keys");
     Check(config[PlayAction.Hit1] == PhysicalKey.Z && config[PlayAction.Hit2] == PhysicalKey.X, "default keys");
-    Click(568, 222);
+    Click(434, 190);
     Settle(150);
     Capture("listening");
     KeyTap(PhysicalKey.F);
     Check(config[PlayAction.Hit1] == PhysicalKey.F, "rebind K1 using native button");
-    Click(568, 313);
+    Click(702, 190);
     KeyTap(PhysicalKey.Escape);
     Check(Director.CurrentOsuMode == OsuMode.Options && config[PlayAction.Hit2] == PhysicalKey.X,
         "Escape cancels key capture");
-    Click(568, 313);
+    Click(702, 190);
     KeyTap(PhysicalKey.F);
     Check(config[PlayAction.Hit1] == PhysicalKey.X && config[PlayAction.Hit2] == PhysicalKey.F, "swap duplicate keys");
-    Click(568, 222);
+    Click(434, 190);
     KeyTap(PhysicalKey.D);
     Check(config[PlayAction.Hit1] == PhysicalKey.D, "rebind K1 to D");
     Check(!config.Bind(PlayAction.Anchor, PhysicalKey.Escape) && !config.Bind(PlayAction.Hit2, PhysicalKey.F10),
@@ -1159,10 +1249,10 @@ void ControlsFlow()
     Capture("remapped");
     KeyTap(PhysicalKey.Home);
     Settle(820);
-    window.MouseWheel(new Point(230, 360), new Vector(0, -16));
+    Click(747, 306);
     Settle(820);
     Capture("audio-levels");
-    Click(568, 150);
+    Click(568, 195);
     Check(config.MasterVolume == 50, $"master volume slider, got {config.MasterVolume}");
     Check(osum.Audio.AudioEngine.Music.MaxVolume == 0 && osum.Audio.AudioEngine.Effect.Volume == 0,
         "master volume preserves the two channel gains");
@@ -1172,23 +1262,31 @@ void ControlsFlow()
     Check(Clock.USER_OFFSET == 0, "positive 1 ms fine adjustment");
     config.ToggleWheel();
     KeyTap(PhysicalKey.End);
+    Settle(840);
+    KeyTap(PhysicalKey.Tab, RawInputModifiers.Shift);
     Settle(800);
     Capture("last-options");
-    Click(568, 196);
+    Click(568, 219);
     Check(config.Fullscreen && window.WindowState == WindowState.FullScreen, "native fullscreen toggle");
     KeyTap(PhysicalKey.F11);
     Check(!config.Fullscreen && window.WindowState == WindowState.Normal, "F11 and fullscreen button share state");
-    Click(568, 296);
-    Click(568, 394);
-    Click(568, 492);
+    Click(820, 24);
+    Settle(840);
+    Click(390, 306);
+    Settle(840);
+    Click(568, 195);
+    Click(568, 272);
+    Click(568, 348);
     Check(!config.ShowHud && !config.BackgroundPulse && config.BackgroundDim == 50,
         "toggle HUD, pulse and background dim");
-    window.MouseWheel(new Point(230, 360), new Vector(0, 6));
-    Settle(820);
+    Click(820, 24);
+    Settle(840);
+    Click(747, 399);
+    Settle(840);
     Capture("mouse-options");
-    Click(568, 235);
+    Click(568, 195);
     Check(config.MouseButtons, "re-enable clicks from the options button");
-    Click(313, 235);
+    Click(340, 195);
     Check(!config.MouseButtons, "disable clicks from the native status square");
     var keyTarget = window.GetVisualDescendants().OfType<GameView>().Single();
     keyTarget.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.None, PhysicalKey = PhysicalKey.F10 });
@@ -1196,8 +1294,8 @@ void ControlsFlow()
     Check(config.MouseButtons, "physical F10 works with no logical key");
     KeyTap(PhysicalKey.F10);
     Check(!config.MouseButtons, "restore keyboard-only play");
-    Click(568, 438);
-    Click(568, 537);
+    Click(568, 425);
+    Click(568, 501);
     Check(config.GameCursor && config.CursorSize == 125, $"native cursor controls {config.GameCursor}, {config.CursorSize}");
     var playView = window.GetVisualDescendants().OfType<GameView>().Single();
     var menuCursor = playView.Cursor;
@@ -1715,7 +1813,7 @@ void MenuFlow()
     Until(() => Director.CurrentOsuMode == OsuMode.Options && !Director.IsTransitioning, "Options");
     Settle(510);
     Capture("options");
-    window.MouseWheel(new Point(700, 395), new Vector(0, -17));
+    Click(747, 306);
     Settle(700);
     Capture("audio");
     KeyTap(PhysicalKey.Escape);

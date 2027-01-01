@@ -10,7 +10,9 @@ dotnet run --project Modern/Desktop -c Release
 
 On first launch, choose **English** or **Русский**, set your controls, pick a beatmap source and adjust audio. This runs once on upgrade as well and keeps your existing settings as the starting point. **Play** opens the song list. **Account** and **Multiplayer** are previews with no online functionality.
 
-Select **Options → Run setup again** below the language buttons to revisit all four steps with your current settings. Finish or press Esc on the language step to return to Options. Changes already applied are kept.
+Choose a section in **Options** or scroll the list. Click the green header or press **Home** to return to the section list. **Tab** and **Shift+Tab** move between groups.
+
+Select **Options → General → Run setup again** below the language buttons to revisit all four steps with your current settings. Finish or press Esc on the language step to return to Options. Changes already applied are kept.
 
 Use **Options → Beatmaps**, the **Beatmap sources** row in the song list, or **Ctrl+O** (**⌘O** on Mac) to change sources. **Choose folder** opens the system picker. Stable reads from the installation directory or `Songs`. Lazer needs its data folder with `client.realm` and `files`. Local maps default to `~/.osuld` (Windows `%USERPROFILE%\.osuld`). You can choose a different folder or use **Import .osz** to copy archives into your default library.
 

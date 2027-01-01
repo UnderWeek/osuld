@@ -109,6 +109,22 @@ namespace osum.Graphics.Sprites
 
         public Vector2 Position => s_BackingPlate.Position;
 
+#if MODERN
+        // Fit a full settings row after SetStatus has revealed the switch.
+        // Leave the coloured square overlapping the plate, like the stock art.
+        internal void FitRow(float centre, float width, float height)
+        {
+            float status = s_Status.Bypass ? 0 : height;
+            s_Status.ScaleScalar = height / (s_Status.TextureHeight * GameBase.SpriteToBaseRatio);
+            s_Status.Position.X = centre - (width - status) / 2;
+            s_BackingPlate.Position.X = centre + status / 4;
+            s_BackingPlate.Scale = new Vector2((width - status / 2) / s_BackingPlate.TextureWidth,
+                height / s_BackingPlate.TextureHeight) / GameBase.SpriteToBaseRatio;
+            s_Text.Position.X = centre + status / 2;
+            s_Text.Fit(width - status - 22, height - 8);
+        }
+#endif
+
         internal void SetStatus(bool status)
         {
             if (s_Status.Bypass)

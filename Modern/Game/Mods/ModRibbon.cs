@@ -10,8 +10,8 @@ using SkiaSharp;
 namespace osum.GameModes.SongSelect;
 
 // The game skin supplies one sloping silhouette for the whole song footer.
-// Recolour its blank segment once, retaining the original alpha at every
-// pixel. There is no separate edge to round as the window changes size.
+// Bake the green segment at the current layout width, preserving the
+// original alpha. There is no separate edge to round on resize.
 internal sealed class ModRibbon : pDrawable
 {
     internal enum Action { Mods, Reset, Done }
@@ -20,6 +20,8 @@ internal sealed class ModRibbon : pDrawable
     // Position of the first orange texel in the skin's 960-unit atlas.
     private const float joinX = 730.5f, joinY = 16.75f, autoplayX = 1054.25f, angle = -.0237f;
     private const float iconY = 27.3f;
+    private static float LayoutIconX => 52 - (GameBase.BaseSize.X - RankingEdge - 77) / 2;
+    private float bakedIconX;
     private readonly pSprite footer;
     private readonly pTexture original, coloured;
     private readonly Action kind;
@@ -54,37 +56,10 @@ internal sealed class ModRibbon : pDrawable
         light.Shader = halo;
         if (footer != null)
         {
-            ink.FilterQuality = SKFilterQuality.Low;
+            bakedIconX = LayoutIconX;
             original = footer.Texture;
             coloured = ColourFooter(original);
         }
-    }
-
-    // Match the native artwork's raster density and bilinear filtering, even
-    // when the width of the green segment changes during a window resize.
-    private static readonly (SKImage Image, SKRect Bounds) label = RenderLabel();
-
-    private static (SKImage, SKRect) RenderLabel()
-    {
-        const float density = 3;
-        const float em = 62.74f * 2; // songselect_footer.psd at 2x
-        const float scale = em / 1000;
-        const float capHeight = .674f * em;
-        const float gap = 25; // from ring centre to the right edge of the word
-        var bounds = ModGlyph.ModsLabel.Bounds;
-        int width = (int)MathF.Ceiling(bounds.Width * scale) + 2;
-        int height = (int)MathF.Ceiling(bounds.Height * scale) + 2;
-        using var surface = SKSurface.Create(new SKImageInfo(width, height));
-        using var white = new SKPaint { Color = SKColors.White, IsAntialias = true };
-        surface.Canvas.Clear(SKColors.Transparent);
-        surface.Canvas.Translate(1 - bounds.Left * scale, 1 - bounds.Top * scale);
-        surface.Canvas.Scale(scale);
-        surface.Canvas.DrawPath(ModGlyph.ModsLabel, white);
-
-        // Align the capital to the ring, leaving a transparent texel for filtering.
-        var rect = SKRect.Create(-gap - (bounds.Width * scale + 1) / density,
-            (capHeight / 2 + bounds.Top * scale - 1) / density, width / density, height / density);
-        return (surface.Snapshot(), rect);
     }
 
     private pTexture ColourFooter(pTexture skin)
@@ -110,14 +85,35 @@ internal sealed class ModRibbon : pDrawable
         canvas.Translate(-55, iconY);
         canvas.DrawRect(-80, -80, 160, 160, light);
         canvas.Restore();
+        ink.Style = SKPaintStyle.Fill;
         ink.Color = SKColors.White.WithAlpha(36);
         canvas.DrawPath(glint, ink);
+
+        // Bake all lettering into the same texture before the sprite is
+        // filtered, faded or flashed. Only the faders animate independently.
+        // songselect_footer.psd: 62.74 pt at 2x, three texels per game unit.
+        const float em = 62.74f * 2 / 3;
+        const float baseline = 41.25f;
+        const float ringOffset = 25;
+        ink.Color = SKColors.White;
+        canvas.Translate(bakedIconX - ringOffset, baseline);
+        canvas.Scale(em / 1000);
+        canvas.Translate(-ModGlyph.ModsLabel.Bounds.Right, 0);
+        canvas.DrawPath(ModGlyph.ModsLabel, ink);
         ink.BlendMode = SKBlendMode.SrcOver;
         return pTexture.FromImage(surface.Snapshot(), .5f);
     }
 
     internal void UseMods(bool show)
     {
+        // Reposition only when the logical width changes. A running
+        // AdditiveFlash holds a shallow clone of the same texture.
+        if (show && bakedIconX != LayoutIconX)
+        {
+            bakedIconX = LayoutIconX;
+            using var updated = ColourFooter(original);
+            coloured.TextureGl.ReplaceFrom(updated.TextureGl);
+        }
         var skin = show ? coloured : original;
         if (footer.Texture != skin) footer.Texture = skin;
         Bypass = !show;
@@ -162,12 +158,12 @@ internal sealed class ModRibbon : pDrawable
         var origin = footer?.FieldPosition ?? FieldPosition;
         canvas.Save();
         canvas.Translate(origin.X, origin.Y);
-        float x = kind == Action.Mods ? -(GameBase.BaseSize.X - RankingEdge - 77) / 2 + 52 : -42;
+        float x = kind == Action.Mods ? bakedIconX : -42;
         float y = kind == Action.Mods ? iconY : kind == Action.Reset ? 26 : 28;
         if (kind == Action.Mods)
         {
             // The original sprite rounds odd-size origins to an even texel.
-            // Use its real transform for the lettering and animated icon.
+            // Use its real transform for the animated icon.
             canvas.RotateRadians(footer.Rotation);
             canvas.Scale(footer.FieldScale.X, footer.FieldScale.Y);
             canvas.Translate(joinX - footer.OriginVector.X, joinY - footer.OriginVector.Y);
@@ -192,8 +188,6 @@ internal sealed class ModRibbon : pDrawable
         ink.StrokeWidth = 2.25f;
         canvas.DrawCircle(x, y, 14.5f, ink);
         canvas.Translate(x, y);
-        if (kind == Action.Mods)
-            canvas.DrawImage(label.Image, label.Bounds, ink);
         float iconScale = kind == Action.Mods ? .75f : .8f;
         canvas.Scale(iconScale * (1 + hover * .1f));
         canvas.Translate(-16, -16);

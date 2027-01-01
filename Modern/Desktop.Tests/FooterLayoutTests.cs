@@ -113,6 +113,24 @@ internal static class FooterLayoutTests
             Math.Abs(modsD.Top - rankingK.Top) > tolerance || Math.Abs(modsD.Bottom - rankingK.Bottom) > tolerance)
             throw new InvalidOperationException($"Inconsistent footer type: {modsO}, {autoO}, {modsD}, {rankingK}.");
 
+        // At the middle of the lowercase letters the narrowest gap in
+        // "od" should be as readable as the original "op" in Autoplay.
+        int Gap(double centre)
+        {
+            int x = (int)Math.Round(centre), radius = (int)Math.Round(3 * density);
+            int y = (int)Math.Round(Edge(x) + 31 * density);
+            int width = 0;
+            for (int i = x - radius; i <= x + radius; i++)
+            {
+                var pixel = frame.GetPixel(i, y);
+                if (Math.Min(pixel.Red, pixel.Blue) < 160) width++;
+            }
+            return width;
+        }
+        int od = Gap(modsX - 60.5 * density), op = Gap(area.Right - 120.5 * density);
+        if (od < 1.3 * density || Math.Abs(od - op) > 1 + .25 * density)
+            throw new InvalidOperationException($"Footer letter spacing: od {od}px, op {op}px.");
+
         Console.WriteLine($"Footer {frame.Width}x{frame.Height} slope {slope:F5} steps {left:F3} / {right:F3} px max {worst:F3} px");
         if (Math.Abs(slope + .0237) > .001 || Math.Max(left, right) > .65 || worst > 1)
             throw new InvalidOperationException("The footer has a visible seam.");

@@ -87,11 +87,10 @@ namespace osum.GameModes.SongSelect
                     if (s_TextCreator != null) s_TextCreator.Text = beatmap.Creator;
 #endif
 #if MODERN
-                    if (beatmap.Entry is { } chart)
+                    if (beatmap.IsStandard)
                     {
                         s_Text.TextAlignment = s_TextArtist.TextAlignment = Graphics.Renderers.TextAlignment.LeftFixed;
                         s_Text.TextBounds = s_TextArtist.TextBounds = new Vector2(362, 0);
-                        starCount = (float)chart.OverallDifficulty / 2f;
                     }
                     else
 #endif
@@ -139,7 +138,11 @@ namespace osum.GameModes.SongSelect
             }
 #endif
 
+#if MODERN
+            if (beatmap != null && !beatmap.IsStandard)
+#else
             if (beatmap != null)
+#endif
             {
 #if oldstars
                 for (int i = 0; i < 0; i++)
@@ -212,7 +215,10 @@ namespace osum.GameModes.SongSelect
 
                 Sprites.Add(s_Star);
 #endif
+            }
 
+            if (beatmap != null)
+            {
 #if MODERN
                 BeatmapInfo scores = BeatmapDatabase.FindExisting(beatmap);
                 if (beatmap.IsStandard)
@@ -244,10 +250,25 @@ namespace osum.GameModes.SongSelect
         }
 
 #if MODERN
-        private int MeterWidth(double od) => od <= 0 ? 0 : od >= 10 ? s_Star.Texture.Width :
-            (int)((s_Star.Texture.Width - 4) * od / 10) + 2;
+        internal Osuld.Song Track { get; private set; }
+        internal SongDifficultyStrip Difficulties { get; private set; }
 
-        internal Osuld.Song Track;
+        internal void BindTrack(Osuld.Song song)
+        {
+            Track = song;
+            if (!song.IsStandard) return;
+            Difficulties = new SongDifficultyStrip(song, base_depth + .07f);
+            Difficulties.Layout(s_TextArtist);
+            Sprites.Add(Difficulties);
+        }
+
+        internal void Choose(int index)
+        {
+            Track.Choose(index);
+            Beatmap = Track.Current;
+            if (s_Thumbnail is Osuld.Cover cover) cover.Select(Beatmap);
+        }
+
         internal int RowIndex;
         internal void PositionAt(Vector2 position)
         {
@@ -270,24 +291,27 @@ namespace osum.GameModes.SongSelect
         {
             foreach (pDrawable p in rankSprites)
                 p.FadeOut(instant ? 0 : 300);
-            s_StarBg.FadeOut(instant ? 0 : 300);
-            s_Star.FadeOut(instant ? 0 : 300);
+#if MODERN
+            Difficulties?.FadeOut(instant ? 0 : 300);
+#endif
+            s_StarBg?.FadeOut(instant ? 0 : 300);
+            s_Star?.FadeOut(instant ? 0 : 300);
         }
 
         internal void ShowRankings()
         {
 #if MODERN
-            if (Beatmap.Entry is { } chart)
+            if (Beatmap.IsStandard)
             {
-                s_Star.DrawWidth = MeterWidth(chart.OverallDifficulty);
+                Difficulties?.FadeIn(200);
                 if (rankSprites.Count > 0)
                     ((pSprite)rankSprites[0]).Texture = BeatmapDatabase.FindExisting(Beatmap)?.DifficultyScores[Difficulty.Normal].HighScore?.RankingTextureTiny;
             }
 #endif
             foreach (pDrawable p in rankSprites)
                 p.FadeIn(200);
-            s_StarBg.FadeIn(200);
-            s_Star.FadeIn(200);
+            s_StarBg?.FadeIn(200);
+            s_Star?.FadeIn(200);
         }
     }
 }

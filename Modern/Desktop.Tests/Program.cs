@@ -76,6 +76,8 @@ try
         Until(() => !Director.IsTransitioning, "initial animation");
         KeyTap(PhysicalKey.Enter);
         Until(() => Picker()?.Browsing == true && !Director.IsTransitioning, "open picker");
+        Settle(850);
+        Capture("lazer-songs");
         window.KeyTextInput(args[inspect + 2]);
         Settle(250);
         KeyTap(PhysicalKey.Enter);
@@ -534,7 +536,7 @@ void CircleFlow()
     Until(() => !Director.IsTransitioning, "initial animation");
     KeyTap(PhysicalKey.Enter);
     Until(() => Picker()?.Browsing == true && !Director.IsTransitioning, "open picker");
-    void Open(string title)
+    void Filter(string title)
     {
         if (!Picker().Browsing)
         {
@@ -543,11 +545,24 @@ void CircleFlow()
         }
         KeyTap(PhysicalKey.F, RawInputModifiers.Control);
         window.KeyTextInput(title);
-        Settle(170);
+        Settle(350);
+    }
+    void Open(string title)
+    {
+        Filter(title);
         KeyTap(PhysicalKey.Enter);
         Until(() => Player.Beatmap?.Title == title && !Picker().Browsing, "choose " + title);
         Settle(1150);
     }
+    Filter("Arches");
+    window.MouseMove(new Point(1105, 282));
+    Settle(100);
+    Capture("song-two");
+    Click(1105, 282);
+    Until(() => Picker()?.VisibleCircles == 2, "choose from the list");
+    Check(Player.Beatmap.Entry.Version == "Midnight", "click opens the indicated chart, not the default one");
+    KeyTap(PhysicalKey.ArrowLeft);
+    Settle(250);
     Open("Solstice");
     Check(Picker().VisibleCircles == 1 && Player.Beatmap.Entry.StarRating == null, "one chart with unknown rating");
     Capture("one");

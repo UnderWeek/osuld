@@ -91,9 +91,7 @@ internal sealed class DifficultyCircles : pDrawable
         }
         if (changed)
         {
-            colours = new SKColor[song.Count];
-            for (int i = 0; i < colours.Length; i++)
-                colours[i] = DifficultyColours.Ring(song.Set.Difficulties[i].StarRating);
+            colours = song.Colours;
             focus = song.Index;
             first = 0;
         }
@@ -142,8 +140,6 @@ internal sealed class DifficultyCircles : pDrawable
         approach.Position = new Vector2((totalWidth - arWidth) * .5f, labelY + 1);
     }
 
-    private float Centre(float index) => -stripWidth * .5f + (index - first + .5f) * Pitch;
-
     private int IndexAt(Vector2 point)
     {
         if (Bypass || song == null || launch >= 0) return -1;
@@ -188,41 +184,16 @@ internal sealed class DifficultyCircles : pDrawable
         canvas.Translate(FieldPosition.X, FieldPosition.Y);
         canvas.Scale(GameBase.BaseToNativeRatioAligned);
         var tint = AlphaAppliedColour;
-        void Set(SKColor colour, float opacity = 1, float stroke = 0)
-        {
-            paint.Style = stroke > 0 ? SKPaintStyle.Stroke : SKPaintStyle.Fill;
-            paint.StrokeWidth = stroke;
-            paint.Color = new SKColor((byte)(colour.Red * tint.R), (byte)(colour.Green * tint.G),
-                (byte)(colour.Blue * tint.B), (byte)(255 * tint.A * opacity));
-        }
         float pulse = launch < 0 ? 0 : Math.Clamp((Clock.ModeTime - launch) / 800f, 0, 1);
-        float cell = Pitch - 2;
-        float round = cell * .25f;
+        DifficultyStrip.Draw(canvas, paint, tint, colours.AsSpan(first, slots), slots, Pitch,
+            song.Index - first, hovered - first, focus - first, pressed == song.Index, pulse);
 
-        Set(new SKColor(0xff353d42), .93f);
-        canvas.DrawRoundRect(SKRect.Create(-stripWidth / 2 - 1, -Pitch / 2 - 1, stripWidth + 2, Pitch + 2), round, round, paint);
-        if (hovered >= first && hovered < first + slots && hovered != song.Index)
+        void Set(SKColor colour)
         {
-            Set(SKColors.White, .12f);
-            canvas.DrawRoundRect(SKRect.Create(Centre(hovered) - cell / 2, -cell / 2, cell, cell), round, round, paint);
+            paint.Style = SKPaintStyle.Fill;
+            paint.Color = new SKColor((byte)(colour.Red * tint.R), (byte)(colour.Green * tint.G),
+                (byte)(colour.Blue * tint.B), (byte)(255 * tint.A));
         }
-        var active = SKRect.Create(Centre(focus) - cell / 2, -cell / 2, cell, cell);
-        Set(new SKColor(0xff20272c));
-        canvas.DrawRoundRect(active, round, round, paint);
-        for (int i = first; i < first + slots; i++)
-        {
-            float x = Centre(i);
-            float strength = i == song.Index || i == hovered ? 1 : .65f * (1 - pulse);
-            float scale = i == song.Index ? 1 + .26f * MathF.Sin(pulse * MathF.PI) : 1;
-            float radius = cell * scale;
-            Set(colours[i], strength, cell * .056f);
-            canvas.DrawCircle(x, 0, radius * .28f, paint);
-            Set(colours[i], strength);
-            canvas.DrawCircle(x, 0, radius * .16f, paint);
-        }
-        Set(pressed == song.Index || hovered == song.Index ? SKColors.White : new SKColor(0xffa5cbda), 1, cell * .055f);
-        canvas.DrawRoundRect(active, round, round, paint);
-
         Set(colours[song.Index]);
         canvas.DrawRoundRect(SKRect.Create(badgeLeft, labelY - 17, badgeWidth, 34), 17, 17, paint);
         canvas.Translate(badgeLeft + 17, labelY);

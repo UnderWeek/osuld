@@ -7,6 +7,7 @@ using System.Threading.Tasks;
 using osum;
 using osum.GameplayElements.Beatmaps;
 using Osuld.Library;
+using SkiaSharp;
 
 namespace Osuld;
 
@@ -162,6 +163,8 @@ internal sealed class Song
     internal int Index { get; private set; }
     internal int Count => Set?.Difficulties.Count ?? 1;
     internal bool IsStandard => Set != null;
+    private SKColor[] colours;
+    internal SKColor[] Colours => colours ??= Set.Difficulties.Select(chart => DifficultyColours.Ring(chart.StarRating)).ToArray();
     internal Beatmap Current => classic ?? (selected ??= new Beatmap(Set.Difficulties[Index]) { AudioIdentifier = audioId });
 
     internal Song(Beatmap map)
@@ -186,6 +189,7 @@ internal sealed class Song
         if (Set == rated) return;
         var current = Current;
         Set = rated;
+        colours = null;
         selected = null;
         SelectReturning(current);
     }

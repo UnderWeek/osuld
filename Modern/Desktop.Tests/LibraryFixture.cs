@@ -9,6 +9,38 @@ internal static class LibraryFixture
     public const string Featured = "Glass shoreline";
     public const string Folder = "A large music library containing a full Songs directory";
 
+    // Controlled fixtures for the colour scale, wide selection and pagination.
+    // The regular desktop flow uses the real offline calculator.
+    internal static void WriteCircleSets(string root)
+    {
+        File.WriteAllBytes(Path.Join(root, "silence.wav"), Silence());
+        foreach (var (title, count) in new[] { ("Solstice", 1), ("Arches", 2), ("Spectrum", 15), ("Marathon", 40) })
+            for (int i = 0; i < count; i++)
+            {
+                string version = count switch
+                {
+                    1 => "Очень длинное название сложности для проверки отступов и букв",
+                    2 => i == 0 ? "Arles" : "Midnight",
+                    _ => $"Chart {i + 1}"
+                };
+                var chart = Chart(title, version, count == 2 ? 9.3 : 1 + 9d * i / count);
+                File.WriteAllText(Path.Join(root, $"{title}-{i}.osu"), chart.Replace(
+                    "A long artist name for checking the native difficulty meter and the score screen", "Stream tests"));
+            }
+    }
+
+    internal static double? Stars(Osuld.Library.MapEntry map)
+    {
+        int i = int.Parse(Path.GetFileNameWithoutExtension(map.Filename).Split('-')[1]);
+        return map.Title switch
+        {
+            "Solstice" => null,
+            "Arches" => i == 0 ? 8.51 : 8.92,
+            "Spectrum" => 1.15 + i * .53,
+            _ => .7 + i * .25
+        };
+    }
+
     public static string Write(string root)
     {
         string stable = Path.Join(root, Folder);

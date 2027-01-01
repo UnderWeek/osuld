@@ -23,7 +23,10 @@ var root = Directory.CreateTempSubdirectory("osuld-desktop-").FullName;
 Environment.SetEnvironmentVariable("OSULD_HOME", root);
 string stable = LibraryFixture.Write(Path.Join(root, "cache", "fixtures"));
 bool menus = args.Contains("--menus");
+int inspect = Array.IndexOf(args, "--inspect-lazer");
 File.WriteAllText(Path.Join(root, "osum.cfg"), $"firstrun = {(menus ? 1 : 0)}\nVolumeEffect = 0\nVolumeMusic = 0\nPathStable = {stable}\n");
+if (inspect >= 0)
+    File.AppendAllText(Path.Join(root, "osum.cfg"), $"MapSource = 2\nPathLazer = {Path.GetFullPath(args[inspect + 1])}\n");
 if (args.Contains("--missing"))
     File.AppendAllText(Path.Join(root, "osum.cfg"), $"MapSource = 2\nPathLazer = {Path.Join(root, "offline")}\n");
 string frames = Environment.GetEnvironmentVariable("OSULD_TEST_FRAMES");
@@ -31,6 +34,11 @@ if (!string.IsNullOrEmpty(frames)) Directory.CreateDirectory(frames);
 CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo(args.Contains("--ru") ? "ru-RU" : "en-US");
 using var lifetime = new ClassicDesktopStyleApplicationLifetime();
 GameApp.CalculateStars = DesktopRatings.Calculate;
+if (args.Contains("--circles"))
+{
+    LibraryFixture.WriteCircleSets(root);
+    GameApp.CalculateStars = LibraryFixture.Stars;
+}
 AppBuilder.Configure<GameApp>().UseSkia().UseHeadless(new AvaloniaHeadlessPlatformOptions
 {
     UseHeadlessDrawing = false
@@ -42,8 +50,29 @@ window.Height = 640;
 try
 {
     window.Show();
-    Until(() => Director.CurrentOsuMode == OsuMode.MainMenu && SongLibrary.Songs.Count >= 4, "initial load");
+    Until(() => Director.CurrentOsuMode == OsuMode.MainMenu && SongLibrary.Songs.Count > 0, "initial load", inspect >= 0 ? 60000 : 7000);
     Check(window.GetVisualDescendants().OfType<Control>().All(c => c is GameView), "only the game draws UI");
+    if (inspect >= 0)
+    {
+        Check(SongLibrary.Active == MapSource.Lazer, "read the requested lazer folder");
+        Until(() => !Director.IsTransitioning, "initial animation");
+        KeyTap(PhysicalKey.Enter);
+        Until(() => Picker()?.Browsing == true && !Director.IsTransitioning, "open picker");
+        window.KeyTextInput(args[inspect + 2]);
+        Settle(250);
+        KeyTap(PhysicalKey.Enter);
+        Until(() => Picker()?.VisibleCircles > 0, "show matching difficulty");
+        Settle(1250);
+        Capture("lazer-difficulties");
+        Console.WriteLine($"Visible {Picker().VisibleCircles} / AR {Player.Beatmap.Entry.ApproachRate} / stars {Player.Beatmap.Entry.StarRating:F2}");
+        return;
+    }
+    if (args.Contains("--circles"))
+    {
+        CircleFlow();
+        Console.WriteLine("Desktop difficulty circle tests passed.");
+        return;
+    }
     if (args.Contains("--missing"))
     {
         MissingSource();
@@ -317,6 +346,69 @@ void PointerPair(bool stream)
     Check(InputManager.TrackingPoints.Count == 0 && !InputManager.IsPressed, "no stuck contacts");
 }
 
+
+void CircleFlow()
+{
+    Until(() => !Director.IsTransitioning, "initial animation");
+    KeyTap(PhysicalKey.Enter);
+    Until(() => Picker()?.Browsing == true && !Director.IsTransitioning, "open picker");
+    void Open(string title)
+    {
+        if (!Picker().Browsing)
+        {
+            KeyTap(PhysicalKey.Escape);
+            Settle(500);
+        }
+        KeyTap(PhysicalKey.F, RawInputModifiers.Control);
+        window.KeyTextInput(title);
+        Settle(170);
+        KeyTap(PhysicalKey.Enter);
+        Until(() => Player.Beatmap?.Title == title && !Picker().Browsing, "choose " + title);
+        Settle(1150);
+    }
+    Open("Solstice");
+    Check(Picker().VisibleCircles == 1 && Player.Beatmap.Entry.StarRating == null, "one chart with unknown rating");
+    Capture("one");
+    Open("Arches");
+    Check(Picker().VisibleCircles == 2 && Player.Beatmap.Entry.StarRating == 8.51, "two distinct circles");
+    Capture("two");
+    Click(624, 320);
+    Settle(350);
+    Check(Player.Beatmap.Entry.Version == "Midnight" && Player.Beatmap.Entry.ApproachRate == 9.3, "direct click changes chart");
+    window.MouseWheel(new Point(568, 320), new Vector(0, 1));
+    Settle(320);
+    Check(Player.Beatmap.Entry.Version == "Arles", "wheel returns to previous chart");
+    Open("Spectrum");
+    Check(Picker().VisibleCircles == 15, "all 15 circles visible at 16:9");
+    Capture("fifteen");
+    Click(130, 320);
+    Settle(240);
+    Check(Player.Beatmap.Entry.Version == "Chart 1", "pick first");
+    Click(1006, 320);
+    Settle(240);
+    Check(Player.Beatmap.Entry.Version == "Chart 15", "pick last");
+    window.MouseDown(new Point(1006, 320), MouseButton.Left);
+    window.MouseMove(new Point(1123, 320), RawInputModifiers.LeftMouseButton);
+    window.MouseUp(new Point(1123, 320), MouseButton.Left);
+    Settle(420);
+    Check(Player.Beatmap.Entry.Version == "Chart 13", $"drag skips two positions without playing, got {Player.Beatmap?.Entry?.Version}");
+    Open("Marathon");
+    KeyTap(PhysicalKey.End);
+    Settle(300);
+    Check(Picker().FirstCircle + Picker().VisibleCircles == 40 && Player.Beatmap.Entry.Version == "Chart 40", "reveal last");
+    Capture("forty");
+    window.Width = 800;
+    window.Height = 600;
+    Settle(350);
+    Check(Picker().FirstCircle + Picker().VisibleCircles == 40, "preserve current chart after resize");
+    Capture("forty-narrow");
+    KeyTap(PhysicalKey.Home);
+    Settle(250);
+    Check(Picker().FirstCircle == 0 && Player.Beatmap.Entry.Version == "Chart 1", "return to first");
+    Click(100, 300);
+    Until(() => Director.CurrentOsuMode == OsuMode.Play && !Director.IsTransitioning, "click selected circle to play");
+    Check(DifficultyManager.PreEmpt == 1680, "play the chosen chart with AR 1");
+}
 
 void MissingSource()
 {

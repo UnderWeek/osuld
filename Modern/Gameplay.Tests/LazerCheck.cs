@@ -18,7 +18,7 @@ using SkiaSharp;
 // Never play a track, write scores, or print filenames and song metadata.
 internal static class LazerCheck
 {
-    internal static async Task Run(string root)
+    internal static async Task Run(string root, int step)
     {
         var cache = Directory.CreateTempSubdirectory("osuld-verify-");
         try
@@ -91,12 +91,12 @@ internal static class LazerCheck
                         if ((value & ScoreChange.Miss) != 0) missed++;
                     };
                     int start = notes[0].StartTime - 2000;
-                    int end = notes.Max(note => note.EndTime) + 600;
+                    int end = notes.Max(note => note.EndTime) + Math.Max(600, step);
                     int sample = 1;
-                    for (int time = start; time <= end; time += 16)
+                    for (int time = start; time <= end; time += step)
                     {
                         clock.Position = time / 1000d;
-                        Clock.UpdateCustom(.016);
+                        Clock.UpdateCustom(step / 1000d);
                         manager.Update();
                         steps++;
                         if (sample >= 6 || (time - start) * 6 < (end - start) * sample) continue;
@@ -128,7 +128,7 @@ internal static class LazerCheck
             }
 
             Console.WriteLine($"Matched AR and stars {matched}/{expected.Count}. Completed {passed}/{expected.Count} charts.");
-            Console.WriteLine($"{objects} objects, {sliders} sliders, {steps} simulated frames, {rendered} rendered.");
+            Console.WriteLine($"{objects} objects, {sliders} sliders, {steps} simulated frames at {step} ms, {rendered} rendered.");
             Console.WriteLine($"Verified {heads} heads, {ticks} slider ticks and {repeats} repeats.");
             if (before != File.GetLastWriteTimeUtc(database))
                 throw new IOException("The lazer database changed during this run. Close lazer and run the test again.");

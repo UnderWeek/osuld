@@ -137,6 +137,7 @@ internal sealed class GameView : GameSurface
             Track(e, true);
         };
         PointerMoved += (_, e) => Track(e, false);
+        PointerExited += (_, _) => Picker?.HoverChart(-1, -1);
         PointerReleased += (_, e) =>
         {
             Track(e, false);
@@ -206,6 +207,7 @@ internal sealed class GameView : GameSurface
         if (e.Pointer.Type == PointerType.Mouse)
         {
             pointer = position;
+            Picker?.HoverChart(pointer.X, pointer.Y);
             bool captured = e.Pointer.Captured == this;
             MouseButton(Left, captured && state.Properties.IsLeftButtonPressed);
             MouseButton(Right, captured && state.Properties.IsRightButtonPressed);

@@ -213,6 +213,9 @@ namespace osum.GameModes.SongSelect
             s_ScoreRank = new pSprite(null, new Vector2(GameBase.SuperWidePadding, 72)) { DrawDepth = 0.95f };
             s_ScoreRank.OnClick += Handle_ScoreInfoOnClick;
             spriteManagerDifficultySelect.Add(s_ScoreRank);
+#if MODERN
+            circles = new DifficultyCircles(spriteManagerDifficultySelect, s_ModeArrowLeft, s_ModeArrowRight, ActivateCircle);
+#endif
         }
 
         private void onSongInfoClick(object sender, EventArgs e)
@@ -279,12 +282,7 @@ namespace osum.GameModes.SongSelect
 
 #if MODERN
             if (State != SelectState.DifficultySelect || Math.Abs(dragDistance) > 25) return;
-            if (SelectedTrack?.IsStandard == true)
-            {
-                if (newDifficulty == DisplayMode) onStartButtonPressed(sender, e);
-                else ChangeVariant((int)newDifficulty - (int)DisplayMode);
-                return;
-            }
+            if (SelectedTrack?.IsStandard == true) return;
 #endif
             if (newDifficulty == Player.Difficulty)
                 onStartButtonPressed(sender, e);
@@ -391,11 +389,7 @@ namespace osum.GameModes.SongSelect
 
             velocity = 0;
 
-#if MODERN
-            switch (DisplayMode)
-#else
             switch (Player.Difficulty)
-#endif
             {
                 case Difficulty.Easy:
                     hasNext = true;
@@ -419,7 +413,7 @@ namespace osum.GameModes.SongSelect
             }
 
 #if MODERN
-            ApplyChart(ref hasPrevious, ref hasNext, ref text);
+            ApplyChart(ref hasPrevious, ref hasNext);
 #endif
             s_ModeArrowLeft.Colour = hasPrevious ? Color4.White : Color4.DarkGray;
             s_ModeArrowRight.Colour = hasNext ? Color4.White : Color4.DarkGray;
@@ -535,27 +529,11 @@ namespace osum.GameModes.SongSelect
             }, true);
         }
 
-        private void onStartButtonPressed(object sender, EventArgs args)
+        private void AnimateStreamStart()
         {
-            if (State != SelectState.DifficultySelect || Player.Beatmap == null) return;
-
-            if (Player.Difficulty == Difficulty.Expert && mapRequiresUnlock && !Player.Autoplay)
-            {
-                GameBase.Notify(LocalisationManager.GetString(OsuString.ExpertUnlock), delegate { pendingModeChange = false; });
-                return;
-            }
-
-            AudioEngine.PlaySample(OsuSamples.MenuHit);
-
-            State = SelectState.Starting;
-
             pDrawable activatedSprite = null;
 
-#if MODERN
-            switch (DisplayMode)
-#else
             switch (Player.Difficulty)
-#endif
             {
                 case Difficulty.Easy:
                     s_ModeButtonStream.FadeOut(200);
@@ -577,6 +555,27 @@ namespace osum.GameModes.SongSelect
             activatedSprite.Transform(new TransformationBounce(Clock.ModeTime, Clock.ModeTime + 500, 1.2f, 0.4f, 1));
 
             activatedSprite.AdditiveFlash(800, 0.8f).Transform(new TransformationF(TransformationType.Scale, 1, 1.5f, Clock.Time, Clock.Time + 800, EasingTypes.In));
+        }
+
+        private void onStartButtonPressed(object sender, EventArgs args)
+        {
+            if (State != SelectState.DifficultySelect || Player.Beatmap == null) return;
+
+            if (Player.Difficulty == Difficulty.Expert && mapRequiresUnlock && !Player.Autoplay)
+            {
+                GameBase.Notify(LocalisationManager.GetString(OsuString.ExpertUnlock), delegate { pendingModeChange = false; });
+                return;
+            }
+
+            AudioEngine.PlaySample(OsuSamples.MenuHit);
+
+            State = SelectState.Starting;
+
+#if MODERN
+            if (Player.Beatmap.IsStandard) circles.Launch();
+            else
+#endif
+                AnimateStreamStart();
 
             background.FlashColour(new Color4(200, 200, 200, 255), 800);
 

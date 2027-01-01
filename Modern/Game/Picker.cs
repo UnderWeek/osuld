@@ -207,6 +207,12 @@ public partial class SongSelectMode
 
     internal void Navigate(int step)
     {
+        if (State == SelectState.DifficultySelect && SelectedTrack?.IsStandard == true)
+        {
+            int current = SelectedTrack.Index, last = SelectedTrack.Count - 1;
+            ChooseChart(step == int.MinValue ? 0 : step == int.MaxValue ? last : Math.Clamp(current + step, 0, last));
+            return;
+        }
         if (!Browsing) return;
         if (filterChanged) RebuildRows();
         int firstTrack = query == null ? 0 : 1;
@@ -227,12 +233,14 @@ public partial class SongSelectMode
     internal void Resize()
     {
         songSelectOffset = visibleOffset = offsetBound;
+        circles?.Layout();
         if (rankingSpriteManager != null && rankingScores != null)
             rankingSpriteManager.FitContent(50 + (ScorePanel.PANEL_HEIGHT + 3) * rankingScores.Count);
     }
 
     internal void Scroll(float delta)
     {
+        if (State == SelectState.DifficultySelect) { ScrollVariants(delta); return; }
         if (State == SelectState.RankingDisplay) { rankingSpriteManager?.ScrollBy(delta * RowStep); return; }
         if (!Browsing) return;
         Highlight(-1);

@@ -1,9 +1,9 @@
 using System;
 using OpenTK;
 using OpenTK.Graphics;
+using Osuld;
 using osum.Audio;
 using osum.GameModes.Play;
-using osum.GameplayElements;
 using osum.Graphics.Sprites;
 using osum.Helpers;
 
@@ -11,27 +11,17 @@ namespace osum.GameModes.SongSelect;
 
 public partial class SongSelectMode
 {
-    // A standard chart has one playable stream. Keep its score independent of
-    // which of the three original carousel positions currently represents it.
-    private Difficulty DisplayMode
-    {
-        get
-        {
-            var song = SelectedTrack;
-            if (song?.IsStandard != true) return Player.Difficulty;
-            if (song.Count >= 3 && song.Index == 0) return Difficulty.Easy;
-            if (song.Count >= 2 && song.Index == song.Count - 1) return Difficulty.Expert;
-            return Difficulty.Normal;
-        }
-    }
+    private DifficultyCircles circles;
+    private float dragDistance, wheel;
+    private int descriptionGeneration, lastWheel;
 
-    private float dragDistance;
-    private int descriptionGeneration;
+    internal int VisibleCircles => circles?.VisibleCount ?? 0;
+    internal int FirstCircle => circles?.First ?? 0;
 
     private void DragCarousel(float dx)
     {
         dragDistance += dx / GameBase.InputToFixedWidthAlign;
-        if (Math.Abs(dragDistance) < 8) return;
+        if (Math.Abs(dragDistance) < 8 || SelectedTrack?.IsStandard == true) return;
         float offset = Math.Clamp(difficultySelectOffset + dragDistance, -mode_button_width, mode_button_width);
         MoveCarousel(offset, 0);
     }
@@ -51,9 +41,18 @@ public partial class SongSelectMode
         {
             float dx = dragDistance;
             dragDistance = 0;
-            if (Math.Abs(dx) >= 55) ChangeVariant(dx < 0 ? 1 : -1);
-            MoveCarousel(difficultySelectOffset, 200);
+            if (SelectedTrack?.IsStandard == true)
+            {
+                if (Math.Abs(dx) >= circles.Pitch * .55f)
+                    ChooseChart(Math.Clamp(SelectedTrack.Index - (int)Math.Round(dx / circles.Pitch), 0, SelectedTrack.Count - 1));
+            }
+            else
+            {
+                if (Math.Abs(dx) >= 55) ChangeVariant(dx < 0 ? 1 : -1);
+                MoveCarousel(difficultySelectOffset, 200);
+            }
         }
+        if (SelectedTrack?.IsStandard == true) return;
         ScaleButton(s_ModeButtonEasy);
         ScaleButton(s_ModeButtonStream);
         ScaleButton(s_ModeButtonExpert);
@@ -63,6 +62,22 @@ public partial class SongSelectMode
     {
         float distance = Math.Abs(button.Offset.X + button.Position.X);
         button.ScaleScalar = MathF.Sqrt(Math.Max(0, 1 - .002f * distance));
+    }
+
+    internal void HoverChart(float x, float y)
+    {
+        if (State == SelectState.DifficultySelect)
+            circles?.Hover(new Vector2(x, y) / GameBase.BaseToNativeRatio);
+    }
+
+    private void ScrollVariants(float delta)
+    {
+        if (Clock.Time - lastWheel > 180 || Math.Sign(wheel) != Math.Sign(delta)) wheel = 0;
+        lastWheel = Clock.Time;
+        wheel += delta;
+        if (Math.Abs(wheel) < .75f) return;
+        ChangeVariant(-Math.Sign(wheel));
+        wheel = 0;
     }
 
     internal void ChangeVariant(int step)
@@ -81,42 +96,46 @@ public partial class SongSelectMode
             return;
         }
 
-        int target = song.Index + Math.Sign(step);
-        if (target < 0 || target >= song.Count) return;
-        var previousMode = DisplayMode;
+        ChooseChart(song.Index + Math.Sign(step));
+    }
+
+    private void ActivateCircle(int index)
+    {
+        if (State != SelectState.DifficultySelect || Math.Abs(dragDistance) > 16) return;
+        if (index == SelectedTrack?.Index) StartSelected();
+        else ChooseChart(index);
+    }
+
+    private void ChooseChart(int target)
+    {
+        var song = SelectedTrack;
+        if (song?.IsStandard != true || target < 0 || target >= song.Count || target == song.Index) return;
         song.Choose(target);
         SelectedPanel.Beatmap = Player.Beatmap = song.Current;
-        if (SelectedPanel.s_Thumbnail is Osuld.Cover cover) cover.Select(song.Current);
+        if (SelectedPanel.s_Thumbnail is Cover cover) cover.Select(song.Current);
         AudioEngine.PlaySample(OsuSamples.ButtonTap);
-        if (previousMode == DisplayMode)
-        {
-            // Multiple middle difficulties share the stream position.
-            s_ModeButtonStream.AdditiveFlash(220, .5f);
-        }
         bmi = null;
         updateModeSelectionArrows(true);
     }
 
-    private void ApplyChart(ref bool previous, ref bool next, ref string text)
+    private void ApplyChart(ref bool previous, ref bool next)
     {
         var song = SelectedTrack;
-        if (song?.IsStandard == true)
+        bool standard = song?.IsStandard == true;
+        s_ModeButtonEasy.Bypass = s_ModeButtonStream.Bypass = s_ModeButtonExpert.Bypass =
+            s_ModeDescriptionText.Bypass = standard;
+        circles.Bind(standard ? song : null);
+        dragDistance = wheel = 0;
+        if (standard)
         {
-            var entry = song.Current.Entry;
             previous = song.Index > 0;
             next = song.Index < song.Count - 1;
-            var name = entry.Version;
-            if (name.Length > 28) name = name[..(char.IsHighSurrogate(name[26]) ? 26 : 27)] + "…";
-            text = $"{name}   /   AR {entry.ApproachRate:0.##}";
-            s_ModeButtonEasy.Colour = previous || DisplayMode == Difficulty.Easy ? Color4.White : Color4.DarkGray;
-            s_ModeButtonExpert.Colour = next || DisplayMode == Difficulty.Expert ? Color4.White : Color4.DarkGray;
         }
         else
         {
             s_ModeButtonEasy.Colour = Color4.White;
             s_ModeButtonExpert.Colour = mapRequiresUnlock ? Color4.Gray : Color4.White;
+            MoveCarousel(difficultySelectOffset, 200);
         }
-        dragDistance = 0;
-        MoveCarousel(difficultySelectOffset, 200);
     }
 }

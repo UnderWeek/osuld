@@ -1,0 +1,121 @@
+name: Mobile release candidates
+
+# Build without release secrets. Sign the Android packages offline and
+# provision the iOS device app separately from the public build runners.
+on:
+  workflow_dispatch:
+  push:
+    branches: [modern-platforms]
+    paths: ['.github/workflows/release-mobile.yml']
+
+permissions:
+  contents: read
+
+env:
+  VERSION: '1.1.0'
+  BUILD_NUMBER: '2'
+  DOTNET_CLI_TELEMETRY_OPTOUT: '1'
+
+jobs:
+  ios:
+    runs-on: macos-26
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 10.0.401
+      - name: Install iOS workload for Xcode 26.6
+        run: |
+          dotnet new globaljson --sdk-version 10.0.401 --roll-forward disable
+          sudo xcode-select --switch /Applications/Xcode_26.6.app/Contents/Developer
+          xcodebuild -version
+          dotnet workload install ios --version 10.0.401
+      - name: Build unsigned device app
+        run: |
+          dotnet build Modern/iOS/iOS.csproj -c Release -r ios-arm64 \
+            -p:ApplicationDisplayVersion="$VERSION" -p:ApplicationVersion="$BUILD_NUMBER" \
+            -p:EnableCodeSigning=false -p:CodesignRequireProvisioningProfile=false \
+            -p:ArchiveOnBuild=false -p:BuildIpa=false
+      - name: Check platform and package IPA
+        run: |
+          set -euo pipefail
+          apps=(Modern/iOS/bin/Release/net10.0-ios/ios-arm64/*.app)
+          test "${#apps[@]}" = 1
+          app="${apps[0]}"
+          info="$app/Info.plist"
+          test "$(plutil -extract CFBundleIdentifier raw "$info")" = com.underweek.osuld
+          exe="$app/$(plutil -extract CFBundleExecutable raw "$info")"
+          test -x "$exe"
+          test "$(lipo -archs "$exe")" = arm64
+          xcrun vtool -show-build "$exe" | grep -E 'platform IOS$'
+          mkdir Payload
+          ditto "$app" Payload/osuld.app
+          ditto -c -k --keepParent --norsrc Payload "osuld-$VERSION-ios-arm64-unsigned.ipa"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ios-arm64
+          path: osuld-*.ipa
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 7
+
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - family: x86
+            rids: android-x64%3Bandroid-x86
+            abis: x86,x86_64
+          - family: arm
+            rids: android-arm64%3Bandroid-arm
+            abis: arm64-v8a,armeabi-v7a
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 10.0.405
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+      - run: |
+          dotnet new globaljson --sdk-version 10.0.405 --roll-forward disable
+          dotnet workload install android
+      - name: Build APK and verify ABI coverage
+        env:
+          RIDS: ${{ matrix.rids }}
+          ABIS: ${{ matrix.abis }}
+          FAMILY: ${{ matrix.family }}
+        run: |
+          dotnet publish Modern/Android/Android.csproj -c Release -o dist \
+            -p:ApplicationDisplayVersion="$VERSION" -p:ApplicationVersion="$BUILD_NUMBER" \
+            -p:RuntimeIdentifiers="$RIDS" -p:AndroidPackageFormats=apk -p:AndroidCreatePackagePerAbi=false \
+            -p:AndroidSdkDirectory="$ANDROID_HOME" -p:JavaSdkDirectory="$JAVA_HOME"
+          python3 - <<'PY'
+          import os, pathlib, shutil, zipfile
+          apk = pathlib.Path('dist/com.underweek.osuld.apk')
+          with zipfile.ZipFile(apk) as z:
+              libs = [n for n in z.namelist() if n.startswith('lib/') and n.endswith('.so')]
+              abis = {n.split('/')[1] for n in libs}
+              print(sorted(abis))
+              assert abis == set(os.environ['ABIS'].split(','))
+              for abi in abis:
+                  for lib in ['libbass.so', 'libSkiaSharp.so', 'librealm-wrappers.so']:
+                      assert f'lib/{abi}/{lib}' in libs, (abi, lib)
+          shutil.copyfile(apk, f"osuld-{os.environ['VERSION']}-android-{os.environ['FAMILY']}-unsigned.apk")
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android-${{ matrix.family }}
+          path: osuld-*.apk
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7

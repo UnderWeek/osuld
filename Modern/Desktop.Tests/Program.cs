@@ -52,6 +52,12 @@ try
     window.Show();
     Until(() => Director.CurrentOsuMode == OsuMode.MainMenu && SongLibrary.Songs.Count > 0, "initial load", inspect >= 0 ? 60000 : 7000);
     Check(window.GetVisualDescendants().OfType<Control>().All(c => c is GameView), "only the game draws UI");
+    if (args.Contains("--controls"))
+    {
+        ControlsFlow();
+        Console.WriteLine("Desktop control tests passed.");
+        return;
+    }
     if (inspect >= 0)
     {
         Check(SongLibrary.Active == MapSource.Lazer, "read the requested lazer folder");
@@ -346,6 +352,99 @@ void PointerPair(bool stream)
     Check(InputManager.TrackingPoints.Count == 0 && !InputManager.IsPressed, "no stuck contacts");
 }
 
+
+void ControlsFlow()
+{
+    var config = GameHost.Controls;
+    var none = RawInputModifiers.None;
+    Until(() => !Director.IsTransitioning, "initial animation");
+    KeyTap(PhysicalKey.Comma, RawInputModifiers.Meta);
+    Until(() => Director.CurrentOsuMode == OsuMode.Options && !Director.IsTransitioning, "open bindings");
+    Settle(820);
+    Capture("keys");
+    Check(config[PlayAction.Hit1] == PhysicalKey.Z && config[PlayAction.Hit2] == PhysicalKey.X, "default keys");
+    Click(568, 222);
+    Settle(150);
+    Capture("listening");
+    KeyTap(PhysicalKey.F);
+    Check(config[PlayAction.Hit1] == PhysicalKey.F, "rebind K1 using native button");
+    Click(568, 313);
+    KeyTap(PhysicalKey.Escape);
+    Check(Director.CurrentOsuMode == OsuMode.Options && config[PlayAction.Hit2] == PhysicalKey.X,
+        "Escape cancels key capture");
+    Click(568, 313);
+    KeyTap(PhysicalKey.F);
+    Check(config[PlayAction.Hit1] == PhysicalKey.X && config[PlayAction.Hit2] == PhysicalKey.F, "swap duplicate keys");
+    Click(568, 222);
+    KeyTap(PhysicalKey.D);
+    Check(config[PlayAction.Hit1] == PhysicalKey.D, "rebind K1 to D");
+    Check(!config.Bind(PlayAction.Anchor, PhysicalKey.Escape) && !config.Bind(PlayAction.Hit2, PhysicalKey.F10),
+        "reserved shortcuts");
+    KeyTap(PhysicalKey.F10);
+    Check(!config.MouseButtons, "toggle mouse buttons");
+    using (var saved = new pConfigManager(Path.Join(root, "osum.cfg")))
+    {
+        var restored = new DesktopControls(saved);
+        Check(restored[PlayAction.Hit1] == PhysicalKey.D && restored[PlayAction.Hit2] == PhysicalKey.F &&
+            !restored.MouseButtons, "control settings survive relaunch");
+    }
+    string guide = osum.Localisation.LocalisationManager.GetString(osum.Localisation.OsuString.HitCircle1);
+    Check(guide.Contains("D") && guide.Contains("F") && !guide.Contains('<'), "tutorial uses bound keys");
+    Capture("remapped");
+    KeyTap(PhysicalKey.End);
+    Settle(800);
+    Capture("last-options");
+    KeyTap(PhysicalKey.Escape);
+    Until(() => Director.CurrentOsuMode == OsuMode.MainMenu && !Director.IsTransitioning, "leave key bindings");
+    KeyTap(PhysicalKey.Enter);
+    Until(() => Picker()?.Browsing == true && !Director.IsTransitioning, "open picker");
+    Settle(600);
+    Click(330, 255);
+    Until(() => Picker()?.Browsing == false, "clicks remain enabled in menus");
+    KeyTap(PhysicalKey.Enter);
+    Until(() => Director.CurrentOsuMode == OsuMode.Play && !Director.IsTransitioning, "play with custom bindings");
+    Settle(1600);
+    window.MouseDown(new Point(568, 320), MouseButton.Left);
+    Tick();
+    Check(!InputManager.IsPressed, "mouse presses disabled on the playfield");
+    window.MouseUp(new Point(568, 320), MouseButton.Left);
+    window.KeyPressQwerty(PhysicalKey.Z, none);
+    Check(!InputManager.IsPressed, "old binding inactive");
+    window.KeyReleaseQwerty(PhysicalKey.Z, none);
+    window.KeyPressQwerty(PhysicalKey.D, none);
+    window.KeyPressQwerty(PhysicalKey.D, none);
+    window.KeyPressQwerty(PhysicalKey.F, none);
+    Check(InputManager.TrackingPoints.Count == 2, "two contacts with no key repeat");
+    window.KeyReleaseQwerty(PhysicalKey.D, none);
+    window.KeyReleaseQwerty(PhysicalKey.F, none);
+    Check(!InputManager.IsPressed, "release remapped keys");
+    Click(1107, 26);
+    Check(((Player)Director.CurrentMode).IsPaused, "mouse can still pause");
+    Settle(510);
+    KeyTap(PhysicalKey.P);
+    Settle(480);
+    Check(!((Player)Director.CurrentMode).IsPaused, "custom pause key");
+    KeyTap(PhysicalKey.F10);
+    window.MouseDown(new Point(568, 320), MouseButton.Right);
+    Tick();
+    Check(InputManager.IsPressed, "right button re-enabled");
+    GameApp.Suspend();
+    Check(!InputManager.IsPressed && ((Player)Director.CurrentMode).IsPaused, "focus loss releases and pauses");
+    window.MouseUp(new Point(568, 320), MouseButton.Right);
+    Settle(470);
+    KeyTap(PhysicalKey.Escape);
+    Settle(450);
+    var before = Director.CurrentMode;
+    KeyTap(PhysicalKey.Backquote);
+    Settle(580);
+    Check(before == Director.CurrentMode && !Director.IsTransitioning, "quick tap does not restart");
+    window.KeyPressQwerty(PhysicalKey.Backquote, none);
+    Until(() => Director.CurrentMode != before && !Director.IsTransitioning, "hold to retry");
+    window.KeyReleaseQwerty(PhysicalKey.Backquote, none);
+    Check(Director.CurrentOsuMode == OsuMode.Play && Player.Beatmap != null, "retry same chart");
+    config.ResetKeys();
+    Check(config[PlayAction.Hit1] == PhysicalKey.Z && config[PlayAction.Hit2] == PhysicalKey.X, "reset bindings");
+}
 
 void CircleFlow()
 {

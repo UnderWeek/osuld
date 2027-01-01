@@ -16,6 +16,10 @@ namespace osum.Localisation
             if (!initialised)
                 init();
 
+#if MODERN
+            if (strings[stringType].Contains('<') && Osuld.GameHost.Controls != null)
+                return Osuld.GameHost.Controls.FormatGuide(strings[stringType]);
+#endif
             return strings[stringType];
         }
 

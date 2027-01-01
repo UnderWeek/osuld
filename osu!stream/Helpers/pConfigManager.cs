@@ -34,6 +34,11 @@ namespace osum.Helpers
             if (dirty) SaveConfig();
         }
 
+#if MODERN
+        internal T GetOptional<T>(string key, T defaultValue) =>
+            entriesRaw.ContainsKey(key) ? GetValue(key, defaultValue) : defaultValue;
+#endif
+
         public T GetValue<T>(string key, T defaultValue)
         {
             object obj;

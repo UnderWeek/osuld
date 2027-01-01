@@ -18,7 +18,7 @@ using osum.Support.iPhone;
 
 namespace osum.GameModes.Options
 {
-    public class Options : GameMode
+    public partial class Options : GameMode
     {
         private BackButton s_ButtonBack;
 
@@ -46,7 +46,11 @@ namespace osum.GameModes.Options
             background.AlphaBlend = false;
             spriteManager.Add(background);
 
+#if MODERN
+            s_ButtonBack = new BackButton(delegate { GoBack(); }, Director.LastOsuMode == OsuMode.MainMenu);
+#else
             s_ButtonBack = new BackButton(delegate { Director.ChangeMode(OsuMode.MainMenu); }, Director.LastOsuMode == OsuMode.MainMenu);
+#endif
             smd.AddNonDraggable(s_ButtonBack);
 
             if (MainMenu.MainMenu.InitializeBgm())
@@ -162,6 +166,7 @@ namespace osum.GameModes.Options
             smd.Add(text);
 #if MODERN
             contentHeight = vPos + text.MeasureText().Y / GameBase.BaseToNativeRatioAligned;
+            if (!Osuld.GameHost.Mobile) AddDesktopOptions();
             smd.FitContent(contentHeight);
 #endif
 

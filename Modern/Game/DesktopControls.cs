@@ -1,0 +1,110 @@
+using System;
+using Avalonia.Input;
+using osum.Helpers;
+using static Osuld.SongLibrary;
+
+namespace Osuld;
+
+internal enum PlayAction { Hit1, Hit2, Anchor, Retry, Pause }
+
+internal sealed class DesktopControls
+{
+    private static readonly PhysicalKey[] defaults =
+        [PhysicalKey.Z, PhysicalKey.X, PhysicalKey.Space, PhysicalKey.Backquote, PhysicalKey.P];
+    private readonly PhysicalKey[] keys = (PhysicalKey[])defaults.Clone();
+    private readonly pConfigManager config;
+
+    internal PhysicalKey this[PlayAction action] => keys[(int)action];
+    internal bool MouseButtons { get; private set; }
+    internal bool PauseOnFocusLoss { get; private set; }
+
+    internal DesktopControls(pConfigManager config)
+    {
+        this.config = config;
+        foreach (var action in Enum.GetValues<PlayAction>())
+        {
+            string value = config.GetOptional("Key" + action, "");
+            if (Enum.TryParse<PhysicalKey>(value, true, out var key) && Enum.IsDefined(key) && Allowed(key))
+                Assign(action, key);
+        }
+        MouseButtons = config.GetOptional("MouseButtons", true);
+        PauseOnFocusLoss = config.GetOptional("PauseOnFocusLoss", true);
+    }
+
+    // Global shortcuts, OS modifiers and keys that can't deliver a reliable
+    // release event are unavailable for gameplay. Escape always remains Back.
+    private static bool Allowed(PhysicalKey key) => key switch
+    {
+        PhysicalKey.MetaLeft or PhysicalKey.MetaRight or PhysicalKey.ControlLeft or PhysicalKey.ControlRight
+            or PhysicalKey.CapsLock or PhysicalKey.ContextMenu or PhysicalKey.Tab or PhysicalKey.Enter
+            or PhysicalKey.AltLeft or PhysicalKey.AltRight or PhysicalKey.NumLock
+            or PhysicalKey.F10 or PhysicalKey.F11 => false,
+        >= PhysicalKey.Backquote and <= PhysicalKey.Space or
+        >= PhysicalKey.Delete and <= PhysicalKey.NumPadSubtract or
+        >= PhysicalKey.F1 and <= PhysicalKey.F12 => true,
+        _ => false
+    };
+
+    private void Assign(PlayAction action, PhysicalKey key)
+    {
+        // Swapping rather than unbinding keeps both hit keys usable.
+        int other = Array.IndexOf(keys, key);
+        if (other >= 0) keys[other] = this[action];
+        keys[(int)action] = key;
+    }
+
+    private void SaveKeys()
+    {
+        foreach (var action in Enum.GetValues<PlayAction>())
+            config.SetValue("Key" + action, this[action].ToString());
+        config.SaveConfig();
+    }
+
+    internal bool Bind(PlayAction action, PhysicalKey key)
+    {
+        if (!Allowed(key)) return false;
+        Assign(action, key);
+        SaveKeys();
+        return true;
+    }
+
+    internal void ResetKeys()
+    {
+        defaults.CopyTo(keys, 0);
+        SaveKeys();
+    }
+
+    internal void ToggleMouse()
+    {
+        config.SetValue("MouseButtons", MouseButtons = !MouseButtons);
+        config.SaveConfig();
+    }
+
+    internal void ToggleFocusPause()
+    {
+        config.SetValue("PauseOnFocusLoss", PauseOnFocusLoss = !PauseOnFocusLoss);
+        config.SaveConfig();
+    }
+
+    internal string Label(PlayAction action) => this[action] switch
+    {
+        PhysicalKey.Space => T("Space", "Пробел"),
+        PhysicalKey.Backquote => T("Backquote", "Ё / `"),
+        PhysicalKey.ShiftLeft => T("Left Shift", "Левый Shift"),
+        PhysicalKey.ShiftRight => T("Right Shift", "Правый Shift"),
+        PhysicalKey.ArrowLeft => "←", PhysicalKey.ArrowRight => "→",
+        PhysicalKey.ArrowDown => "↓", PhysicalKey.ArrowUp => "↑",
+        PhysicalKey.Minus => "-", PhysicalKey.Equal => "=", PhysicalKey.Comma => ",",
+        PhysicalKey.Period => ".", PhysicalKey.Slash => "/", PhysicalKey.Semicolon => ";",
+        PhysicalKey.BracketLeft => "[", PhysicalKey.BracketRight => "]",
+        PhysicalKey.Backslash => "\\", PhysicalKey.Quote => "'",
+        >= PhysicalKey.Digit0 and <= PhysicalKey.Digit9 => this[action].ToString()[5..],
+        _ => this[action].ToString()
+    };
+
+    internal string FormatGuide(string text) => text
+        .Replace("<K1>", Label(PlayAction.Hit1))
+        .Replace("<K2>", Label(PlayAction.Hit2))
+        .Replace("<PIN>", Label(PlayAction.Anchor))
+        .Replace("<MOUSE>", MouseButtons ? T(" You can also use either mouse button.", " Можно играть и кнопками мыши.") : "");
+}

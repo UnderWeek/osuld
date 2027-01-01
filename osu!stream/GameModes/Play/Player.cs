@@ -1118,6 +1118,17 @@ namespace osum.GameModes.Play
         protected bool ShowGuideFingers;
         protected ProgressDisplay progressDisplay;
         private pSpriteDynamic mapBackgroundImage;
+#if MODERN
+        internal bool PauseButtonAt(PointF position)
+        {
+            if (menuPauseButton == null || !menuPauseButton.HandleInput || menuPauseButton.Alpha == 0) return false;
+            Box2 bounds = menuPauseButton.DisplayRectangle;
+            float margin = menuPauseButton.ClickableMargin;
+            float x = position.X / GameBase.BaseToNativeRatio, y = position.Y / GameBase.BaseToNativeRatio;
+            return x >= bounds.Left - margin && x <= bounds.Right + margin &&
+                   y >= bounds.Top - margin && y <= bounds.Bottom + margin;
+        }
+#endif
         private pSprite menuPauseButton;
         private ScoreChange lastJudgeType = ScoreChange.Ignore;
     }

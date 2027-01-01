@@ -17,8 +17,8 @@ public sealed class TextureGl : IDisposable
     internal SKImage Image;
     private SKShader imageShader;
     internal SKShader ImageShader => imageShader ??= Image.ToShader();
-    internal SKVertices Track;
-    internal SKShader Profile; // owned by the hit object manager
+    internal SKShader Track;
+    internal SKRect TrackBounds;
     internal int TextureWidth, TextureHeight;
     internal int potWidth => TextureWidth;
     internal int potHeight => TextureHeight;
@@ -34,7 +34,6 @@ public sealed class TextureGl : IDisposable
         Track?.Dispose();
         Image = null;
         Track = null;
-        Profile = null;
     }
     public void Dispose() => Delete();
     public void Bind() => GL.Texture = this;
@@ -84,8 +83,8 @@ public sealed class TextureGl : IDisposable
         {
             canvas.Save();
             canvas.Translate(pos.X, pos.Y);
-            spritePaint.Shader = Profile;
-            canvas.DrawVertices(Track, SKBlendMode.Modulate, spritePaint);
+            spritePaint.Shader = Track;
+            canvas.DrawRect(TrackBounds, spritePaint);
             spritePaint.Shader = null;
             canvas.Restore();
             return;

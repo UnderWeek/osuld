@@ -328,7 +328,7 @@ namespace osum.Graphics
         internal static void PopulateSurfaces()
         {
 #if MODERN
-            // Skia retains a textured mesh per visible slider.
+            // Skia retains a distance texture per visible slider.
 #else
             if (availableSurfaces == null && RequireSurfaces)
             {

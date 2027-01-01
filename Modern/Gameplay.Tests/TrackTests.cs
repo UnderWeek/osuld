@@ -56,6 +56,43 @@ internal static class TrackTests
         if (bitmap.GetPixel(300, 60).Alpha == 0 || bitmap.GetPixel(365, 60).Alpha == 0 ||
             bitmap.GetPixel(175, 80).Alpha == 0)
             throw new InvalidOperationException("Reversals require a round outside cap and an unbroken centre");
+
+        // A single slider crossing itself is one translucent surface. A white
+        // border may only appear at the outer edge, never along either centre.
+        Vector2[] cross = [new(60, 200), new(520, 200), new(270, 70), new(270, 390)];
+        var path = new List<Line>();
+        for (int i = 1; i < cross.Length; i++) path.Add(new Line(cross[i - 1], cross[i]));
+        canvas.Clear(SKColors.Transparent);
+        renderer.Draw(texture, path, path.Count - 1, cross[^1], bounds, 38, 0);
+        texture.Draw(Vector2.Zero, Vector2.Zero, Color4.White, Vector2.One, 0, rect);
+        for (int x = 70; x < 516; x++)
+            CheckCentre(x, 200, "crossing");
+
+        // Dense backtracking (as used in slider-art maps) must not grow
+        // teeth, accumulate opacity, or turn the skin's border inside out.
+        path.Clear();
+        var start = new Vector2(70, 200);
+        for (int i = 0; i < 18000; i++)
+        {
+            var next = new Vector2(70 + i / 40, 200 + (i % 2 == 0 ? 1 : -1));
+            path.Add(new Line(start, next));
+            start = next;
+        }
+        canvas.Clear(SKColors.Transparent);
+        renderer.Draw(texture, path, path.Count - 1, start, bounds, 38, 0);
+        texture.Draw(Vector2.Zero, Vector2.Zero, Color4.White, Vector2.One, 0, rect);
+        for (int x = 70; x < 519; x++)
+        {
+            CheckCentre(x, 200, "dense path");
+            if (bitmap.GetPixel(x, 167).Green < 210 || bitmap.GetPixel(x, 157).Alpha != 0)
+                throw new InvalidOperationException($"Irregular boundary at {x}");
+        }
+        void CheckCentre(int x, int y, string label)
+        {
+            var sample = bitmap.GetPixel(x, y);
+            if (sample.Alpha is < 195 or > 205 || sample.Green > 105)
+                throw new InvalidOperationException($"{label} at {x},{y} contains a seam or overdraw: {sample}");
+        }
         canvas.Clear(SKColors.Transparent);
     }
 

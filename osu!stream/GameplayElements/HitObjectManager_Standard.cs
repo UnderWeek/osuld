@@ -31,14 +31,15 @@ namespace osum.GameplayElements
             beatmap.DifficultyOverall = (byte)Math.Round(profile.OverallDifficulty);
             beatmap.DifficultyHpDrainRate = (byte)Math.Round(profile.DrainRate);
 
-            int first = map.Notes[0].Time;
+            var notes = Mods.Has(PlayMods.TP) ? TargetPractice.Build(map) : map.Notes;
+            int first = notes[0].Time;
             CountdownTime = map.Countdown ? first : 0;
             AudioLeadIn = Math.Max(map.AudioLeadIn, profile.Preempt - first);
 
             bool mirror = Mods.Has(PlayMods.HR);
             static Vector2 Flip(Vector2 p) => new(p.X, 384 - p.Y);
             bool forceCombo = true;
-            foreach (var note in map.Notes)
+            foreach (var note in notes)
             {
                 bool newCombo = forceCombo || note.Type.HasFlag(HitObjectType.NewCombo);
                 int comboOffset = newCombo ? ((int)note.Type >> 4) & 7 : 0;
@@ -53,6 +54,7 @@ namespace osum.GameplayElements
                 else
                     obj = hitFactory.CreateHitCircle(position, note.Time, newCombo, note.Sound, comboOffset);
 
+                if (Mods.Has(PlayMods.TP) && obj is HitCircle target) target.MakeTarget();
                 if (Mods.Has(PlayMods.HD))
                 {
                     bool firstObject = note == map.Notes[0];

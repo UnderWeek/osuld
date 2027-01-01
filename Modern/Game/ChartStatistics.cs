@@ -7,11 +7,12 @@ namespace Osuld;
 internal readonly record struct ChartStatistics(int Duration, double MinBpm, double MaxBpm,
     int Circles, int Sliders, int Spinners, int MaxCombo)
 {
-    internal static ChartStatistics From(StandardBeatmap chart)
+    internal static ChartStatistics From(StandardBeatmap chart, PlayMods mods = PlayMods.None)
     {
-        int start = chart.Notes[0].Time, end = start;
-        int sliders = 0, spinners = 0, combo = chart.Notes.Count;
-        foreach (var note in chart.Notes)
+        var notes = mods.Has(PlayMods.TP) ? TargetPractice.Build(chart) : chart.Notes;
+        int start = notes[0].Time, end = start;
+        int sliders = 0, spinners = 0, combo = notes.Count;
+        foreach (var note in notes)
         {
             end = Math.Max(end, note.EndTime);
             if (note.Slider is { } slider)
@@ -41,6 +42,6 @@ internal readonly record struct ChartStatistics(int Duration, double MinBpm, dou
             bpm = point.bpm;
         }
         return new ChartStatistics(end - start, Math.Min(low, bpm), Math.Max(high, bpm),
-            chart.Notes.Count - sliders - spinners, sliders, spinners, combo);
+            notes.Count - sliders - spinners, sliders, spinners, combo);
     }
 }

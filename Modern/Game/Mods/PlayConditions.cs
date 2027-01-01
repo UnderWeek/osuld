@@ -34,6 +34,7 @@ public partial class Player
 
     private void InitConditions()
     {
+        if (Mods.Has(TP)) scoreDisplay.s_Accuracy.Bypass = true;
         if (Mods.Has(FL) && !Cinema) flashlight = new Flashlight();
         if (Mods.Has(AP))
         {

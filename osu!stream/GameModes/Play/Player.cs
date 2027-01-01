@@ -800,6 +800,12 @@ namespace osum.GameModes.Play
             }
 
 #if MODERN
+            if (hitObject is HitCircle { IsTarget: true } target)
+            {
+                CurrentScore.TargetPoints += target.TargetPoints;
+                CurrentScore.hitScore = CurrentScore.TargetPoints;
+                CurrentScore.comboBonusScore = 0;
+            }
             v2?.Judge(CurrentScore, change);
             CheckCondition(change, hitObject);
 #endif
@@ -914,7 +920,11 @@ namespace osum.GameModes.Play
                 scoreDisplay?.Draw();
             }
 
+#if MODERN
+            if (hud && (Mods & Osuld.PlayMods.TP) == 0) healthBar?.Draw();
+#else
             if (hud) healthBar?.Draw();
+#endif
 
             if (GuideFingers != null && ShowGuideFingers) GuideFingers.Draw();
 

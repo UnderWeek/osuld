@@ -28,7 +28,7 @@ internal static class ModEffectsTests
         GL.Canvas = canvas;
         try
         {
-            foreach (var mods in new[] { RX, AP, SO, HD, FL, AT, CM })
+            foreach (var mods in new[] { RX, AP, SO, HD, FL, AT, CM, TP })
             {
                 Player.Autoplay = mods.Has(ModRules.Watch);
                 using var map = new Beatmap(entry) { Mods = mods };
@@ -37,8 +37,8 @@ internal static class ModEffectsTests
                 manager.SetActiveStream();
                 var notes = manager.ActiveStreamObjects;
                 var circle = (HitCircle)notes[0];
-                var slider = (Slider)notes[1];
-                var spinner = (Spinner)notes[^1];
+                var slider = notes[1] as Slider;
+                var spinner = notes[^1] as Spinner;
                 void Frame(int time, float x = 0, float y = 0)
                 {
                     clock.Position = time / 1000d;
@@ -46,6 +46,21 @@ internal static class ModEffectsTests
                     GameBase.Scheduler.Update();
                     manager.SetAim(new PointF(x, y));
                     manager.Update();
+                }
+                if (mods == TP)
+                {
+                    var stats = ChartStatistics.From(map.ReadChart(), TP);
+                    Check(stats.Circles == notes.Count && notes.All(n => n is HitCircle { IsTarget: true }),
+                        "Target Practice replaces the original chart and matches Song Info");
+                    Frame(circle.StartTime);
+                    Check(manager.HandlePressAt(new TrackingPoint(new PointF(circle.Position.X, circle.Position.Y))) &&
+                        circle.TargetPoints == 250, "perfect target hit");
+                    var second = (HitCircle)notes[1];
+                    Frame(second.StartTime + 24);
+                    Check(manager.HandlePressAt(new TrackingPoint(new PointF(second.Position.X + 11, second.Position.Y))) &&
+                        second.TargetPoints is > 0 and < 250, "both radial distance and timing affect target score");
+                    Check(TargetPractice.Points(.5, 0) < TargetPractice.Points(0, 0) &&
+                        TargetPractice.Points(0, .5) < TargetPractice.Points(0, 0), "independent target penalties");
                 }
                 if (mods == RX)
                 {

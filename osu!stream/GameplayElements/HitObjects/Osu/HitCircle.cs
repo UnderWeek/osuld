@@ -75,6 +75,9 @@ namespace osum.GameplayElements.HitObjects.Osu
             int hitTime = Clock.AudioTimeInputAdjust;
             int accuracy = Math.Abs(hitTime - StartTime);
 
+#if MODERN
+            if (IsTarget) return hitValue = JudgeTarget(accuracy);
+#endif
             if (accuracy < DifficultyManager.HitWindow300 || Player.Autoplay)
                 hitValue = ScoreChange.Hit300;
             else if (accuracy < DifficultyManager.HitWindow100)
@@ -125,6 +128,9 @@ namespace osum.GameplayElements.HitObjects.Osu
                 }
             }
 
+#if MODERN
+            if (IsTarget && TargetPoints > 0) { ShowTargetPoints(); return; }
+#endif
             base.HitAnimation(action);
         }
 

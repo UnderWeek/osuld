@@ -31,14 +31,16 @@ public partial class SongSelectMode
         if (extraArtist) Line(entry.ArtistUnicode, y += 27, 18, light, 365);
         if (entry.Source != null) Line(entry.Source, y + 28, 18, light);
 
-        Line(entry.Version, 0, 25, Color4.SkyBlue);
+        Line(SelectedMods == PlayMods.None ? entry.Version : $"{SelectedMods.Codes()}   {entry.Version}", 0, 25, Color4.SkyBlue);
         Line(DifficultyCircles.Parameters(entry), 32, 20, Color4.White);
         var timing = Line("", 63, 19, Color4.White);
         var objects = Line("", 92, 18, Color4.White);
         string speed = entry.SliderMultiplier.ToString("0.###", CultureInfo.InvariantCulture);
         string rate = entry.SliderTickRate.ToString("0.###", CultureInfo.InvariantCulture);
-        Line(T($"Slider multiplier {speed}×    Tick rate {rate}", $"Множитель слайдера {speed}×    Тиков на долю {rate}"),
-            120, 17, light);
+        if (SelectedMods.Has(PlayMods.TP))
+            Line(T("Hit the centre in time for 250 points.", "За точное попадание в центр — 250 очков."), 120, 17, light);
+        else Line(T($"Slider multiplier {speed}×    Tick rate {rate}", $"Множитель слайдера {speed}×    Тиков на долю {rate}"),
+                120, 17, light);
         if (!string.IsNullOrWhiteSpace(entry.Creator))
             Line(T("Level design by ", "Автор карты — ") + entry.Creator, 164, 18, Color4.White, 385);
 
@@ -61,12 +63,13 @@ public partial class SongSelectMode
     private async Task LoadChartStatistics(Beatmap map, pText timing, pText objects)
     {
         var token = listLifetime.Token;
+        var mods = SelectedMods;
         bool Current() => !token.IsCancellationRequested && State == SelectState.SongInfo &&
             SelectedPanel?.Beatmap == map && songInfoSpriteManager.Sprites.Contains(timing);
         ChartStatistics stats;
         try
         {
-            stats = await Task.Run(() => ChartStatistics.From(map.ReadChart()), token);
+            stats = await Task.Run(() => ChartStatistics.From(map.ReadChart(), mods), token);
         }
         catch (OperationCanceledException) { return; }
         catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException
@@ -77,13 +80,15 @@ public partial class SongSelectMode
         }
         if (!Current()) return;
 
-        double speed = SelectedMods.Rate();
+        double speed = mods.Rate();
         int seconds = (int)(stats.Duration / speed / 1000);
         string low = (stats.MinBpm * speed).ToString("0.##", CultureInfo.InvariantCulture);
         string high = (stats.MaxBpm * speed).ToString("0.##", CultureInfo.InvariantCulture);
         string bpm = low == high ? low : $"{low}–{high}";
         timing.Text = $"{seconds / 60}:{seconds % 60:00}    {bpm} BPM    {T("Max combo", "Макс. комбо")} {stats.MaxCombo}×";
-        objects.Text = T($"Circles {stats.Circles}    Sliders {stats.Sliders}    Spinners {stats.Spinners}",
-            $"Круги {stats.Circles}    Слайдеры {stats.Sliders}    Спиннеры {stats.Spinners}");
+        objects.Text = mods.Has(PlayMods.TP)
+            ? T($"Targets {stats.Circles}", $"Мишени {stats.Circles}")
+            : T($"Circles {stats.Circles}    Sliders {stats.Sliders}    Spinners {stats.Spinners}",
+                $"Круги {stats.Circles}    Слайдеры {stats.Sliders}    Спиннеры {stats.Spinners}");
     }
 }

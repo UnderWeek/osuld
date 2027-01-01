@@ -566,6 +566,9 @@ namespace osum.GameplayElements
                 }
             }
 
+#if MODERN
+            if (found is HitCircle { IsTarget: true } target) target.AimTarget(point);
+#endif
             TriggerScoreChange(found.Hit(), found, index);
             return true;
         }

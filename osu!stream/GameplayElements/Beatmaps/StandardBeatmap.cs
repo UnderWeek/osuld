@@ -43,7 +43,7 @@ namespace osum.GameplayElements.Beatmaps
             SampleSetInfo Samples, int EndTime, SliderData Slider);
 
         internal sealed record SliderData(CurveTypes Curve, List<Vector2> Points, int Spans, double Length,
-            double Velocity, double TickDistance, List<HitObjectSoundType> Sounds, List<SampleSetInfo> Samples);
+            double Velocity, double TickDistance, int TicksPerSpan, List<HitObjectSoundType> Sounds, List<SampleSetInfo> Samples);
 
         private SampleSet sampleBank = SampleSet.Normal;
         private int sampleVolume = 100;
@@ -304,7 +304,7 @@ namespace osum.GameplayElements.Beatmaps
                 sounds.Add((HitObjectSoundType)OptionalInt(edges, i, (int)sound));
                 banks.Add(i < edgeBanks.Length ? Samples(edgeBanks[i], samples.SampleSet, samples.Volume) : samples);
             }
-            return new SliderData(curve, points, spans, length, velocity, tickDistance, sounds, banks);
+            return new SliderData(curve, points, spans, length, velocity, tickDistance, tickCount, sounds, banks);
         }
     }
 }

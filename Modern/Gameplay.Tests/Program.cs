@@ -107,6 +107,12 @@ const string mapText = """
 
 static StandardBeatmap Read(string text) => StandardBeatmap.Read(new StringReader(text));
 var map = Read(mapText);
+Check(ChartStatistics.From(map) is { Duration: 5000, MinBpm: 120, MaxBpm: 150,
+    Circles: 1, Sliders: 3, Spinners: 1, MaxCombo: 12 }, "song info counts slider repeats and ticks and excludes SV from BPM");
+var single = Read(mapText[..mapText.IndexOf("[HitObjects]", StringComparison.Ordinal)] +
+    "[HitObjects]\n256,192,2100,1,0");
+Check(ChartStatistics.From(single) is { Duration: 0, MinBpm: 150, MaxBpm: 150, MaxCombo: 1 },
+    "ignore tempo changes before the first note");
 Check(Read(mapText.Replace("0,500,4", "0,0.1,4")).Timing[0].beatLength == 6, "Minimum red beat length");
 Check(map.Difficulty is { ApproachRate: 9.5f, OverallDifficulty: 7.5f, DrainRate: 5.5f, CircleSize: 4.5f }, "Decimal settings");
 Check(map.Difficulty is { Great: 35, Ok: 80, Meh: 125 }, "OD hit windows");

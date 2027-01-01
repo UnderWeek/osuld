@@ -64,6 +64,8 @@ internal static class LazerCheck
                     if (!expected.TryGetValue(entry.Id, out var saved))
                         throw new InvalidDataException("Missing difficulty in Realm.");
                     using var beatmap = new Beatmap(entry);
+                    beatmap.PreparedChart = beatmap.ReadChart();
+                    var stats = ChartStatistics.From(beatmap.PreparedChart);
                     using var manager = new HitObjectManager(beatmap) { sliderTrackRenderer = new SliderTrackRenderer() };
                     manager.LoadFile();
                     GameBase.LayoutPlayfield();
@@ -117,6 +119,9 @@ internal static class LazerCheck
                     var paths = notes.OfType<Slider>().ToList();
                     int expectedTicks = paths.Sum(s => s.TickCount);
                     int expectedRepeats = paths.Sum(s => s.RepeatCount - 1);
+                    if (stats.Sliders != paths.Count || stats.Spinners != notes.Count(n => n is Spinner) ||
+                        stats.MaxCombo != notes.Count + paths.Count + expectedTicks + expectedRepeats)
+                        throw new InvalidDataException("Song Info object counts or maximum combo differ from gameplay.");
                     if (imperfect != 0 || chartHeads != paths.Count || chartTicks != expectedTicks || chartRepeats != expectedRepeats)
                         throw new InvalidDataException($"Sliders: {imperfect} partial, {chartHeads}/{paths.Count} heads, " +
                             $"{chartTicks}/{expectedTicks} ticks, {chartRepeats}/{expectedRepeats} repeats.");

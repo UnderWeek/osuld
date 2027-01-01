@@ -36,7 +36,7 @@ namespace osum.GameModes.SongSelect
                 thumbSprite = new Osuld.Cover(beatmap, 512, 288)
                 {
                     DrawDepth = .49f, Field = FieldTypes.StandardSnapCentre, Origin = OriginTypes.Centre,
-                    ScaleScalar = System.Math.Max(GameBase.BaseSize.X / 512, GameBase.BaseSize.Y / 288) / GameBase.SpriteToBaseRatio,
+                    ScaleScalar = ChartCoverScale,
                     Alpha = .3f
                 };
             else
@@ -58,13 +58,21 @@ namespace osum.GameModes.SongSelect
                 Alpha = 0.3f
             };
             songInfoSpriteManager.Add(thumbSprite);
+            State = SelectState.SongInfo;
+#if MODERN
+            if (beatmap.IsStandard)
+                AddChartInfo(beatmap);
+            else
+#endif
+                AddPackageInfo(beatmap);
+            footerHide();
+        }
 
+        private void AddPackageInfo(Beatmap beatmap)
+        {
             float vPos = 60;
 
             string unicodeTitle = beatmap.Package?.GetMetadata(MapMetaType.TitleUnicode);
-#if MODERN
-            unicodeTitle ??= beatmap.Entry?.TitleUnicode;
-#endif
             string normalTitle = beatmap.Title;
 
             if (unicodeTitle != null && unicodeTitle != normalTitle)
@@ -137,22 +145,6 @@ namespace osum.GameModes.SongSelect
 
             string unicodeSource = beatmap.Package?.GetMetadata(MapMetaType.SourceUnicode);
             string normalSource = beatmap.Package?.GetMetadata(MapMetaType.Source);
-#if MODERN
-            if (beatmap.Entry is { } chart)
-            {
-                normalSource = chart.Source;
-                unicodeSource = chart.Source;
-                if (chart.ArtistUnicode != null && chart.ArtistUnicode != beatmap.Artist)
-                {
-                    var name = new pText(chart.ArtistUnicode, 24, new Vector2(0, vPos), 1, true, Color4.White)
-                    {
-                        Field = FieldTypes.StandardSnapTopCentre, Origin = OriginTypes.Centre, TextShadow = true
-                    };
-                    songInfoSpriteManager.Add(name);
-                    vPos += 40;
-                }
-            }
-#endif
 
             if (normalSource != null)
             {
@@ -200,9 +192,6 @@ namespace osum.GameModes.SongSelect
                     line.TextBounds.X = 490;
                 }
 #endif
-            State = SelectState.SongInfo;
-
-            footerHide();
         }
 
         private void SongInfo_Hide()

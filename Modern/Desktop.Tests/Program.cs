@@ -120,6 +120,13 @@ try
             Capture("lazer-next");
             Console.WriteLine($"Next / {DifficultyCircles.Parameters(Player.Beatmap.Entry)} / stars {Player.Beatmap.Entry.StarRating:F2}");
         }
+        Click(1080, 40);
+        Settle(860);
+        Capture("lazer-info");
+        window.Width = 800;
+        window.Height = 600;
+        Settle(320);
+        Capture("lazer-info-narrow");
         return;
     }
     if (args.Contains("--circles"))
@@ -248,8 +255,27 @@ try
     Click(1080, 40);
     Settle(700);
     Capture("info");
+    window.Width = 800;
+    window.Height = 600;
+    Settle(320);
+    using (var info = ReadFrame())
+    {
+        Check(info.GetPixel(20, 10).Green > 45 && info.GetPixel(750, 590).Green > 45,
+            "Song Info cover fills a resized 4:3 window");
+        int detailPixels = 0;
+        for (int y = 365; y < 455; y++)
+            for (int x = 70; x < 730; x++)
+                if (info.GetPixel(x, y).Red > 160) detailPixels++;
+        Check(detailPixels > 900, "object and slider details remain visible on Song Info");
+    }
+    Capture("info-narrow");
+    window.Width = 1136;
+    window.Height = 640;
+    Settle(250);
     KeyTap(PhysicalKey.Escape);
     Settle(800);
+    Check(Player.Beatmap.Entry.ApproachRate == 9.5 && Picker()?.VisibleCircles == 5,
+        "closing Song Info retains the chosen difficulty");
     KeyTap(PhysicalKey.Enter);
     Until(() => Director.CurrentOsuMode == OsuMode.Play && !Director.IsTransitioning, "Play a standard chart");
     Check(DifficultyManager.PreEmpt == 525, "selected AR 9.5");

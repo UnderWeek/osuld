@@ -254,6 +254,9 @@ public partial class SongSelectMode
     {
         songSelectOffset = visibleOffset = offsetBound;
         circles?.Layout();
+        if (State == SelectState.SongInfo)
+            foreach (var sprite in songInfoSpriteManager.Sprites)
+                if (sprite is Cover cover) cover.ScaleScalar = ChartCoverScale;
         foreach (var panel in panels) panel.Difficulties?.Layout(panel.s_TextArtist);
         if (rankingSpriteManager != null && rankingScores != null)
             rankingSpriteManager.FitContent(50 + (ScorePanel.PANEL_HEIGHT + 3) * rankingScores.Count);

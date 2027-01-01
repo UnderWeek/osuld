@@ -40,6 +40,7 @@ public sealed class GameApp : Application
 {
     public static Func<MapEntry, double?> CalculateStars { internal get; set; }
     public static IDesktopFrameScheduler FrameScheduler { internal get; set; }
+    public static Func<TopLevel, Point?> CursorPosition { internal get; set; }
     private static GameView view;
     public override void Initialize() => Name = "osuld";
 
@@ -158,13 +159,16 @@ internal sealed class GameView : GameSurface
     private static DesktopSettings Bindings => GameHost.Controls;
     private Player retryOwner;
     private int retryTime;
-    private bool suppressMouse;
+    private bool toggleHeld;
     private double volumeDelta;
     private int lastWheelTime, lastVolumeStep;
     private DesktopIndicators indicators;
     private PlayCursor gameCursor;
     private bool cursorUnavailable;
     private PointF pointer;
+    private Point? aim;
+    private IPointer aimDevice;
+    private IPointer penContact;
     private PointF? secondContact;
     private Player contactOwner;
     private bool StreamPlay => !GameHost.Mobile && Director.CurrentMode is Player player &&
@@ -174,7 +178,7 @@ internal sealed class GameView : GameSurface
     private TopLevel top;
     private bool initialized;
     private WindowState beforeFullscreen;
-    private const int Left = -1, Right = -2, Hit1 = -3, Hit2 = -4;
+    private const int Left = -1, Right = -2, Hit1 = -3, Hit2 = -4, Pen = -5;
     private static SongSelectMode Picker => Director.CurrentMode as SongSelectMode;
     private static StoreMode Store => Director.CurrentMode as StoreMode;
     private static bool CanNavigate => !Director.IsTransitioning && GameBase.ActiveNotification == null && !GameBase.GloballyDisableInput;
@@ -211,19 +215,31 @@ internal sealed class GameView : GameSurface
             e.Pointer.Capture(this);
             Track(e, true);
         };
+        PointerEntered += (_, e) =>
+        {
+            if (initialized && IsAimDevice(e.Pointer)) AimAt(e.Pointer, e.GetPosition(this));
+        };
         PointerMoved += (_, e) => Track(e, false);
-        PointerExited += (_, _) => Picker?.HoverChart(-1, -1);
+        PointerExited += (_, e) =>
+        {
+            if (e.Pointer != aimDevice) return;
+            aim = null;
+            aimDevice = null;
+            Picker?.HoverChart(-1, -1);
+        };
         PointerReleased += (_, e) =>
         {
             Track(e, false);
-            if (e.Pointer.Type != PointerType.Mouse) game.Input.Up(e.Pointer.Id);
+            if (e.Pointer == penContact) ReleasePen();
+            else if (!IsAimDevice(e.Pointer)) game.Input.Up(e.Pointer.Id);
             var state = e.GetCurrentPoint(this).Properties;
             if (!state.IsLeftButtonPressed && !state.IsRightButtonPressed) e.Pointer.Capture(null);
         };
         PointerCaptureLost += (_, e) =>
         {
-            if (e.Pointer.Type != PointerType.Mouse) game.Input.Up(e.Pointer.Id);
-            else { suppressMouse = false; game.Input.Up(Left); game.Input.Up(Right); }
+            if (e.Pointer.Type == PointerType.Mouse) { game.Input.Up(Left); game.Input.Up(Right); }
+            else if (e.Pointer == penContact) ReleasePen();
+            else if (!IsAimDevice(e.Pointer)) game.Input.Up(e.Pointer.Id);
         };
         PointerWheelChanged += (_, e) =>
         {
@@ -252,6 +268,7 @@ internal sealed class GameView : GameSurface
         {
             pressedCommands.Remove(e.Key);
             heldKeys.Remove(e.PhysicalKey);
+            if (IsMouseToggle(e)) toggleHeld = false;
             if (e.PhysicalKey == Bindings[PlayAction.Anchor]) ReleaseAnchor();
             if (e.PhysicalKey == Bindings[PlayAction.Retry]) retryOwner = null;
             int key = HitKey(e);
@@ -361,42 +378,84 @@ internal sealed class GameView : GameSurface
         if (Cursor != gameCursor.Pointer) Cursor = gameCursor.Pointer;
     }
 
+    private static bool IsAimDevice(IPointer device) => device.Type == PointerType.Mouse ||
+        (!GameHost.Mobile && device.Type == PointerType.Pen);
+
+    // Hover and contact are independent. In particular a hovering tablet
+    // updates both keyboard contacts even with pen clicks disabled.
+    private void AimAt(IPointer device, Point local)
+    {
+        aimDevice = device;
+        aim = local;
+        pointer = ToGame(local);
+        Picker?.HoverChart(pointer.X, pointer.Y);
+        game.Input.Move(Hit1, pointer);
+        game.Input.Move(Hit2, Secondary);
+    }
+
+    private bool AimForKey()
+    {
+        // A key event has no pointer coordinates. Sample the window cursor
+        // at key-down where available, including before the first move.
+        Point? local = aim;
+        if (top != null && GameApp.CursorPosition?.Invoke(top) is { } client)
+            local = top.TranslatePoint(client, this);
+        if (local is not { } p || !Target.Contains(p)) return false;
+        AimAt(aimDevice, p);
+        return true;
+    }
+
     private void Track(PointerEventArgs e, bool down)
     {
         if (!initialized) return;
         var state = e.GetCurrentPoint(this);
-        var position = ToGame(state.Position);
-        if (e.Pointer.Type == PointerType.Mouse)
+        if (!IsAimDevice(e.Pointer))
         {
-            pointer = position;
-            Picker?.HoverChart(pointer.X, pointer.Y);
-            bool captured = e.Pointer.Captured == this;
-            bool left = captured && state.Properties.IsLeftButtonPressed;
-            bool right = captured && state.Properties.IsRightButtonPressed;
-            if (!left && !right) suppressMouse = false;
-            // Mouse movement still aims both keyboard contacts. Suppress the
-            // actual contacts so clicks cannot track sliders or spinners either.
-            if ((left || right) && !Bindings.MouseButtons && Director.CurrentOsuMode == OsuMode.Play &&
-                Director.CurrentMode is Player player && !player.IsPaused)
-            {
-                suppressMouse = true;
-                if (down && left && CanNavigate && player.PauseButtonAt(pointer)) player.menu?.ShowMenu();
-            }
-            MouseButton(Left, left && !suppressMouse);
-            MouseButton(Right, right && !suppressMouse);
-            game.Input.Move(Hit1, pointer);
-            game.Input.Move(Hit2, Secondary);
+            var touch = ToGame(state.Position);
+            if (down) game.Input.Down(e.Pointer.Id, touch);
+            else game.Input.Move(e.Pointer.Id, touch);
+            return;
         }
-        else if (down) game.Input.Down(e.Pointer.Id, position);
-        else game.Input.Move(e.Pointer.Id, position);
+
+        AimAt(e.Pointer, state.Position);
+        if (!Bindings.MouseButtons && Director.CurrentOsuMode == OsuMode.Play &&
+            Director.CurrentMode is Player { IsPaused: false } player)
+        {
+            if (down && CanNavigate && (e.Pointer.Type == PointerType.Pen || state.Properties.IsLeftButtonPressed)
+                && player.PauseButtonAt(pointer)) player.menu?.ShowMenu();
+            return;
+        }
+
+        if (e.Pointer.Type == PointerType.Pen)
+        {
+            if (down)
+            {
+                penContact = e.Pointer;
+                game.Input.Down(Pen, pointer);
+            }
+            else if (e.Pointer == penContact) game.Input.Move(Pen, pointer);
+            return;
+        }
+
+        // Avalonia reports a second mouse button as a move with a button
+        // transition. Only an actual press may start a new contact.
+        var properties = state.Properties;
+        MouseButton(Left, properties.IsLeftButtonPressed, down || properties.PointerUpdateKind == PointerUpdateKind.LeftButtonPressed);
+        MouseButton(Right, properties.IsRightButtonPressed, down || properties.PointerUpdateKind == PointerUpdateKind.RightButtonPressed);
     }
 
-    private void MouseButton(int button, bool pressed)
+    private void MouseButton(int button, bool held, bool pressed)
     {
-        if (!pressed) { game.Input.Up(button); return; }
+        if (!held) { game.Input.Up(button); return; }
         var position = button == Right ? Secondary : pointer;
-        game.Input.Down(button, position);
+        if (pressed) game.Input.Down(button, position);
         game.Input.Move(button, position);
+    }
+
+    private void ReleasePen()
+    {
+        penContact = null;
+        game.Input.Up(Pen);
     }
 
     private void ReleaseAnchor()
@@ -410,6 +469,9 @@ internal sealed class GameView : GameSurface
 
     private static int HitKey(KeyEventArgs e) => e.PhysicalKey == Bindings[PlayAction.Hit1] ? Hit1
         : e.PhysicalKey == Bindings[PlayAction.Hit2] ? Hit2 : 0;
+
+    private static bool IsMouseToggle(KeyEventArgs e) => !GameHost.Mobile &&
+        (e.PhysicalKey == PhysicalKey.F10 || e.Key == Key.F10);
 
     private async void Paste()
     {
@@ -442,6 +504,21 @@ internal sealed class GameView : GameSurface
     private void KeyPressed(object sender, KeyEventArgs e)
     {
         if (!initialized) return;
+        if (IsMouseToggle(e))
+        {
+            e.Handled = true;
+            if (toggleHeld) return;
+            toggleHeld = true;
+            if (Director.CurrentMode is OptionsScreen screen) screen.ToggleMouse();
+            else Bindings.ToggleMouse();
+            if (!Bindings.MouseButtons && Director.CurrentMode is Player { IsPaused: false })
+            {
+                game.Input.Up(Left);
+                game.Input.Up(Right);
+                ReleasePen();
+            }
+            return;
+        }
         bool repeated = e.PhysicalKey != PhysicalKey.None && !heldKeys.Add(e.PhysicalKey);
         if (CanNavigate && Director.CurrentMode is OptionsScreen settings && settings.CaptureKey(e.PhysicalKey))
         {
@@ -457,7 +534,7 @@ internal sealed class GameView : GameSurface
             e.Handled = true;
             return;
         }
-        if (repeated && (Director.CurrentMode is Player || e.Key == Key.F10))
+        if (repeated && Director.CurrentMode is Player)
         {
             e.Handled = true;
             return;
@@ -520,13 +597,6 @@ internal sealed class GameView : GameSurface
         else if (e.PhysicalKey == PhysicalKey.Tab && e.KeyModifiers == KeyModifiers.Shift &&
                  Director.CurrentOsuMode == OsuMode.Play && !GameHost.Mobile)
             Bindings.ToggleHud();
-        else if (e.Key == Key.F10 && !GameHost.Mobile)
-        {
-            if (Director.CurrentMode is OptionsScreen options) options.ToggleMouse();
-            else Bindings.ToggleMouse();
-            game.Input.Up(Left);
-            game.Input.Up(Right);
-        }
         else if (Director.CurrentMode is OptionsScreen options)
         {
             e.Handled = options.Navigate(e.Key, (e.KeyModifiers & KeyModifiers.Shift) != 0);
@@ -569,7 +639,7 @@ internal sealed class GameView : GameSurface
             retryOwner = active;
             retryTime = osum.Helpers.Clock.Time;
         }
-        else if (StreamPlay && e.PhysicalKey == Bindings[PlayAction.Anchor] && IsPointerOver)
+        else if (StreamPlay && e.PhysicalKey == Bindings[PlayAction.Anchor] && AimForKey())
         {
             // Pin a second aim point without generating a press.
             secondContact ??= pointer;
@@ -577,7 +647,7 @@ internal sealed class GameView : GameSurface
         }
         else if (Director.CurrentMode is Player { IsPaused: false } && HitKey(e) != 0)
         {
-            if (IsPointerOver) game.Input.Down(HitKey(e), HitKey(e) == Hit2 ? Secondary : pointer);
+            if (AimForKey()) game.Input.Down(HitKey(e), HitKey(e) == Hit2 ? Secondary : pointer);
         }
         else return;
         e.Handled = true;
@@ -612,7 +682,9 @@ internal sealed class GameView : GameSurface
         pressedCommands.Clear();
         heldKeys.Clear();
         retryOwner = null;
-        suppressMouse = false;
+        aim = null;
+        aimDevice = penContact = null;
+        toggleHeld = false;
         if (Director.CurrentMode is OptionsScreen options) options.CancelBinding();
         game.Input.ReleaseAll();
         ReleaseAnchor();

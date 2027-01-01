@@ -25,12 +25,15 @@ string stable = LibraryFixture.Write(Path.Join(root, "cache", "fixtures"));
 bool menus = args.Contains("--menus");
 int inspect = Array.IndexOf(args, "--inspect-lazer");
 bool remapped = args.Contains("--remapped");
+bool devices = args.Contains("--input");
 PhysicalKey firstHit = remapped ? PhysicalKey.D : PhysicalKey.Z;
 PhysicalKey secondHit = remapped ? PhysicalKey.F : PhysicalKey.X;
 PhysicalKey pin = remapped ? PhysicalKey.G : PhysicalKey.Space;
 File.WriteAllText(Path.Join(root, "osum.cfg"), $"firstrun = {(menus ? 1 : 0)}\nVolumeEffect = 0\nVolumeMusic = 0\nPathStable = {stable}\n");
 if (remapped)
     File.AppendAllText(Path.Join(root, "osum.cfg"), "KeyHit1 = D\nKeyHit2 = F\nKeyAnchor = G\nMouseButtons = 0\n");
+if (devices)
+    File.AppendAllText(Path.Join(root, "osum.cfg"), "MapSource = 1\nKeyHit1 = D\nKeyHit2 = F\nMouseButtons = 0\nGameCursor = 1\nFpsLimit = 0\n");
 if (inspect >= 0)
     File.AppendAllText(Path.Join(root, "osum.cfg"), $"MapSource = 2\nPathLazer = {Path.GetFullPath(args[inspect + 1])}\n");
 if (args.Contains("--missing"))
@@ -60,6 +63,12 @@ try
     window.Show();
     Until(() => Director.CurrentOsuMode == OsuMode.MainMenu && SongLibrary.Songs.Count > 0, "initial load", inspect >= 0 ? 60000 : 7000);
     Check(window.GetVisualDescendants().OfType<Control>().All(c => c is GameView), "only the game draws UI");
+    if (devices)
+    {
+        InputFlow();
+        Console.WriteLine("Desktop mouse, pen and keyboard tests passed.");
+        return;
+    }
     if (args.Contains("--language"))
     {
         LanguageFlow();
@@ -368,6 +377,59 @@ void Click(double x, double y)
     Tick();
     window.MouseUp(point, MouseButton.Left);
     Tick();
+}
+
+void InputFlow()
+{
+    var view = window.GetVisualDescendants().OfType<GameView>().Single();
+    using var pen = new Pointer(Pointer.GetNextFreeId(), PointerType.Pen, true);
+    void Hover(Point point) => view.RaiseEvent(new PointerEventArgs(InputElement.PointerMovedEvent, view, pen,
+        window, point, (ulong)Clock.Time, new PointerPointProperties(RawInputModifiers.None, PointerUpdateKind.Other),
+        KeyModifiers.None));
+    void Aim(Point expected, string message)
+    {
+        var target = view.ToGame(expected);
+        Check(InputManager.TrackingPoints.Count > 0, message + " produced no keyboard contact");
+        foreach (var contact in InputManager.TrackingPoints)
+            Check(Math.Abs(contact.Location.X - target.X) < .1 && Math.Abs(contact.Location.Y - target.Y) < .1,
+                $"{message}: expected {target}, got {contact.Location}");
+    }
+
+    Until(() => !Director.IsTransitioning, "initial load");
+    KeyTap(PhysicalKey.Enter);
+    Until(() => Picker()?.Browsing == true && !Director.IsTransitioning, "open picker");
+    window.KeyTextInput("shoreline");
+    Settle(300);
+    KeyTap(PhysicalKey.Enter);
+    Until(() => Picker()?.VisibleCircles > 0, "open a test chart");
+    KeyTap(PhysicalKey.Enter);
+    Until(() => Director.CurrentOsuMode == OsuMode.Play && !Director.IsTransitioning, "enter gameplay");
+    window.MouseMove(new Point(130, 180));
+    Hover(new Point(797, 380));
+    Check(!InputManager.IsPressed, "hovering the pen is not a tap");
+    window.KeyPressQwerty(PhysicalKey.D, RawInputModifiers.None);
+    Aim(new Point(797, 380), "D follows pen hover after using a trackpad");
+    Hover(new Point(215, 511));
+    window.KeyPressQwerty(PhysicalKey.F, RawInputModifiers.None);
+    Check(InputManager.TrackingPoints.Count == 2, "independent D/F holds");
+    Aim(new Point(215, 511), "held D and new F follow the pen");
+    window.MouseMove(new Point(876, 98));
+    Aim(new Point(876, 98), "switch back to the mouse during a hold");
+    window.KeyReleaseQwerty(PhysicalKey.F, RawInputModifiers.None);
+    window.KeyReleaseQwerty(PhysicalKey.D, RawInputModifiers.None);
+    Check(!InputManager.IsPressed, "release both keys");
+    // Absolute positioning can move the native cursor between the last
+    // routed pointer event and a key press.
+    var cursor = new Point(283, 381);
+    GameApp.CursorPosition = _ => cursor;
+    window.KeyPressQwerty(PhysicalKey.D, RawInputModifiers.None);
+    Aim(cursor, "D samples the window cursor on key-down");
+    cursor = new Point(958, 501);
+    window.KeyPressQwerty(PhysicalKey.F, RawInputModifiers.None);
+    Aim(cursor, "F samples the new cursor even without a mouse move");
+    window.KeyReleaseQwerty(PhysicalKey.F, RawInputModifiers.None);
+    window.KeyReleaseQwerty(PhysicalKey.D, RawInputModifiers.None);
+    GameApp.CursorPosition = null;
 }
 
 void PointerPair(bool stream)

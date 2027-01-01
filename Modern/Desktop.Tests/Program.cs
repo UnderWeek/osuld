@@ -95,6 +95,7 @@ AppBuilder.Configure<GameApp>().UseSkia().UseHeadless(new AvaloniaHeadlessPlatfo
     UseHeadlessDrawing = false
 }).SetupWithLifetime(lifetime);
 Window window = lifetime.MainWindow;
+using var timedMouse = new Pointer(Pointer.GetNextFreeId(), PointerType.Mouse, true);
 window.Width = 1136;
 window.Height = 640;
 
@@ -171,6 +172,20 @@ try
             Settle(320);
             Capture("lazer-next");
             Console.WriteLine($"Next / {DifficultyCircles.Parameters(Player.Beatmap.Entry)} / stars {Player.Beatmap.Entry.StarRating:F2}");
+        }
+        if (args.Contains("--mod-preview"))
+        {
+            var original = Player.Beatmap.Entry;
+            KeyTap(PhysicalKey.F1);
+            foreach (var key in new[] { PhysicalKey.A, PhysicalKey.D, PhysicalKey.F, PhysicalKey.G }) KeyTap(key);
+            Capture("lazer-mods");
+            Click(930, 590);
+            Settle(600);
+            Check(!Picker().ModsOpen && Player.Beatmap.Entry == original &&
+                SongSelectMode.SelectedMods == (PlayMods.HR | PlayMods.DT | PlayMods.HD | PlayMods.FL),
+                "preserve map metadata while changing the active difficulty");
+            Capture("lazer-modded");
+            Console.WriteLine($"Modded / {DifficultyCircles.Parameters(original)} / {SongSelectMode.SelectedMods.Multiplier():F2}x");
         }
         Click(1080, 40);
         Settle(860);
@@ -341,9 +356,9 @@ try
     Capture("playing");
     foreach (var (time, x, y) in new[] { (1800, 32, 358), (2500, 256, 192), (3600, 489, 32) })
     {
-        window.MouseMove(new Point(568 + (x - 256) * 640d / 480, 320 + (y - 192) * 640d / 480));
+        AimMouse(new Point(568 + (x - 256) * 640d / 480, 320 + (y - 192) * 640d / 480));
         Until(() => Clock.AudioTime >= time - 12, "first judgement");
-        KeyTap(time == 2500 ? secondHit : firstHit);
+        TapOnBeat(time == 2500 ? secondHit : firstHit);
     }
     var score = ((Player)Director.CurrentMode).CurrentScore;
     Check(score.totalSuccessfulHits == 3 && score.countMiss == 0, $"{firstHit}/{secondHit} hit at cursor");
@@ -454,9 +469,41 @@ void KeyTap(PhysicalKey key, RawInputModifiers modifiers = RawInputModifiers.Non
     Tick();
 }
 
+// The headless window helpers render up to ten frames before AND after
+// each event. Use Avalonia's routed events for time-sensitive gestures,
+// otherwise an intended click can become a 400 ms preview on a busy host.
+GameView Surface() => window.GetVisualDescendants().OfType<GameView>().Single();
+
+void AimMouse(Point point)
+{
+    var view = Surface();
+    view.RaiseEvent(new PointerEventArgs(InputElement.PointerMovedEvent, view, timedMouse, window, point,
+        (ulong)Clock.Time, new PointerPointProperties(RawInputModifiers.None, PointerUpdateKind.Other), KeyModifiers.None));
+}
+
+void TapOnBeat(PhysicalKey key)
+{
+    var view = Surface();
+    view.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = key.ToQwertyKey(), PhysicalKey = key });
+    view.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyUpEvent, Key = key.ToQwertyKey(), PhysicalKey = key });
+    Tick();
+}
+
 void Click(double x, double y)
 {
     var point = new Point(x, y);
+    if (Picker()?.Browsing == true)
+    {
+        var view = Surface();
+        AimMouse(point);
+        view.RaiseEvent(new PointerPressedEventArgs(view, timedMouse, window, point, (ulong)Clock.Time,
+            new PointerPointProperties(RawInputModifiers.LeftMouseButton, PointerUpdateKind.LeftButtonPressed), KeyModifiers.None));
+        Tick();
+        view.RaiseEvent(new PointerReleasedEventArgs(view, timedMouse, window, point, (ulong)Clock.Time,
+            new PointerPointProperties(RawInputModifiers.None, PointerUpdateKind.LeftButtonReleased), KeyModifiers.None, MouseButton.Left));
+        Tick();
+        return;
+    }
     window.MouseMove(point);
     window.MouseDown(point, MouseButton.Left);
     Tick();
@@ -663,7 +710,7 @@ void InputFlow()
         if (time == 2500) window.MouseMove(target);
         else Hover(target);
         Until(() => Clock.AudioTime >= time - 12, "in-time D/F input");
-        KeyTap(time == 2500 ? PhysicalKey.F : PhysicalKey.D);
+        TapOnBeat(time == 2500 ? PhysicalKey.F : PhysicalKey.D);
     }
     var score = ((Player)Director.CurrentMode).CurrentScore;
     Check(score.totalSuccessfulHits == 3 && score.countMiss == 0, $"D/F in three positions: {score.totalSuccessfulHits}/3");

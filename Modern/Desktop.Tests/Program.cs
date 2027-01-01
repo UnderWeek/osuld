@@ -174,6 +174,9 @@ try
     Check(SongLibrary.Songs.Count == LibraryFixture.SongCount, "all tracks grouped on one list");
     Check(SongLibrary.Songs[0].Count == 5, "a five-chart set");
     Check(Picker().VisiblePanelCount < 13, "virtualization at top");
+    Until(() => SongLibrary.Songs[0].Set.Difficulties.All(d => d.StarRating.HasValue),
+        "rate visible stable charts before opening a song");
+    Check(SongLibrary.Songs[^1].Set.Difficulties[0].StarRating == null, "skip ratings far outside the viewport");
     Capture("stable-songs");
     int recordCount = BeatmapDatabase.BeatmapInfo.Count;
     window.MouseWheel(new Point(888, 320), new Vector(0, -50));
@@ -555,6 +558,8 @@ void CircleFlow()
         Settle(1150);
     }
     Filter("Arches");
+    var pair = SongLibrary.Songs.Single(s => s.Current.Title == "Arches");
+    Until(() => pair.Set.Difficulties.All(d => d.StarRating.HasValue), "rate visible local charts", 1800);
     window.MouseMove(new Point(1114, 282));
     Settle(100);
     Capture("song-two");
@@ -579,7 +584,11 @@ void CircleFlow()
     Capture("classic-return");
     KeyTap(PhysicalKey.ArrowRight);
     Check(Player.Difficulty == Difficulty.Expert, "classic mode buttons still work");
-    Open("Spectrum");
+    Filter("Spectrum");
+    Capture("song-fifteen");
+    KeyTap(PhysicalKey.Enter);
+    Until(() => Picker()?.VisibleCircles == 15, "open fifteen");
+    Settle(750);
     Check(Picker().VisibleCircles == 15, "all 15 circles visible at 16:9");
     Capture("fifteen");
     Click(130, 320);
@@ -593,7 +602,11 @@ void CircleFlow()
     window.MouseUp(new Point(1123, 320), MouseButton.Left);
     Settle(420);
     Check(Player.Beatmap.Entry.Version == "Chart 13", $"drag skips two positions without playing, got {Player.Beatmap?.Entry?.Version}");
-    Open("Marathon");
+    Filter("Marathon");
+    Capture("song-forty");
+    KeyTap(PhysicalKey.Enter);
+    Until(() => Picker()?.VisibleCircles > 0, "open forty");
+    Settle(750);
     KeyTap(PhysicalKey.End);
     Settle(300);
     Check(Picker().FirstCircle + Picker().VisibleCircles == 40 && Player.Beatmap.Entry.Version == "Chart 40", "reveal last");

@@ -344,6 +344,8 @@ namespace osum.GameModes.SongSelect
 
 #if MODERN
             ratingRequest?.Cancel();
+            listLifetime.Cancel();
+            listLifetime.Dispose();
             previewGeneration++;
             foreach (var panel in panels)
                 if (panel.Beatmap != Player.Beatmap) panel.Beatmap?.Dispose();

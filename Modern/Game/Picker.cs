@@ -95,6 +95,7 @@ public partial class SongSelectMode
     {
         if (Browsing && (revision != SongLibrary.Revision || filterChanged && Clock.Time >= nextFilterTime))
             RebuildRows();
+        UpdateVisibleRatings();
     }
 
     private int RowAt(float y)

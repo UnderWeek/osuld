@@ -5,6 +5,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using OpenTK.Graphics;
 using Osuld;
+using Osuld.Library;
 using osum.Audio;
 using osum.GameModes.Play;
 using osum.GameplayElements.Beatmaps;
@@ -17,8 +18,42 @@ public partial class SongSelectMode
     // old menu animation. A superseded request must never replace active audio.
     private int previewGeneration;
     private CancellationTokenSource ratingRequest;
+    private readonly CancellationTokenSource listLifetime = new();
+    private Song ratingSong;
+    private Task<MapSet> listRatings;
     private bool startAfterPreview;
     private readonly List<int> previewSteps = new();
+
+    // At most one background calculation for the list. Only start work
+    // on a settled, visible row, never on every song in a large collection.
+    private void UpdateVisibleRatings()
+    {
+        if (!Browsing || filterChanged || GameApp.CalculateStars == null || Input.InputManager.IsPressed) return;
+        if (listRatings != null)
+        {
+            if (!listRatings.IsCompleted) return;
+            ratingSong.UpdateRatings(listRatings.GetAwaiter().GetResult());
+            foreach (var panel in panels)
+            {
+                if (panel.Track != ratingSong) continue;
+                if (Player.Beatmap == panel.Beatmap) Player.Beatmap = ratingSong.Current;
+                panel.Beatmap = ratingSong.Current;
+            }
+            ratingSong = null;
+            listRatings = null;
+        }
+
+        if (Math.Abs(songSelectOffset - visibleOffset) > 1 || Math.Abs(velocity) > .5f) return;
+        foreach (var panel in panels)
+        {
+            if (panel.Track?.NeedsRatings != true) continue;
+            float top = panel.s_BackingPlate.Position.Y;
+            if (top + RowStep <= FirstY || top >= GameBase.BaseSize.Y) continue;
+            ratingSong = panel.Track;
+            listRatings = ratingSong.Set.WithMissingRatingsAsync(GameApp.CalculateStars, listLifetime.Token);
+            break;
+        }
+    }
 
     private async void PreparePlay()
     {
@@ -63,8 +98,11 @@ public partial class SongSelectMode
         var delay = Task.Delay(instant ? 0 : 400);
         var map = panel.Beatmap;
         var song = panel.Track;
-        var ratings = map.IsStandard && GameApp.CalculateStars != null
-            ? song.Set.WithMissingRatingsAsync(GameApp.CalculateStars, request.Token) : null;
+        // Opening a song during its background calculation reuses the work.
+        var ratings = song.NeedsRatings && GameApp.CalculateStars != null
+            ? song == ratingSong ? listRatings.WaitAsync(request.Token)
+                : song.Set.WithMissingRatingsAsync(GameApp.CalculateStars, request.Token)
+            : null;
         using var prepared = await Prepare(map);
         try
         {

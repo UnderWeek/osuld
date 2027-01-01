@@ -163,6 +163,7 @@ internal sealed class Song
     internal int Index { get; private set; }
     internal int Count => Set?.Difficulties.Count ?? 1;
     internal bool IsStandard => Set != null;
+    internal bool NeedsRatings { get; private set; }
     private SKColor[] colours;
     internal SKColor[] Colours => colours ??= Set.Difficulties.Select(chart => DifficultyColours.Ring(chart.StarRating)).ToArray();
     internal Beatmap Current => classic ?? (selected ??= new Beatmap(Set.Difficulties[Index]) { AudioIdentifier = audioId });
@@ -177,6 +178,7 @@ internal sealed class Song
     internal Song(MapSet maps, bool easy)
     {
         Set = maps;
+        NeedsRatings = maps.Difficulties.Any(chart => !chart.StarRating.HasValue);
         Index = easy ? 0 : (Count - 1) / 2;
         PackId = "standard";
         var first = maps.Difficulties[0];
@@ -186,6 +188,7 @@ internal sealed class Song
 
     internal void UpdateRatings(MapSet rated)
     {
+        NeedsRatings = false;
         if (Set == rated) return;
         var current = Current;
         Set = rated;

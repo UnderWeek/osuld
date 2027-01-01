@@ -486,8 +486,20 @@ void InputFlow()
     Director.ChangeMode(OsuMode.Play);
     Until(() => Director.CurrentMode is Player && Director.CurrentMode != before && !Director.IsTransitioning,
         "restart for the timed input test");
+    // Resizing mid-song preserves the original 1136x640 playfield. Aim
+    // using the visible field, independently of the game's inverse transform.
+    window.Width = 800;
+    window.Height = 600;
+    Until(() => view.Bounds.Width == 800 && view.Bounds.Height == 600, "resize during play");
+    Check(view.Target.Top > 70, "letterbox the wide playfield");
+    GameApp.CursorPosition = _ => new Point(400, 40);
+    window.KeyPressQwerty(PhysicalKey.D, RawInputModifiers.None);
+    Check(!InputManager.IsPressed, "pressing in the black border must not reuse a previous aim");
+    window.KeyReleaseQwerty(PhysicalKey.D, RawInputModifiers.None);
+    GameApp.CursorPosition = null;
     Check(Clock.AudioTime < 1800, "test started before the first note");
-    Point Field(double x, double y) => new(568 + (x - 256) * 640d / 480, 320 + (y - 192) * 640d / 480);
+    const double scale = 800d / 1136 * 640 / 480;
+    Point Field(double x, double y) => new(400 + (x - 256) * scale, 300 + (y - 192) * scale);
     foreach (var (time, x, y) in new[] { (1800, 32, 358), (2500, 256, 192), (3600, 489, 32) })
     {
         var target = Field(x, y);

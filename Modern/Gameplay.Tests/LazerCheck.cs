@@ -68,8 +68,13 @@ internal static class LazerCheck
                     manager.LoadFile();
                     GameBase.LayoutPlayfield();
                     manager.SetActiveStream();
-                    if ((float)entry.ApproachRate != saved.AR || DifficultyManager.Standard.ApproachRate != saved.AR)
-                        throw new InvalidDataException("AR mismatch.");
+                    var picker = new StandardDifficulty((float)entry.ApproachRate, (float)entry.OverallDifficulty,
+                        (float)entry.CircleSize, (float)entry.DrainRate);
+                    if (picker != saved.Profile || DifficultyManager.Standard != saved.Profile)
+                        throw new InvalidDataException($"AR/OD/CS/HP mismatch. Picker {picker}, game {DifficultyManager.Standard}, lazer {saved.Profile}.");
+                    if (entry.SliderMultiplier != saved.Multiplier || entry.SliderTickRate != saved.TickRate ||
+                        beatmap.DifficultySliderMultiplier != saved.Multiplier || beatmap.DifficultySliderTickRate != saved.TickRate)
+                        throw new InvalidDataException($"Slider settings mismatch. Picker {entry.SliderMultiplier}/{entry.SliderTickRate}, lazer {saved.Multiplier}/{saved.TickRate}.");
                     if (entry.StarRating != saved.Stars)
                         throw new InvalidDataException("Star rating mismatch.");
                     matched++;
@@ -132,7 +137,7 @@ internal static class LazerCheck
                 }
             }
 
-            Console.WriteLine($"Matched AR and stars {matched}/{expected.Count}. Completed {passed}/{expected.Count} charts.");
+            Console.WriteLine($"Matched AR, CS, OD, HP, slider multiplier, tick rate and stars {matched}/{expected.Count}. Completed {passed}/{expected.Count} charts.");
             Console.WriteLine($"{objects} objects, {sliders} sliders, {steps} simulated frames at {step} ms, {rendered} rendered.");
             Console.WriteLine($"Verified {heads} heads, {ticks} slider ticks and {repeats} repeats.");
             if (renderSliders)
@@ -186,9 +191,11 @@ internal static class LazerCheck
         }
     }
 
-    private static Dictionary<string, (float AR, int Count, double? Stars)> ReadDifficulties(string database)
+    private sealed record SavedChart(StandardDifficulty Profile, double Multiplier, double TickRate, int Count, double? Stars);
+
+    private static Dictionary<string, SavedChart> ReadDifficulties(string database)
     {
-        var results = new Dictionary<string, (float, int, double?)>(StringComparer.OrdinalIgnoreCase);
+        var results = new Dictionary<string, SavedChart>(StringComparer.OrdinalIgnoreCase);
         using var realm = Realm.GetInstance(new RealmConfiguration(database) { IsReadOnly = true, IsDynamic = true });
         foreach (IRealmObjectBase set in realm.DynamicApi.All("BeatmapSet"))
         {
@@ -199,9 +206,12 @@ internal static class LazerCheck
                 if (ruleset.DynamicApi.Get<string>("ShortName") != "osu") continue;
                 var difficulty = chart.DynamicApi.Get<IRealmObjectBase>("Difficulty");
                 double stars = chart.DynamicApi.Get<double>("StarRating");
-                results[chart.DynamicApi.Get<string>("Hash")] =
-                    (difficulty.DynamicApi.Get<float>("ApproachRate"), chart.DynamicApi.Get<int>("TotalObjectCount"),
-                     double.IsFinite(stars) && stars >= 0 ? stars : null);
+                var profile = new StandardDifficulty(difficulty.DynamicApi.Get<float>("ApproachRate"),
+                    difficulty.DynamicApi.Get<float>("OverallDifficulty"), difficulty.DynamicApi.Get<float>("CircleSize"),
+                    difficulty.DynamicApi.Get<float>("DrainRate"));
+                results[chart.DynamicApi.Get<string>("Hash")] = new SavedChart(profile,
+                    difficulty.DynamicApi.Get<double>("SliderMultiplier"), difficulty.DynamicApi.Get<double>("SliderTickRate"),
+                    chart.DynamicApi.Get<int>("TotalObjectCount"), double.IsFinite(stars) && stars >= 0 ? stars : null);
             }
         }
         return results;

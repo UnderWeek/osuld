@@ -30,8 +30,8 @@ namespace osum.GameplayElements.Beatmaps
     internal sealed class StandardBeatmap
     {
         public StandardDifficulty Difficulty { get; private set; }
-        public double SliderMultiplier { get; private set; } = 1.4;
-        public double TickRate { get; private set; } = 1;
+        public double SliderMultiplier { get; private set; }
+        public double TickRate { get; private set; }
         public float StackLeniency { get; private set; } = 0.7f;
         public int AudioLeadIn { get; private set; }
         public int CountdownOffset { get; private set; }
@@ -72,14 +72,11 @@ namespace osum.GameplayElements.Beatmaps
 
         private static SampleSet Bank(int n, SampleSet fallback) => n is >= 1 and <= 3 ? (SampleSet)n : fallback;
 
-        private static float Rating(string value) => (float)Math.Clamp(Number(value), 0, 10);
-
         public static StandardBeatmap Read(TextReader reader)
         {
             var map = new StandardBeatmap();
             string section = "";
-            float? ar = null;
-            float od = 5, cs = 5, hp = 5;
+            var difficulty = new Osuld.Library.DifficultyFields();
             var objects = new List<string[]>();
             while (reader.ReadLine() is { } raw)
             {
@@ -119,18 +116,14 @@ namespace osum.GameplayElements.Beatmaps
                     if (split < 0) continue;
                     string value = line[(split + 1)..].Trim();
                     if (value.Length == 0) continue;
-                    switch (line[..split].Trim())
+                    string key = line[..split].Trim();
+                    if (difficulty.Read(key, value)) continue;
+                    switch (key)
                     {
                         case "Mode":
                             if (Int(value) != 0) throw new InvalidDataException("Only osu!standard is supported.");
                             break;
-                        case "ApproachRate": ar = Rating(value); break;
-                        case "OverallDifficulty": od = Rating(value); break;
-                        case "CircleSize": cs = Rating(value); break;
-                        case "HPDrainRate": hp = Rating(value); break;
                         case "StackLeniency": map.StackLeniency = (float)Math.Clamp(Number(value), 0, 1); break;
-                        case "SliderMultiplier": map.SliderMultiplier = Math.Clamp(Number(value), 0.4, 3.6); break;
-                        case "SliderTickRate": map.TickRate = Math.Clamp(Number(value), 0.5, 8); break;
                         case "AudioLeadIn": map.AudioLeadIn = Math.Clamp(Int(value), 0, 60_000); break;
                         case "Countdown": map.Countdown = Int(value) != 0; break;
                         case "CountdownOffset": map.CountdownOffset = Math.Clamp(Int(value), -100, 100); break;
@@ -142,7 +135,10 @@ namespace osum.GameplayElements.Beatmaps
                 }
             }
 
-            map.Difficulty = new StandardDifficulty(ar ?? od, od, cs, hp);
+            map.Difficulty = new StandardDifficulty((float)difficulty.ApproachRate, (float)difficulty.OverallDifficulty,
+                (float)difficulty.CircleSize, (float)difficulty.DrainRate);
+            map.SliderMultiplier = difficulty.SliderMultiplier;
+            map.TickRate = difficulty.SliderTickRate;
             if (objects.Count == 0) throw new InvalidDataException("No playable objects.");
             if (!map.Timing.Any(t => t.TimingChange))
                 map.Timing.Add(new ControlPoint(0, 500, TimeSignatures.SimpleQuadruple, map.sampleBank, 0, map.sampleVolume, true, false));

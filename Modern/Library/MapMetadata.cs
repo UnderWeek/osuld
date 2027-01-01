@@ -1,10 +1,10 @@
-using System.Globalization;
 using System.Security.Cryptography;
 
 namespace Osuld.Library;
 
 internal sealed record MapMetadata(string Id, string Title, string Artist, string Creator, string Version,
-                                   double ApproachRate, double OverallDifficulty, int PreviewTime,
+                                   double ApproachRate, double OverallDifficulty, double CircleSize, double DrainRate,
+                                   double SliderMultiplier, double SliderTickRate, int PreviewTime,
                                    string AudioFilename, string? BackgroundFilename,
                                    string? TitleUnicode, string? ArtistUnicode, string? Source)
 {
@@ -13,8 +13,7 @@ internal sealed record MapMetadata(string Id, string Title, string Artist, strin
         using var reader = new StreamReader(stream, leaveOpen: true);
         string title = "", artist = "", creator = "", version = "", section = "";
         string? audio = null, background = null, nativeTitle = null, nativeArtist = null, source = null;
-        double? ar = null;
-        double od = 5;
+        var difficulty = new DifficultyFields();
         int preview = -1, offset = 0;
 
         while (reader.ReadLine() is { } raw)
@@ -56,7 +55,8 @@ internal sealed record MapMetadata(string Id, string Title, string Artist, strin
 
                     stream.Position = 0;
                     return new MapMetadata(Convert.ToHexString(SHA256.HashData(stream)), title, artist, creator, version,
-                        Math.Clamp(ar ?? od, 0, 10), Math.Clamp(od, 0, 10), preview == -1 ? preview : preview + offset,
+                        difficulty.ApproachRate, difficulty.OverallDifficulty, difficulty.CircleSize, difficulty.DrainRate,
+                        difficulty.SliderMultiplier, difficulty.SliderTickRate, preview == -1 ? preview : preview + offset,
                         audio, background, nativeTitle, nativeArtist, source);
             }
 
@@ -67,6 +67,8 @@ internal sealed record MapMetadata(string Id, string Title, string Artist, strin
             string key = line[..colon].Trim();
             string value = line[(colon + 1)..].Trim();
             if (value.Length == 0)
+                continue;
+            if ((section is "[General]" or "[Difficulty]") && difficulty.Read(key, value))
                 continue;
             switch (section, key)
             {
@@ -80,15 +82,9 @@ internal sealed record MapMetadata(string Id, string Title, string Artist, strin
                 case ("[Metadata]", "Source"): source = value; break;
                 case ("[Metadata]", "Creator"): creator = value; break;
                 case ("[Metadata]", "Version"): version = value; break;
-                case ("[Difficulty]", "OverallDifficulty"): od = Difficulty(value); break;
-                case ("[Difficulty]", "ApproachRate"): ar = Difficulty(value); break;
             }
         }
 
         return null;
     }
-
-    private static double Difficulty(string value)
-        => double.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out double result) && double.IsFinite(result)
-            ? result : 5;
 }

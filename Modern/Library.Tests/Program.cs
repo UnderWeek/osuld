@@ -23,6 +23,10 @@ const string sample = """
     [Difficulty]
     ApproachRate: 9.3
     OverallDifficulty: 8
+    CircleSize: 4.25
+    HPDrainRate: 6.7
+    SliderMultiplier: 1.65
+    SliderTickRate: 2
 
     [Events]
     0,0,"bg, wide.jpg",0,0
@@ -113,9 +117,17 @@ try
     Check(File.GetLastWriteTimeUtc(cacheFile) == DateTime.UnixEpoch, "unchanged cache not rewritten");
     File.WriteAllText(cacheFile, "{broken");
     Verify((await MapIndex.ScanAsync(MapSource.Local, local, localCache)).Single());
-    File.WriteAllText(Path.Join(setDir, "Test.osu"), sample.Replace("ApproachRate: 9.3", ""));
-    Check((await MapIndex.ScanAsync(MapSource.Local, local, localCache)).Single().ApproachRate == 8,
-        "cache invalidation and missing AR fallback");
+    // Older charts can omit AR and the slider settings. Zero CS/HP are
+    // genuine values, not missing fields.
+    string minimal = sample.Replace("ApproachRate: 9.3", "").Replace("CircleSize: 4.25", "CircleSize: 0")
+        .Replace("HPDrainRate: 6.7", "HPDrainRate: 0").Replace("SliderMultiplier: 1.65", "").Replace("SliderTickRate: 2", "");
+    File.WriteAllText(Path.Join(setDir, "Test.osu"), minimal);
+    Check((await MapIndex.ScanAsync(MapSource.Local, local, localCache)).Single() is
+        { ApproachRate: 8, OverallDifficulty: 8, CircleSize: 0, DrainRate: 0, SliderMultiplier: 1.4, SliderTickRate: 1 },
+        "cache invalidation, zero ratings and missing AR/slider defaults");
+    File.WriteAllText(Path.Join(setDir, "Test.osu"), sample.Replace("CircleSize: 4.25", "CircleSize: NaN"));
+    Check((await MapIndex.ScanAsync(MapSource.Local, local, localCache)).Count == 0,
+        "an invalid difficulty must not put a non-finite value into the cache");
     File.Delete(Path.Join(setDir, "Test.osu"));
     Check((await MapIndex.ScanAsync(MapSource.Local, local, localCache)).Count == 0, "deleted entries removed");
     Console.WriteLine("Passed local, content IDs, cache, path safety and AR fallback");
@@ -181,7 +193,8 @@ try
     foreach (string folder in new[] { same, other })
         File.WriteAllText(Path.Join(folder, "audio.ogg"), "audio fixture");
     File.WriteAllText(Path.Join(same, "a.osu"), sample.Replace("Hard", "Insane"));
-    File.WriteAllText(Path.Join(same, "b.osu"), sample.Replace("Hard", "Easy").Replace("9.3", "2.5").Replace("audio.ogg", "AUDIO.OGG"));
+    File.WriteAllText(Path.Join(same, "b.osu"), sample.Replace("Hard", "Easy").Replace("9.3", "2.5")
+        .Replace("4.25", "2.75").Replace("6.7", "3.5").Replace("audio.ogg", "AUDIO.OGG"));
     File.WriteAllText(Path.Join(other, "a.osu"), sample.Replace("Hard", "Extra"));
     for (int pass = 0; pass < 2; pass++)
     {
@@ -195,7 +208,8 @@ try
               pair[0].TitleUnicode == "テスト" && pair[0].Source == "Test series", "Song info metadata");
         var rated = await grouped.WithMissingRatingsAsync(m => m.Version == "Easy" ? 4.1 : 3.8, default);
         Check(rated.Difficulties[0].Id == pair[1].Id && rated.Difficulties[0].ApproachRate == 9.3
-            && rated.Difficulties[0].StarRating == 3.8 && pair[0].StarRating == null,
+            && rated.Difficulties[0] is { StarRating: 3.8, CircleSize: 4.25, DrainRate: 6.7 }
+            && rated.Difficulties[1] is { CircleSize: 2.75, DrainRate: 3.5 } && pair[0].StarRating == null,
             "reorder by stars without mutating AR or the unranked snapshot");
         Check(await rated.WithMissingRatingsAsync(_ => throw new Exception("Repeated calculation"), default) == rated,
             "already rated songs require no extra file reads");
@@ -232,7 +246,8 @@ static void Check(bool condition, string description)
 static void Verify(MapEntry map)
 {
     Check(map.Title == "Test: Title" && map.Artist == "Artist" && map.Creator == "Mapper" && map.Version == "Hard", "metadata");
-    Check(map.ApproachRate == 9.3 && map.PreviewTime == 12345, "AR and preview");
+    Check(map is { ApproachRate: 9.3, CircleSize: 4.25, OverallDifficulty: 8, DrainRate: 6.7,
+        SliderMultiplier: 1.65, SliderTickRate: 2, PreviewTime: 12345 }, "all six difficulty fields and preview");
     Check(map.Filename == "Test.osu" && map.AudioFilename == "audio.ogg" && map.BackgroundFilename == "bg, wide.jpg", "filenames");
     using var audio = new StreamReader(map.OpenFile(map.AudioFilename)!);
     using var bg = new StreamReader(map.OpenFile(map.BackgroundFilename!)!);

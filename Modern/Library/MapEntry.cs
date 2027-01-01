@@ -26,9 +26,13 @@ public sealed record MapEntry
     public string? TitleUnicode => metadata.TitleUnicode;
     public string? ArtistUnicode => metadata.ArtistUnicode;
     public string? Source => metadata.Source;
-    public double OverallDifficulty => metadata.OverallDifficulty;
-    public string Filename => Path.GetFileName(path);
     public double ApproachRate => metadata.ApproachRate;
+    public double CircleSize => metadata.CircleSize;
+    public double OverallDifficulty => metadata.OverallDifficulty;
+    public double DrainRate => metadata.DrainRate;
+    public double SliderMultiplier => metadata.SliderMultiplier;
+    public double SliderTickRate => metadata.SliderTickRate;
+    public string Filename => Path.GetFileName(path);
     public double? StarRating { get; internal init; }
     public int PreviewTime => metadata.PreviewTime;
     public string AudioFilename => metadata.AudioFilename;

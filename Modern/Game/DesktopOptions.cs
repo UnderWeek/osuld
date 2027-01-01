@@ -21,6 +21,7 @@ public partial class Options
     private readonly Dictionary<PlayAction, pButton> bindingButtons = new();
     private PlayAction? listening;
     private pButton mouseButton, pauseOnFocusLoss;
+    private pButton fullscreen;
     private float offsetY;
     private SliderControl master;
 
@@ -166,9 +167,34 @@ public partial class Options
             pauseOnFocusLoss.SetStatus(Controls.PauseOnFocusLoss);
         });
         pauseOnFocusLoss.SetStatus(Controls.PauseOnFocusLoss);
+        y += 55;
+        Heading(y, T("Display", "Экран"));
+        y += 76;
+        fullscreen = Button(y, T("Fullscreen (F11)", "Полный экран (F11)"), GameApp.ToggleFullscreen);
+        UpdateFullscreen();
+        y += 66;
+        pButton hud = null;
+        hud = Button(y, T("Show HUD (Shift+Tab)", "Интерфейс (Shift+Tab)"), () =>
+        {
+            Controls.ToggleHud();
+            hud.SetStatus(Controls.ShowHud);
+        });
+        hud.SetStatus(Controls.ShowHud);
+        y += 66;
+        pButton pulse = null;
+        pulse = Button(y, T("Background pulses", "Пульсация фона"), () =>
+        {
+            Controls.TogglePulse();
+            pulse.SetStatus(Controls.BackgroundPulse);
+        });
+        pulse.SetStatus(Controls.BackgroundPulse);
+        y += 66;
+        Slider(y, T("Background dim", "Затемнение фона"), Controls.BackgroundDim, 0, 100, "%", Controls.SetBackgroundDim);
         contentHeight = y + 38;
         RefreshKeys();
     }
+
+    internal void UpdateFullscreen() => fullscreen?.SetStatus(Controls.Fullscreen);
 
     internal void ToggleMouse()
     {

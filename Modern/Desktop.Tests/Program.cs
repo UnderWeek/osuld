@@ -408,6 +408,15 @@ void ControlsFlow()
     KeyTap(PhysicalKey.End);
     Settle(800);
     Capture("last-options");
+    Click(568, 196);
+    Check(config.Fullscreen && window.WindowState == WindowState.FullScreen, "native fullscreen toggle");
+    KeyTap(PhysicalKey.F11);
+    Check(!config.Fullscreen && window.WindowState == WindowState.Normal, "F11 and fullscreen button share state");
+    Click(568, 296);
+    Click(568, 394);
+    Click(568, 492);
+    Check(!config.ShowHud && !config.BackgroundPulse && config.BackgroundDim == 50,
+        "toggle HUD, pulse and background dim");
     KeyTap(PhysicalKey.Escape);
     Until(() => Director.CurrentOsuMode == OsuMode.MainMenu && !Director.IsTransitioning, "leave key bindings");
     KeyTap(PhysicalKey.Enter);
@@ -418,6 +427,10 @@ void ControlsFlow()
     KeyTap(PhysicalKey.Enter);
     Until(() => Director.CurrentOsuMode == OsuMode.Play && !Director.IsTransitioning, "play with custom bindings");
     Settle(1600);
+    Capture("no-hud");
+    KeyTap(PhysicalKey.Tab, RawInputModifiers.Shift);
+    Check(config.ShowHud, "Shift+Tab restores HUD");
+    Capture("with-hud");
     window.MouseWheel(new Point(568, 320), new Vector(0, 1));
     Tick();
     Check(config.MasterVolume == 52, "gameplay wheel controls master volume when enabled");

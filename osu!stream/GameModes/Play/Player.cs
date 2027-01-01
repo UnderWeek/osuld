@@ -271,6 +271,13 @@ namespace osum.GameModes.Play
                 };
 
 
+#if MODERN
+                if (this is not Tutorial && Osuld.GameHost.Controls is { } visual)
+                {
+                    mapBackgroundImage.Colour.A = visual.Brightness;
+                    mapBackgroundImage.Bypass = visual.BackgroundDim == 100;
+                }
+#endif
                 spriteManager.Add(mapBackgroundImage);
             }
 
@@ -780,6 +787,9 @@ namespace osum.GameModes.Play
 
         private void PulseBackground(bool positive)
         {
+#if MODERN
+            if (Osuld.GameHost.Controls?.BackgroundPulse == false) return;
+#endif
             if (mapBackgroundImage == null || mapBackgroundImage.Transformations.Count < 2) return;
 
             const float effect_magnitude = 1.3f;
@@ -827,13 +837,21 @@ namespace osum.GameModes.Play
 
             streamSwitchDisplay?.Draw();
 
-            comboCounter?.Draw();
-
-            progressDisplay?.Draw();
+#if MODERN
+            bool hud = this is Tutorial || Osuld.GameHost.Controls?.ShowHud != false;
+#else
+            const bool hud = true;
+#endif
+            if (hud)
+            {
+                comboCounter?.Draw();
+                progressDisplay?.Draw();
+            }
 
             countdown?.Draw();
 
-            if (HitObjectManager != null)
+            if (!hud) HitObjectManager?.Draw();
+            else if (HitObjectManager != null)
             {
                 if (hitObjectManager.DrawBelowOverlay)
                 {
@@ -851,7 +869,7 @@ namespace osum.GameModes.Play
                 scoreDisplay?.Draw();
             }
 
-            healthBar?.Draw();
+            if (hud) healthBar?.Draw();
 
             if (GuideFingers != null && ShowGuideFingers) GuideFingers.Draw();
 

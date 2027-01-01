@@ -283,6 +283,12 @@ namespace osum.GameModes.Play.Components
 
 #if MODERN
             var colour = AlphaAppliedColour;
+            if (Osuld.GameHost.Controls is { } settings)
+            {
+                colour.R *= settings.Brightness;
+                colour.G *= settings.Brightness;
+                colour.B *= settings.Brightness;
+            }
             var top = GL.Tint(colour.R, colour.G, colour.B, colour.A);
             int height = GameBase.NativeSize.Height;
             if (gradientHeight != height || gradientColour != top)
@@ -407,6 +413,9 @@ namespace osum.GameModes.Play.Components
             if (colour == currentColour)
                 return;
 
+#if MODERN
+            flash &= Osuld.GameHost.Controls?.BackgroundPulse != false;
+#endif
             if (flash)
             {
                 Transformations.RemoveAll(t => t.Type == TransformationType.Colour);

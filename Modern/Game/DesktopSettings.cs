@@ -19,6 +19,11 @@ internal sealed class DesktopSettings
     internal bool PauseOnFocusLoss { get; private set; }
     internal bool WheelVolume { get; private set; }
     internal int MasterVolume { get; private set; }
+    internal bool Fullscreen { get; private set; }
+    internal bool ShowHud { get; private set; }
+    internal bool BackgroundPulse { get; private set; }
+    internal int BackgroundDim { get; private set; }
+    internal float Brightness => 1 - BackgroundDim / 100f;
     internal const int OffsetRange = 500;
 
     internal DesktopSettings(pConfigManager config)
@@ -34,6 +39,10 @@ internal sealed class DesktopSettings
         PauseOnFocusLoss = config.GetOptional("PauseOnFocusLoss", true);
         WheelVolume = config.GetOptional("WheelVolume", false);
         MasterVolume = Math.Clamp(config.GetOptional("MasterVolume", 100), 0, 100);
+        Fullscreen = config.GetOptional("Fullscreen", false);
+        ShowHud = config.GetOptional("ShowHud", true);
+        BackgroundPulse = config.GetOptional("BackgroundPulse", true);
+        BackgroundDim = Math.Clamp(config.GetOptional("BackgroundDim", 0), 0, 100);
         Clock.USER_OFFSET = Math.Clamp(Clock.USER_OFFSET, -OffsetRange, OffsetRange);
     }
 
@@ -93,6 +102,18 @@ internal sealed class DesktopSettings
     }
 
     internal void ToggleWheel() => config.SetValue("WheelVolume", WheelVolume = !WheelVolume);
+
+    internal void ToggleHud() => config.SetValue("ShowHud", ShowHud = !ShowHud);
+
+    internal void TogglePulse() => config.SetValue("BackgroundPulse", BackgroundPulse = !BackgroundPulse);
+
+    internal void SetBackgroundDim(int percent) =>
+        config.SetValue("BackgroundDim", BackgroundDim = Math.Clamp(percent, 0, 100));
+
+    internal void SetFullscreen(bool fullscreen)
+    {
+        if (Fullscreen != fullscreen) config.SetValue("Fullscreen", Fullscreen = fullscreen);
+    }
 
     internal void SetMasterVolume(int percent)
     {

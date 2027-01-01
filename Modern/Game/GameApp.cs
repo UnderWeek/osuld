@@ -47,6 +47,13 @@ public sealed class GameApp : Application
                 WindowStartupLocation = WindowStartupLocation.CenterScreen,
                 Template = new FuncControlTemplate<Window>((_, _) => view)
             };
+            if (GameHost.Controls.Fullscreen) window.WindowState = WindowState.FullScreen;
+            window.PropertyChanged += (_, change) =>
+            {
+                if (change.Property != Window.WindowStateProperty || window.WindowState == WindowState.Minimized) return;
+                GameHost.Controls.SetFullscreen(window.WindowState == WindowState.FullScreen);
+                if (Director.CurrentMode is OptionsScreen options) options.UpdateFullscreen();
+            };
             window.Deactivated += (_, _) => Suspend();
             desktop.Exit += (_, _) => Shutdown();
             desktop.MainWindow = window;
@@ -92,6 +99,7 @@ public sealed class GameApp : Application
     internal static void OpenLink(Uri uri) => TopLevel.GetTopLevel(view)?.Launcher.LaunchUriAsync(uri);
     public static void Suspend() => view?.Suspend();
     public static void Resume() => view?.Resume();
+    internal static void ToggleFullscreen() => view?.ToggleFullscreen();
     public static bool Back() => view?.Back() ?? false;
     public static void Shutdown()
     {
@@ -296,6 +304,17 @@ internal sealed class GameView : GameSurface
         }
     }
 
+    internal void ToggleFullscreen()
+    {
+        if (top is not Window w) return;
+        if (w.WindowState == WindowState.FullScreen) w.WindowState = beforeFullscreen;
+        else
+        {
+            beforeFullscreen = w.WindowState;
+            w.WindowState = WindowState.FullScreen;
+        }
+    }
+
     private void KeyPressed(object sender, KeyEventArgs e)
     {
         if (!initialized) return;
@@ -317,14 +336,9 @@ internal sealed class GameView : GameSurface
             return;
         }
 
-        if ((e.Key == Key.F11 || (e.Key == Key.Enter && e.KeyModifiers == KeyModifiers.Alt)) && top is Window w)
+        if ((e.Key == Key.F11 || (e.Key == Key.Enter && e.KeyModifiers == KeyModifiers.Alt)) && top is Window)
         {
-            if (w.WindowState == WindowState.FullScreen) w.WindowState = beforeFullscreen;
-            else
-            {
-                beforeFullscreen = w.WindowState;
-                w.WindowState = WindowState.FullScreen;
-            }
+            ToggleFullscreen();
             e.Handled = true;
             return;
         }
@@ -355,6 +369,9 @@ internal sealed class GameView : GameSurface
         }
         if (Director.CurrentOsuMode == OsuMode.MainMenu && e.Key == Key.Enter)
             Director.ChangeMode(OsuMode.SongSelect);
+        else if (e.PhysicalKey == PhysicalKey.Tab && e.KeyModifiers == KeyModifiers.Shift &&
+                 Director.CurrentOsuMode == OsuMode.Play && !GameHost.Mobile)
+            Bindings.ToggleHud();
         else if (e.Key == Key.F10 && !GameHost.Mobile)
         {
             if (Director.CurrentMode is OptionsScreen options) options.ToggleMouse();

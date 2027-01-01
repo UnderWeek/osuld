@@ -323,7 +323,7 @@ public partial class Options
         y = AddShortcuts(y);
         Heading(y, T("Play controls", "Управление в игре"));
         y += 76;
-        mouseButton = Button(y, T("Mouse buttons (F10)", "Кнопки мыши (F10)"), ToggleMouse);
+        mouseButton = Button(y, T("Mouse and pen clicks (F10)", "Клики мыши и пера (F10)"), ToggleMouse);
         mouseButton.SetStatus(Controls.MouseButtons);
         y += 66;
         Toggle(y, T($"Wheel volume in play without {Alt}", $"Громкость в игре без {Alt}"),

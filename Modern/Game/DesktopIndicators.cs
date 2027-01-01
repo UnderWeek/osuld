@@ -17,12 +17,22 @@ internal sealed class DesktopIndicators
 {
     private static DesktopSettings Settings => GameHost.Controls;
     private Counter counter;
-    private VolumeDisplay volume;
+    private ShortcutDisplay feedback;
+    private bool clicks;
     private int changedAt = -1500;
 
-    internal void ShowVolume() =>
+    internal void ShowVolume()
+    {
+        clicks = false;
         changedAt = Settings.ShowVolume && Director.CurrentMode is not Options { MasterVisible: true }
             ? Clock.Time : Clock.Time - 1500;
+    }
+
+    internal void ShowClicks()
+    {
+        clicks = true;
+        changedAt = Clock.Time;
+    }
 
     internal void Update(double rate)
     {
@@ -30,8 +40,8 @@ internal sealed class DesktopIndicators
         counter?.Update(rate);
 
         int age = Clock.Time - changedAt;
-        if (Settings.ShowVolume && age is >= 0 and < 1150) volume ??= new VolumeDisplay();
-        volume?.Update(age);
+        if (age is >= 0 and < 1150) feedback ??= new ShortcutDisplay();
+        feedback?.Update(age, clicks);
     }
 
     private static T Register<T>(T sprite) where T : pDrawable
@@ -113,25 +123,29 @@ internal sealed class DesktopIndicators
         }
     }
 
-    private sealed class VolumeDisplay
+    private sealed class ShortcutDisplay
     {
         private readonly pSprite backing = Plate(new Color4(50, 50, 50, 255));
         private readonly pSprite fill = Plate(new Color4(97, 159, 0, 255), .91f);
         private readonly pText title = Label("", 16);
+        private readonly pText status = Label("", 16);
         private readonly pSpriteText percent = Number();
 
-        internal VolumeDisplay()
+        internal ShortcutDisplay()
         {
             fill.Additive = true;
             title.Fit(94, 21);
+            status.Origin = OriginTypes.Centre;
+            status.Fit(150, 21);
             percent.ScaleScalar = .45f;
         }
 
-        internal void Update(int age)
+        internal void Update(int age, bool clicks)
         {
-            if (!Settings.ShowVolume || age is < 0 or >= 1150 || Director.CurrentMode is Options { MasterVisible: true })
+            if (age is < 0 or >= 1150 ||
+                !clicks && (!Settings.ShowVolume || Director.CurrentMode is Options { MasterVisible: true }))
             {
-                backing.Alpha = fill.Alpha = title.Alpha = percent.Alpha = 0;
+                backing.Alpha = fill.Alpha = title.Alpha = percent.Alpha = status.Alpha = 0;
                 return;
             }
             const float width = 168, height = 25;
@@ -140,6 +154,18 @@ internal sealed class DesktopIndicators
             float margin = Director.CurrentMode is SongSelectMode { Browsing: false } ? 88 : 48;
             var position = new Vector2((GameBase.BaseSize.X - width) / 2, GameBase.BaseSize.Y - margin + 5 * (1 - opacity));
             Place(backing, position, width, height, opacity);
+            if (clicks)
+            {
+                fill.Alpha = title.Alpha = percent.Alpha = 0;
+                status.Text = Settings.MouseButtons
+                    ? SongLibrary.T("Clicks enabled", "Клики включены")
+                    : SongLibrary.T("Clicks disabled", "Клики отключены");
+                status.Colour = Settings.MouseButtons ? Color4.GreenYellow : Color4.Orange;
+                status.Position = position + new Vector2(width / 2, height / 2);
+                status.Alpha = opacity;
+                return;
+            }
+            status.Alpha = 0;
             Place(fill, position, width, height, opacity);
             fill.DrawWidth = (int)Math.Round(fill.TextureWidth * level / 100d);
             title.Text = level == 0 ? SongLibrary.T("Muted", "Без звука") : SongLibrary.T("Volume", "Громкость");

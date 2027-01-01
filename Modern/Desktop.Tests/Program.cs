@@ -475,6 +475,7 @@ void InputFlow()
     window.KeyReleaseQwerty(PhysicalKey.D, RawInputModifiers.None);
     KeyTap(PhysicalKey.F10);
     Check(!config.MouseButtons && !InputManager.IsPressed, "buttons released before the chart");
+    Capture("clicks-off");
     // Start the timing test on its own playback clock. Exercising key
     // repeat and capture above can take longer than the first approach.
     var before = Director.CurrentMode;
@@ -823,8 +824,10 @@ void ControlsFlow()
     Check(config.MouseButtons, "re-enable clicks from the options button");
     Click(313, 235);
     Check(!config.MouseButtons, "disable clicks from the native status square");
-    KeyTap(PhysicalKey.F10);
-    Check(config.MouseButtons, "F10 works inside the play controls section");
+    var keyTarget = window.GetVisualDescendants().OfType<GameView>().Single();
+    keyTarget.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.None, PhysicalKey = PhysicalKey.F10 });
+    keyTarget.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyUpEvent, Key = Key.None, PhysicalKey = PhysicalKey.F10 });
+    Check(config.MouseButtons, "physical F10 works with no logical key");
     KeyTap(PhysicalKey.F10);
     Check(!config.MouseButtons, "restore keyboard-only play");
     Click(568, 438);

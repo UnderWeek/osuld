@@ -90,7 +90,7 @@ namespace osum.Input
                     if (p != point && p.Valid)
                     {
                         PrimaryTrackingPoint = p;
-                        MainPointerPosition = point.BasePosition;
+                        MainPointerPosition = p.BasePosition;
                         break;
                     }
                 }

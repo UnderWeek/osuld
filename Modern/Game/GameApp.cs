@@ -510,7 +510,11 @@ internal sealed class GameView : GameSurface
             if (toggleHeld) return;
             toggleHeld = true;
             if (Director.CurrentMode is OptionsScreen screen) screen.ToggleMouse();
-            else Bindings.ToggleMouse();
+            else
+            {
+                Bindings.ToggleMouse();
+                indicators?.ShowClicks();
+            }
             if (!Bindings.MouseButtons && Director.CurrentMode is Player { IsPaused: false })
             {
                 game.Input.Up(Left);

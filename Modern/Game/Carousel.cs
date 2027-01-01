@@ -67,6 +67,13 @@ public partial class SongSelectMode
     internal void HoverChart(float x, float y)
     {
         if (ModsOpen) { modPage.PointAt(x, y); return; }
+        if (modButton != null)
+        {
+            float left = x / GameBase.BaseToNativeRatioAligned;
+            float bottom = GameBase.BaseSize.Y - y / GameBase.BaseToNativeRatioAligned;
+            modButton.Pointed = State == SelectState.DifficultySelect && left > 77 &&
+                left < GameBase.BaseSize.X - ModRibbon.RankingEdge && bottom is >= 0 and <= 48;
+        }
         if (State == SelectState.DifficultySelect)
             circles?.Hover(new Vector2(x, y) / GameBase.BaseToNativeRatio);
     }

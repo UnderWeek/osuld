@@ -63,6 +63,7 @@ public partial class SongSelectMode
             return;
         }
         if (Browsing) cancelHoverPreview();
+        if (modButton != null) modButton.Pointed = false;
         velocity = dragDistance = wheel = 0;
         SetPickerInput(true);
         ModsOpen = true;

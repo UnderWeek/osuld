@@ -68,7 +68,9 @@ internal sealed class ModPage : SpriteManager
         from = progress;
         started = Clock.ModeTime;
         InputSuspended = true;
-        if (open)
+        // A second F1 during exit should reverse the slide, not hide all
+        // the circles and restart the stagger while they're still visible.
+        if (open && from < .05f)
         {
             for (int i = 0; i < buttons.Count; i++)
             {

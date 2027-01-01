@@ -21,6 +21,7 @@ internal sealed class ModRibbon : pDrawable
     private readonly SKPaint light = new();
     private readonly SKPath glint = SKPath.ParseSvgPathData("M-460 58L0 22V31L-325 62Z M-193 58L0 38V59H-193Z");
     private float hover;
+    internal bool Pointed { get; set; }
 
     internal ModRibbon(Action kind, pSprite footer = null)
     {
@@ -57,7 +58,7 @@ internal sealed class ModRibbon : pDrawable
 
     public override void Update()
     {
-        hover += ((IsHovering ? 1 : 0) - hover) * (1 - MathF.Exp(-(float)Clock.ElapsedMilliseconds / 60));
+        hover += ((IsHovering || Pointed ? 1 : 0) - hover) * (1 - MathF.Exp(-(float)Clock.ElapsedMilliseconds / 60));
         base.Update();
     }
 

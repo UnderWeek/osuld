@@ -520,6 +520,7 @@ void Click(double x, double y)
 void ModFlow()
 {
     Until(() => !Director.IsTransitioning, "initial load");
+    ModAnimation.Verify();
     KeyTap(PhysicalKey.Enter);
     Until(() => Picker()?.Browsing == true && !Director.IsTransitioning, "open picker");
     KeyTap(PhysicalKey.F1);
@@ -550,6 +551,13 @@ void ModFlow()
     Settle(950);
     Capture("mod-chart");
     ModResultTests.Verify(root, Player.Beatmap);
+    Click(568, 222);
+    Check(Picker().ModsOpen, "active icons reopen the selector");
+    Settle(450);
+    Click(627, 594);
+    Check(SongSelectMode.SelectedMods == PlayMods.None, "reset ribbon clears the active set");
+    KeyTap(PhysicalKey.Escape);
+    Settle(320);
     Click(260, 608);
     Check(Picker().ModsOpen, "open mods in the native footer");
     Settle(450);

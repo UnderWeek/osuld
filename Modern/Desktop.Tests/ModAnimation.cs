@@ -8,6 +8,38 @@ using SkiaSharp;
 
 internal static class ModAnimation
 {
+    internal static void Verify()
+    {
+        int now = Clock.ModeTime;
+        using var page = new ModPage(() => { });
+        try
+        {
+            page.Animate(true);
+            if (!page.Visible || !page.InputSuspended || page.CoversPicker) throw new Exception("entry starts off-screen");
+            Clock.ModeTime = now + 90;
+            page.Update();
+            float first = page.Position.Y;
+            if (first < 1 || first >= GameBase.BaseSize.Y) throw new Exception("entry is animated");
+            Clock.ModeTime = now + 480;
+            page.Update();
+            if (!page.CoversPicker || page.InputSuspended) throw new Exception("buttons ready after entry");
+            page.Animate(false);
+            Clock.ModeTime = now + 610;
+            page.Update();
+            float reversal = page.Position.Y;
+            page.Animate(true);
+            if (reversal <= 0 || !page.Visible || Math.Abs(page.Position.Y - reversal) > .01)
+                throw new Exception("F1 reverses the exit without a position jump");
+            Clock.ModeTime = now + 1100;
+            page.Update();
+            page.Animate(false);
+            Clock.ModeTime = now + 1400;
+            page.Update();
+            if (page.Visible || !page.InputSuspended) throw new Exception("hidden mods do not intercept clicks");
+        }
+        finally { Clock.ModeTime = now; }
+    }
+
     // Step the actual picker, including its sprite manager, at fixed times
     // so entry and exit can be inspected independently of host render speed.
     internal static void Record(SongSelectMode picker, string directory)

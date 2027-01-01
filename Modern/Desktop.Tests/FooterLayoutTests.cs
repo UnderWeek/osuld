@@ -79,11 +79,40 @@ internal static class FooterLayoutTests
             if (top >= low) throw new InvalidOperationException("Missing circular footer icon.");
             return ((top + low + 1) * .5 - Edge(x)) / density;
         }
-        double modsY = IconCentre((ranking + area.Left + 77 * density) * .5 + 52 * density);
+        double modsX = (ranking + area.Left + 77 * density) * .5 + 52 * density;
+        double modsY = IconCentre(modsX);
         double rankingY = IconCentre(area.Right - 258 * density);
         double autoY = IconCentre(area.Right - 34 * density);
         if (Math.Abs(modsY - (rankingY + autoY) / 2) > 1)
             throw new InvalidOperationException($"Misaligned icons: {modsY:F2}, {rankingY:F2}, {autoY:F2}");
+
+        // The two labels share an 'o'. Compare its top and baseline relative
+        // to the sloping edge, then check the ascenders of 'd' and 'k'.
+        (double Top, double Bottom) Letter(double centre)
+        {
+            int x = (int)Math.Round(centre);
+            double edge = Edge(x);
+            int top = bottom, low = 0;
+            for (int j = (int)(edge + 7 * density); j < Math.Min(bottom, edge + 46 * density); j++)
+                if (frame.GetPixel(x, j) is { Red: > 200, Green: > 200, Blue: > 200 })
+                {
+                    top = Math.Min(top, j);
+                    low = j;
+                }
+            if (top >= low) throw new InvalidOperationException($"Missing footer lettering at {x}.");
+            return ((top - edge) / density, (low + 1 - edge) / density);
+        }
+        var modsO = Letter(modsX - 70 * density);
+        var autoO = Letter(area.Right - 133 * density);
+        var modsD = Letter(modsX - 42 * density);
+        var rankingK = Letter(ranking + 90 * density);
+        // Each sampled edge rounds to a pixel. The skin itself has a
+        // two-texel baseline difference between Ranking and Autoplay at 3x.
+        double tolerance = 2.0 / 3 + 1 / density;
+        if (Math.Abs(modsO.Top - autoO.Top) > tolerance || Math.Abs(modsO.Bottom - autoO.Bottom) > tolerance ||
+            Math.Abs(modsD.Top - rankingK.Top) > tolerance || Math.Abs(modsD.Bottom - rankingK.Bottom) > tolerance)
+            throw new InvalidOperationException($"Inconsistent footer type: {modsO}, {autoO}, {modsD}, {rankingK}.");
+
         Console.WriteLine($"Footer {frame.Width}x{frame.Height} slope {slope:F5} steps {left:F3} / {right:F3} px max {worst:F3} px");
         if (Math.Abs(slope + .0237) > .001 || Math.Max(left, right) > .65 || worst > 1)
             throw new InvalidOperationException("The footer has a visible seam.");

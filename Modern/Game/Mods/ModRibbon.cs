@@ -54,9 +54,37 @@ internal sealed class ModRibbon : pDrawable
         light.Shader = halo;
         if (footer != null)
         {
+            ink.FilterQuality = SKFilterQuality.Low;
             original = footer.Texture;
             coloured = ColourFooter(original);
         }
+    }
+
+    // Match the native artwork's raster density and bilinear filtering, even
+    // when the width of the green segment changes during a window resize.
+    private static readonly (SKImage Image, SKRect Bounds) label = RenderLabel();
+
+    private static (SKImage, SKRect) RenderLabel()
+    {
+        const float density = 3;
+        const float em = 62.74f * 2; // songselect_footer.psd at 2x
+        const float scale = em / 1000;
+        const float capHeight = .674f * em;
+        const float gap = 25; // from ring centre to the right edge of the word
+        var bounds = ModGlyph.ModsLabel.Bounds;
+        int width = (int)MathF.Ceiling(bounds.Width * scale) + 2;
+        int height = (int)MathF.Ceiling(bounds.Height * scale) + 2;
+        using var surface = SKSurface.Create(new SKImageInfo(width, height));
+        using var white = new SKPaint { Color = SKColors.White, IsAntialias = true };
+        surface.Canvas.Clear(SKColors.Transparent);
+        surface.Canvas.Translate(1 - bounds.Left * scale, 1 - bounds.Top * scale);
+        surface.Canvas.Scale(scale);
+        surface.Canvas.DrawPath(ModGlyph.ModsLabel, white);
+
+        // Align the capital to the ring, leaving a transparent texel for filtering.
+        var rect = SKRect.Create(-gap - (bounds.Width * scale + 1) / density,
+            (capHeight / 2 + bounds.Top * scale - 1) / density, width / density, height / density);
+        return (surface.Snapshot(), rect);
     }
 
     private pTexture ColourFooter(pTexture skin)
@@ -163,16 +191,9 @@ internal sealed class ModRibbon : pDrawable
         ink.Color = SKColors.White;
         ink.StrokeWidth = 2.25f;
         canvas.DrawCircle(x, y, 14.5f, ink);
-        if (kind == Action.Mods)
-        {
-            ink.StrokeWidth = 3.1f;
-            canvas.Save();
-            canvas.Translate(x - 109, y - 12.8f);
-            canvas.Scale(1, .91f);
-            canvas.DrawPath(ModGlyph.Wordmark, ink);
-            canvas.Restore();
-        }
         canvas.Translate(x, y);
+        if (kind == Action.Mods)
+            canvas.DrawImage(label.Image, label.Bounds, ink);
         float iconScale = kind == Action.Mods ? .75f : .8f;
         canvas.Scale(iconScale * (1 + hover * .1f));
         canvas.Translate(-16, -16);

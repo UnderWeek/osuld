@@ -112,7 +112,14 @@ try
         Until(() => Picker()?.VisibleCircles > 0, "show matching difficulty");
         Settle(1250);
         Capture("lazer-difficulties");
-        Console.WriteLine($"Visible {Picker().VisibleCircles} / AR {Player.Beatmap.Entry.ApproachRate} / stars {Player.Beatmap.Entry.StarRating:F2}");
+        Console.WriteLine($"Visible {Picker().VisibleCircles} / {DifficultyCircles.Parameters(Player.Beatmap.Entry)} / stars {Player.Beatmap.Entry.StarRating:F2}");
+        if (Player.Beatmap.Entry != null && Picker().VisibleCircles > 1)
+        {
+            KeyTap(PhysicalKey.ArrowRight);
+            Settle(320);
+            Capture("lazer-next");
+            Console.WriteLine($"Next / {DifficultyCircles.Parameters(Player.Beatmap.Entry)} / stars {Player.Beatmap.Entry.StarRating:F2}");
+        }
         return;
     }
     if (args.Contains("--circles"))
@@ -1027,12 +1034,32 @@ void CircleFlow()
     Open("Arches");
     Check(Picker().VisibleCircles == 2 && Player.Beatmap.Entry.StarRating == 8.51, "two distinct circles");
     Capture("two");
+    // Sample only the line below the name. The two test charts share AR
+    // but their CS, OD and HP have different widths.
+    int ParameterPixels()
+    {
+        using var bitmap = ReadFrame();
+        int count = 0;
+        for (int y = 467; y < 500; y++)
+            for (int x = 200; x < 936; x++)
+            {
+                var colour = bitmap.GetPixel(x, y);
+                if (colour is { Red: > 180, Green: > 190, Blue: > 210 }) count++;
+            }
+        return count;
+    }
+    int initial = ParameterPixels();
+    Check(initial > 300, "show all four ratings below the difficulty");
     Click(624, 320);
     Settle(350);
     Check(Player.Beatmap.Entry.Version == "Midnight" && Player.Beatmap.Entry.ApproachRate == 9.3, "direct click changes chart");
+    Check(DifficultyCircles.Parameters(Player.Beatmap.Entry) == "AR 9.3    CS 3.75    OD 9.25    HP 5.5"
+        && ParameterPixels() > initial + 100, "repaint CS/OD/HP even when AR is unchanged");
+    Capture("two-changed");
     window.MouseWheel(new Point(568, 320), new Vector(0, 1));
     Settle(320);
     Check(Player.Beatmap.Entry.Version == "Arles", "wheel returns to previous chart");
+    Check(ParameterPixels() == initial, "wheel restores the original difficulty caption");
     Open("Liquid Future");
     Check(Picker().VisibleCircles == 0 && !Player.Beatmap.IsStandard, "original mode carousel restored");
     Capture("classic-return");

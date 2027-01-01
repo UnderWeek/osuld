@@ -4,6 +4,7 @@ using OpenTK;
 using OpenTK.Graphics;
 using OpenTK.Graphics.OpenGL;
 using Osuld;
+using Osuld.Library;
 using osum.Graphics.Renderers;
 using osum.Graphics.Sprites;
 using osum.Helpers;
@@ -17,7 +18,7 @@ namespace osum.GameModes.SongSelect;
 // the number of charts. The same geometry drives drawing and hit testing.
 internal sealed class DifficultyCircles : pDrawable
 {
-    private readonly pText name, rating, approach;
+    private readonly pText name, rating, parameters;
     private readonly SKPaint paint = new() { IsAntialias = true };
     private readonly SKPath star = new();
     private readonly pSprite left, right;
@@ -25,7 +26,7 @@ internal sealed class DifficultyCircles : pDrawable
     private SKColor[] colours;
     private SKColor starColour;
     private int first, slots, pressed = -1, hovered = -1;
-    private float focus, stripWidth, labelY, badgeLeft, badgeWidth, totalWidth;
+    private float focus, stripWidth, labelY, badgeLeft, badgeWidth, totalWidth, parameterWidth;
     private int launch = -1;
 
     internal float Pitch { get; private set; }
@@ -47,9 +48,10 @@ internal sealed class DifficultyCircles : pDrawable
 
         name = Label(28);
         name.TextAlignment = TextAlignment.LeftFixed;
-        name.TextBounds.X = 304;
-        approach = Label(20);
-        approach.Colour = new Color4(202, 217, 229, 255);
+        name.TextBounds.X = 360;
+        parameters = Label(19);
+        parameters.Colour = new Color4(202, 217, 229, 255);
+        parameters.TextShadow = true;
         rating = Label(22);
 
         pText Label(int size)
@@ -73,11 +75,14 @@ internal sealed class DifficultyCircles : pDrawable
         star.Close();
     }
 
+    internal static string Parameters(MapEntry entry) => string.Create(CultureInfo.InvariantCulture,
+        $"AR {entry.ApproachRate:0.##}    CS {entry.CircleSize:0.##}    OD {entry.OverallDifficulty:0.##}    HP {entry.DrainRate:0.##}");
+
     internal void Bind(Song track)
     {
         bool changed = song != track;
         song = track;
-        Bypass = name.Bypass = approach.Bypass = rating.Bypass = song == null;
+        Bypass = name.Bypass = parameters.Bypass = rating.Bypass = song == null;
         pressed = hovered = launch = -1;
         if (song == null)
         {
@@ -100,7 +105,7 @@ internal sealed class DifficultyCircles : pDrawable
 
         var entry = song.Set.Difficulties[song.Index];
         name.Text = entry.Version;
-        approach.Text = "AR " + entry.ApproachRate.ToString("0.##", CultureInfo.InvariantCulture);
+        parameters.Text = Parameters(entry);
         rating.Text = entry.StarRating is { } value
             ? DifficultyColours.Display(value).ToString("0.00", CultureInfo.InvariantCulture) : "—";
         starColour = DifficultyColours.Text(entry.StarRating);
@@ -126,20 +131,20 @@ internal sealed class DifficultyCircles : pDrawable
         right.Position.X = stripWidth / 2 + 37;
         left.Position.X = -right.Position.X;
 
-        labelY = Pitch / 2 + 42;
+        labelY = Pitch / 2 + 38;
         float Measure(pText text, float width, float height)
         {
             text.Fit(width, height);
             return text.MeasureText().X * text.ScaleScalar / GameBase.BaseToNativeRatioAligned;
         }
         badgeWidth = 40 + Measure(rating, 78, 29);
-        float arWidth = Measure(approach, 98, 28);
-        float nameWidth = Measure(name, GameBase.BaseSize.X - badgeWidth - arWidth - 109, 40);
-        totalWidth = badgeWidth + 12 + nameWidth + 18 + arWidth;
+        parameterWidth = Measure(parameters, GameBase.BaseSize.X - 80, 27);
+        float nameWidth = Measure(name, GameBase.BaseSize.X - badgeWidth - 92, 40);
+        totalWidth = badgeWidth + 12 + nameWidth;
         badgeLeft = -totalWidth / 2;
         rating.Position = new Vector2(badgeLeft + badgeWidth * .5f + 11, labelY);
         name.Position = new Vector2(badgeLeft + badgeWidth + 12 + nameWidth * .5f, labelY);
-        approach.Position = new Vector2((totalWidth - arWidth) * .5f, labelY + 1);
+        parameters.Position = new Vector2(0, labelY + 33);
     }
 
     private float Centre(float index) => -stripWidth * .5f + (index - first + .5f) * Pitch;
@@ -149,6 +154,7 @@ internal sealed class DifficultyCircles : pDrawable
         if (Bypass || song == null || launch >= 0) return -1;
         var pos = (point - GameBase.BaseSizeHalf) / GameBase.InputToFixedWidthAlign;
         if (Math.Abs(pos.X) <= totalWidth / 2 && Math.Abs(pos.Y - labelY) <= 21) return song.Index;
+        if (Math.Abs(pos.X) <= parameterWidth / 2 && Math.Abs(pos.Y - parameters.Position.Y) <= 14) return song.Index;
         if (Math.Abs(pos.Y) > Pitch / 2 || pos.X < -stripWidth / 2 || pos.X >= stripWidth / 2) return -1;
         return first + Math.Min(slots - 1, (int)((pos.X + stripWidth / 2) / Pitch));
     }

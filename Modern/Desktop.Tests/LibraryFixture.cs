@@ -25,6 +25,14 @@ internal static class LibraryFixture
                     _ => $"Chart {i + 1}"
                 };
                 var chart = Chart(title, version, count == 2 ? 9.3 : 1 + 9d * i / count);
+                // Same AR, different CS/OD/HP. A stale caption is easy to
+                // overlook when only the name and star badge are changing.
+                if (version == "Midnight")
+                    chart = chart.Replace("CircleSize:4", "CircleSize:3.75")
+                        .Replace("OverallDifficulty:6.5", "OverallDifficulty:9.25")
+                        .Replace("HPDrainRate:3", "HPDrainRate:5.5")
+                        .Replace("SliderMultiplier:1.4", "SliderMultiplier:1.75")
+                        .Replace("SliderTickRate:1", "SliderTickRate:2");
                 File.WriteAllText(Path.Join(root, $"{title}-{i}.osu"), chart.Replace(
                     "A long artist name for checking the native difficulty meter and the score screen", "Stream tests"));
             }

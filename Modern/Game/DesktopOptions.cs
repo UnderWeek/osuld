@@ -163,7 +163,10 @@ public partial class Options
                 });
             button.s_BackingPlate.Texture = TextureManager.Load(OsuTexture.notification_button_toggle);
             button.s_BackingPlate.Scale = new Vector2(cell / (button.s_BackingPlate.TextureWidth * GameBase.SpriteToBaseRatio), .87f);
-            button.s_Text.Fit(cell - 13, 30);
+            // The original toggle texture has a wider transparent inset
+            // on its left edge. Account for it on the wide text button.
+            if (limit == 0) button.s_Text.Offset.X = 3;
+            button.s_Text.Fit(cell - (limit == 0 ? 24 : 13), 30);
             choices.Add((limit, button));
             smd.Add(button);
             left += cell + gap;

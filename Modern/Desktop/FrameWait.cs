@@ -27,7 +27,8 @@ internal sealed class FrameWait : IDisposable
             // All supported caps have sub-second intervals. The caller
             // rechecks the deadline if a signal interrupts nanosleep.
             var duration = new Timespec { Nanoseconds = (nint)Math.Ceiling(seconds * 1_000_000_000) };
-            if (nanosleep(in duration, 0) == 0) return;
+            nanosleep(in duration, 0);
+            return;
         }
         else if (timer is { IsInvalid: false })
         {

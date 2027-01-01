@@ -520,7 +520,18 @@ void DesktopShortcuts()
     Check(frameLimits.Limit == 0, "restore uncapped rendering");
     Settle(450);
     Capture("unlimited");
+    window.Width = 800;
+    window.Height = 600;
+    Settle(300);
+    Click(418, 171);
+    Check(config.FrameLimit == 240 && frameLimits.Limit == 240, "240 FPS at 4:3 after resizing");
+    Settle(400);
+    Capture("frame-limit-narrow");
+    window.Width = 1136;
+    window.Height = 640;
+    Settle(300);
     Click(502, 219);
+    Check(config.FrameLimit == 144 && frameLimits.Limit == 144, "144 FPS after restoring widescreen");
     KeyTap(PhysicalKey.F, cmd | shift);
     Click(568, 395);
     Check(config.ShowFps && config.ShowFrameTime, "counter detail toggle");

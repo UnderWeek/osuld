@@ -15,7 +15,7 @@ namespace osum.GameplayElements
     internal static class BeatmapDatabase
     {
 #if MODERN
-        internal const int DATABASE_VERSION = 13;
+        internal const int DATABASE_VERSION = 14;
 #else
         internal const int DATABASE_VERSION = 12;
 #endif
@@ -56,6 +56,15 @@ namespace osum.GameplayElements
                         Version = reader.ReadInt32();
                         if (Version > 3)
                             BeatmapInfo = reader.ReadBList<BeatmapInfo>();
+#if MODERN
+                        if (Version >= 14 && BeatmapInfo != null)
+                            foreach (var score in SavedBests())
+                            {
+                                var mods = (Osuld.PlayMods)reader.ReadInt32();
+                                if (Osuld.ModRules.IsValid(mods) && (mods & Osuld.ModRules.Practice) == 0)
+                                    score.Mods = mods;
+                            }
+#endif
                     }
                 }
                 catch (Exception e)
@@ -97,6 +106,21 @@ namespace osum.GameplayElements
 #endif
         }
 
+#if MODERN
+        // Keep the entire legacy score list readable by older clients.
+        // Only the trailing sequence of masks is new, in the same order as
+        // BeatmapInfo.WriteToStream. No extension for empty score slots.
+        private static IEnumerable<Score> SavedBests()
+        {
+            foreach (var map in BeatmapInfo)
+            {
+                if (map.DifficultyScores[Difficulty.Easy].HighScore is { } easy) yield return easy;
+                if (map.DifficultyScores[Difficulty.Normal].HighScore is { } normal) yield return normal;
+                if (map.DifficultyScores[Difficulty.Expert].HighScore is { } expert) yield return expert;
+            }
+        }
+#endif
+
         internal static void Write()
         {
             Initialize();
@@ -118,6 +142,9 @@ namespace osum.GameplayElements
             {
                 writer.Write(Version);
                 writer.Write(BeatmapInfo);
+#if MODERN
+                foreach (var best in SavedBests()) writer.Write((int)best.Mods);
+#endif
             }
 
 #if MODERN
@@ -201,7 +228,7 @@ namespace osum.GameplayElements
                 HighScore = new Score();
                 HighScore.ReadFromStream(sr);
 #if MODERN
-                if (BeatmapDatabase.Version >= 13)
+                if (BeatmapDatabase.Version == 13) // interim format with flags inline
                 {
                     var mods = (Osuld.PlayMods)sr.ReadInt32();
                     if (Osuld.ModRules.IsValid(mods) && (mods & Osuld.ModRules.Practice) == 0)
@@ -218,9 +245,6 @@ namespace osum.GameplayElements
             sw.Write(HighScore != null);
 
             HighScore?.WriteToStream(sw);
-#if MODERN
-            if (HighScore != null) sw.Write((int)HighScore.Mods);
-#endif
 
             sw.Write(Playcount);
         }

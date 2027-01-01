@@ -38,6 +38,17 @@ internal static class ModResultTests
         LocalScores.Record(map, Difficulty.Normal, score, null);
         BeatmapDatabase.Write();
         Check(File.Exists(database + ".pre-mods"), "preserve v12 profile");
+        using (var oldReader = new SerializationReader(File.OpenRead(database)))
+        {
+            Check(oldReader.ReadInt32() == BeatmapDatabase.DATABASE_VERSION, "new database version");
+            BeatmapDatabase.Version = 12;
+            var oldLayout = oldReader.ReadBList<BeatmapInfo>();
+            Check(oldLayout.Count == BeatmapDatabase.BeatmapInfo.Count &&
+                oldLayout.Single(m => m.Filename == "old-chart.osu").DifficultyScores.Values.All(s =>
+                    s.Playcount == 12 && s.HighScore.count300 == 1) &&
+                oldLayout.Single(m => m.Filename == map.ContainerFilename).DifficultyScores[Difficulty.Normal].HighScore.hitScore == score.hitScore,
+                "previous readers can still read every row without consuming the mod table");
+        }
         BeatmapDatabase.BeatmapInfo = null;
         BeatmapDatabase.Initialize();
         Check(BeatmapDatabase.BeatmapInfo.Single(m => m.Filename == "old-chart.osu")

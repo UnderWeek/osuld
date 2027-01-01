@@ -68,9 +68,23 @@ public partial class SongSelectMode
         var animation = Task.Delay(800);
         if (!GameHost.Mobile && !Player.Autoplay) Graphics.pTexture.PrepareSheet("ranking");
         StandardBeatmap chart;
+        ModernMusic.Prepared playback = null;
         try
         {
             chart = map.IsStandard ? await Task.Run(map.ReadChart) : null;
+            if (map.Mods.Has(ModRules.Speed) && StillStarting() && AudioEngine.Music is ModernMusic music)
+            {
+                var mods = map.Mods;
+                string id = map.PlayAudioId;
+                playback = await Task.Run(() => music.PrepareTrack(map.GetFileBytes(map.AudioFilename), id, mods));
+                if (playback == null)
+                {
+                    if (!StillStarting()) return;
+                    leaveDifficultySelection(null, EventArgs.Empty);
+                    GameBase.Notify(SongLibrary.T("Unable to change playback speed.", "Не удалось изменить скорость трека."));
+                    return;
+                }
+            }
         }
         catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException
                                    or FormatException or OverflowException or ArgumentException or NotSupportedException)
@@ -82,10 +96,14 @@ public partial class SongSelectMode
                 "Не удалось открыть сложность. Обновите список или выберите другую карту."));
             return;
         }
-        await animation;
-        if (!StillStarting()) return;
-        map.PreparedChart = chart;
-        Director.ChangeMode(OsuMode.Play);
+        using (playback)
+        {
+            await animation;
+            if (!StillStarting()) return;
+            playback?.Activate();
+            map.PreparedChart = chart;
+            Director.ChangeMode(OsuMode.Play);
+        }
     }
 
     private async void PrepareSelection(BeatmapPanel panel, bool instant)

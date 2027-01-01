@@ -159,7 +159,7 @@ namespace osum.Helpers
                 currentFrameAudioTime = beatmapClock.CurrentTime;
                 // The modern audio backend reports playback position in seconds
                 // for every codec. Only the player's calibration offset applies.
-                AudioTime = AudioTimeInputAdjust = (int)Math.Round(currentFrameAudioTime * 1000) - USER_OFFSET;
+                AudioTime = AudioTimeInputAdjust = (int)Math.Round(currentFrameAudioTime * 1000 - USER_OFFSET * beatmapClock.Rate);
                 return;
             }
 #endif

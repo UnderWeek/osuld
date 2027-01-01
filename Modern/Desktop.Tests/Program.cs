@@ -19,6 +19,12 @@ using osum.Helpers;
 using osum.Input;
 using SkiaSharp;
 
+if (args.Contains("--mod-audio"))
+{
+    ModAudioTests.Run();
+    return;
+}
+
 var root = Directory.CreateTempSubdirectory("osuld-desktop-").FullName;
 Environment.SetEnvironmentVariable("OSULD_HOME", root);
 bool devices = args.Contains("--input");

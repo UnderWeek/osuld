@@ -16,9 +16,12 @@ namespace osum.GameplayElements
         public double CurrentTime { get; private set; }
         public bool IsElapsing { get; private set; }
 
-        public BeatmapClock(BackgroundAudioPlayer track, int leadInMilliseconds)
+        public double Rate { get; }
+
+        public BeatmapClock(BackgroundAudioPlayer track, int leadInMilliseconds, double rate = 1)
         {
             this.track = track;
+            Rate = rate;
             CurrentTime = -leadInMilliseconds / 1000d;
         }
 
@@ -44,7 +47,7 @@ namespace osum.GameplayElements
             if (!IsElapsing) return;
             if (!started)
             {
-                CurrentTime = Math.Min(0, CurrentTime + elapsed);
+                CurrentTime = Math.Min(0, CurrentTime + elapsed * Rate);
                 if (CurrentTime < 0) return;
                 started = true;
                 track.Play();
@@ -56,7 +59,7 @@ namespace osum.GameplayElements
             else
             {
                 finished = true;
-                CurrentTime += elapsed;
+                CurrentTime += elapsed * Rate;
             }
         }
     }

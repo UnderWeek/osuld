@@ -11,6 +11,7 @@ internal static partial class Bass
     internal const int FileMemory = 1, FileMemoryCopy = 3;
     internal const int Loop = 4, Prescan = 0x20000, SampleChannelNew = 1;
     internal const int Frequency = 1, Volume = 2;
+    internal const int Decode = 0x200000, FxFreeSource = 0x10000, Tempo = 0x10000;
     internal const int ActivePlaying = 1;
 
     static Bass()
@@ -26,6 +27,7 @@ internal static partial class Bass
     [LibraryImport(Library)] internal static partial int BASS_SetConfig(int option, int value);
     [LibraryImport(Library)] internal static partial int BASS_StreamCreateFile(int type, ReadOnlySpan<byte> data, long offset, long length, int flags);
     [LibraryImport(Library)] internal static partial int BASS_StreamFree(int stream);
+    [LibraryImport("bass_fx")] internal static partial int BASS_FX_TempoCreate(int source, int flags);
     [LibraryImport(Library)] internal static partial int BASS_SampleLoad(int type, ReadOnlySpan<byte> data, long offset, int length, int max, int flags);
     [LibraryImport(Library)] internal static partial int BASS_SampleGetChannel(int sample, int flags);
     [LibraryImport(Library)] internal static partial int BASS_ChannelIsActive(int channel);

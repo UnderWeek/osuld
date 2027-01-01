@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Osuld;
 using osum.AssetManager;
 using static osum.Audio.Bass;
 
@@ -77,11 +78,40 @@ internal sealed class ModernMusic : BackgroundAudioPlayer
         return true;
     }
 
-    internal Prepared PrepareTrack(byte[] bytes, string id)
+    internal Prepared PrepareTrack(byte[] bytes, string id, PlayMods mods = PlayMods.None)
     {
         if (bytes == null || bytes.Length == 0) return null;
-        int handle = BASS_StreamCreateFile(FileMemoryCopy, bytes, 0, bytes.Length, Prescan);
-        return handle == 0 ? null : new Prepared(this, handle, id);
+        bool stretch = mods.Has(PlayMods.DT | PlayMods.HT);
+        int handle = BASS_StreamCreateFile(FileMemoryCopy, bytes, 0, bytes.Length, Prescan | (stretch ? Decode : 0));
+        if (handle == 0) return null;
+        try
+        {
+            if (stretch)
+            {
+                // BASS_FX reports playback positions in source seconds even
+                // when the tempo is changed. The tempo stream owns the source.
+                int output = BASS_FX_TempoCreate(handle, FxFreeSource);
+                if (output == 0) return null;
+                handle = output;
+                if (BASS_ChannelSetAttribute(handle, Tempo, (float)((mods.Rate() - 1) * 100)) == 0) return null;
+            }
+            else if (mods.Has(PlayMods.NC))
+            {
+                if (BASS_ChannelGetAttribute(handle, Frequency, out float hz) == 0 ||
+                    BASS_ChannelSetAttribute(handle, Frequency, hz * (float)mods.Rate()) == 0) return null;
+            }
+            var prepared = new Prepared(this, handle, id);
+            handle = 0;
+            return prepared;
+        }
+        catch (Exception ex) when (ex is DllNotFoundException or EntryPointNotFoundException or BadImageFormatException)
+        {
+            return null;
+        }
+        finally
+        {
+            if (handle != 0) BASS_StreamFree(handle);
+        }
     }
 
     internal sealed class Prepared(ModernMusic owner, int handle, string id) : IDisposable

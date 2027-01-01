@@ -27,7 +27,7 @@ using osum.Support;
 
 namespace osum.GameModes.Play
 {
-    public class Player : GameMode
+    public partial class Player : GameMode
     {
         private HitObjectManager hitObjectManager;
 #if MODERN
@@ -182,9 +182,13 @@ namespace osum.GameModes.Play
                 {
                     AudioEngine.Music.Stop();
 
+#if MODERN
+                    bool ready = PrepareAudio();
+#else
                     bool ready = AudioEngine.Music.LastLoaded == Beatmap.PackageIdentifier
                         ? AudioEngine.Music.Prepare()
                         : AudioEngine.Music.Load(Beatmap.GetFileBytes(Beatmap.AudioFilename), false, Beatmap.PackageIdentifier);
+#endif
 #if MODERN
                     if (Beatmap.IsStandard)
                     {
@@ -196,10 +200,11 @@ namespace osum.GameModes.Play
                         }
                         // An early first note should not start approaching behind
                         // the black transition overlay, even with a negative offset.
+                        double rate = Osuld.ModRules.Rate(Beatmap.Mods);
                         int leadIn = Math.Max(HitObjectManager.AudioLeadIn,
-                            FadeTransition.DEFAULT_FADE_IN + DifficultyManager.PreEmpt -
-                            HitObjectManager.ActiveStreamObjects[0].StartTime - Clock.USER_OFFSET);
-                        beatmapClock = new BeatmapClock(AudioEngine.Music, leadIn);
+                            (int)Math.Ceiling((FadeTransition.DEFAULT_FADE_IN - Clock.USER_OFFSET) * rate) +
+                            DifficultyManager.PreEmpt - HitObjectManager.ActiveStreamObjects[0].StartTime);
+                        beatmapClock = new BeatmapClock(AudioEngine.Music, leadIn, rate);
                         Clock.AudioTimeSource = beatmapClock;
                     }
 #endif

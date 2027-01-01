@@ -90,7 +90,7 @@ internal static class LibraryFixture
         return stable;
     }
 
-    private static byte[] Silence()
+    internal static byte[] Silence()
     {
         using var buffer = new MemoryStream();
         using var writer = new BinaryWriter(buffer);

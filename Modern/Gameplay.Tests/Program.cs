@@ -182,6 +182,7 @@ try
     GameBase.SpriteResolution = GameBase.SpriteSheetResolution = 960;
     GameBase.SpriteToBaseRatio = 2f / 3;
     TextureManager.Initialize();
+    ModTests.Run(entry);
     using var beatmap = new Beatmap(entry);
     using var manager = new HitObjectManager(beatmap);
     Player.Difficulty = Difficulty.Normal;

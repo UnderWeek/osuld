@@ -16,6 +16,9 @@ namespace osum.GameplayElements.Beatmaps
         public Osuld.Library.MapEntry Entry { get; }
         public bool IsStandard => Entry != null;
         internal StandardBeatmap PreparedChart;
+        internal Osuld.PlayMods Mods;
+        internal string PlayAudioId => (Mods & Osuld.ModRules.Speed) == 0 ? PackageIdentifier :
+            PackageIdentifier + "|" + (Mods & Osuld.ModRules.Speed);
 
         internal StandardBeatmap ReadChart()
         {

@@ -187,11 +187,24 @@ try
     {
         var sets = MapSet.Group(await MapIndex.ScanAsync(MapSource.Stable, stable, cache)).ToArray();
         Check(sets.Length == 3, "Distinct folders and archives stay separate");
-        var pair = sets.Single(g => g.Difficulties.Count == 2).Difficulties;
+        var grouped = sets.Single(g => g.Difficulties.Count == 2);
+        var pair = grouped.Difficulties;
         Check(pair[0].Version == "Easy" && pair[1].Version == "Insane", "Order variants of one track");
         Check(pair[0].ApproachRate == 2.5 && pair[1].ApproachRate == 9.3, "Keep each chart's AR");
         Check(pair[0].OverallDifficulty == 8 && pair[0].ArtistUnicode == "Артист" &&
               pair[0].TitleUnicode == "テスト" && pair[0].Source == "Test series", "Song info metadata");
+        var rated = await grouped.WithMissingRatingsAsync(m => m.Version == "Easy" ? 4.1 : 3.8, default);
+        Check(rated.Difficulties[0].Id == pair[1].Id && rated.Difficulties[0].ApproachRate == 9.3
+            && rated.Difficulties[0].StarRating == 3.8 && pair[0].StarRating == null,
+            "reorder by stars without mutating AR or the unranked snapshot");
+        Check(await rated.WithMissingRatingsAsync(_ => throw new Exception("Repeated calculation"), default) == rated,
+            "already rated songs require no extra file reads");
+        try
+        {
+            await grouped.WithMissingRatingsAsync(_ => 5, new CancellationToken(true));
+            throw new Exception("Cancelled rating calculation published a result");
+        }
+        catch (OperationCanceledException) { }
     }
     Console.WriteLine("Passed chart grouping and cached native metadata");
 

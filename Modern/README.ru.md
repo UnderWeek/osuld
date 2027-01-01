@@ -113,12 +113,13 @@ dotnet run --project Modern/Desktop.Tests -c Release -- --classic --fast --ru
 dotnet run --project Modern/Desktop.Tests -c Release -- --missing --ru
 dotnet run --project Modern/Desktop.Tests -c Release -- --circles --ru
 dotnet run --project Modern/Desktop.Tests -c Release -- --controls --ru
+dotnet run --project Modern/Desktop.Tests -c Release -- --remapped --fast
 dotnet run --project Modern/Desktop.Tests -c Release -- --language --ru
 ```
 
 `Library.Tests` создаёт временную базу Realm и проверяет источники, архивы, кэш и границы путей. `Gameplay.Tests` проверяет тайминги, попадания, отрисовку, паузу и загрузку исходных карт. Нагрузочный тест использует синтетическую карту из 1500 объектов при программной отрисовке в 1080p.
 
-`Desktop.Tests` запускает игровой интерфейс с временным профилем, тестовыми картами и выключенным звуком. Проверяет обучение, настройки, Store, прокрутку 250 песен, импорт, выбор сложности, попадания, рейтинг и Autoplay на встроенной карте. Переменная `OSULD_TEST_FRAMES` задаёт папку для сохранения снимков экранов.
+`Desktop.Tests` запускает игровой интерфейс с временным профилем, тестовыми картами и выключенным звуком. Проверяет обучение, настройки, Store, прокрутку 250 песен, импорт, выбор сложности, попадания, рейтинг и Autoplay на встроенной карте. Набор `--circles` включает 1, 2, 15 и 40 сложностей с заданными тестовыми рейтингами. Набор `--remapped` проверяет попадания D/F с отключёнными кликами мыши. Переменная `OSULD_TEST_FRAMES` задаёт папку для сохранения снимков экранов.
 
 Для проверки собственной коллекции закройте lazer и передайте путь к папке данных. Пример для macOS с обычным расположением библиотеки
 

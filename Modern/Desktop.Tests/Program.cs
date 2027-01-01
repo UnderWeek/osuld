@@ -24,7 +24,13 @@ Environment.SetEnvironmentVariable("OSULD_HOME", root);
 string stable = LibraryFixture.Write(Path.Join(root, "cache", "fixtures"));
 bool menus = args.Contains("--menus");
 int inspect = Array.IndexOf(args, "--inspect-lazer");
+bool remapped = args.Contains("--remapped");
+PhysicalKey firstHit = remapped ? PhysicalKey.D : PhysicalKey.Z;
+PhysicalKey secondHit = remapped ? PhysicalKey.F : PhysicalKey.X;
+PhysicalKey pin = remapped ? PhysicalKey.G : PhysicalKey.Space;
 File.WriteAllText(Path.Join(root, "osum.cfg"), $"firstrun = {(menus ? 1 : 0)}\nVolumeEffect = 0\nVolumeMusic = 0\nPathStable = {stable}\n");
+if (remapped)
+    File.AppendAllText(Path.Join(root, "osum.cfg"), "KeyHit1 = D\nKeyHit2 = F\nKeyAnchor = G\nMouseButtons = 0\n");
 if (inspect >= 0)
     File.AppendAllText(Path.Join(root, "osum.cfg"), $"MapSource = 2\nPathLazer = {Path.GetFullPath(args[inspect + 1])}\n");
 if (args.Contains("--missing"))
@@ -219,10 +225,10 @@ try
     {
         window.MouseMove(new Point(568 + (x - 256) * 640d / 480, 320 + (y - 192) * 640d / 480));
         Until(() => Clock.AudioTime >= time - 12, "first judgement");
-        KeyTap(time == 2500 ? PhysicalKey.X : PhysicalKey.Z);
+        KeyTap(time == 2500 ? secondHit : firstHit);
     }
     var score = ((Player)Director.CurrentMode).CurrentScore;
-    Check(score.totalSuccessfulHits == 3 && score.countMiss == 0, "Z/X hit at cursor");
+    Check(score.totalSuccessfulHits == 3 && score.countMiss == 0, $"{firstHit}/{secondHit} hit at cursor");
     Until(() => Director.CurrentOsuMode == OsuMode.Results && !Director.IsTransitioning, "results");
     Settle(2550);
     Capture("results");
@@ -338,22 +344,22 @@ void Click(double x, double y)
 void PointerPair(bool stream)
 {
     window.MouseMove(new Point(221, 280));
-    window.KeyPressQwerty(PhysicalKey.Space, RawInputModifiers.None);
+    window.KeyPressQwerty(pin, RawInputModifiers.None);
     Tick();
-    Check(!InputManager.IsPressed, "Space never scores a hit");
+    Check(!InputManager.IsPressed, "pinning never scores a hit");
     window.MouseMove(new Point(811, 320));
-    window.KeyPressQwerty(PhysicalKey.Z, RawInputModifiers.None);
-    window.KeyPressQwerty(PhysicalKey.X, RawInputModifiers.None);
+    window.KeyPressQwerty(firstHit, RawInputModifiers.None);
+    window.KeyPressQwerty(secondHit, RawInputModifiers.None);
     Tick();
-    Check(InputManager.TrackingPoints.Count == 2, "independent Z and X contacts");
+    Check(InputManager.TrackingPoints.Count == 2, "independent key contacts");
     var z = InputManager.TrackingPoints[0];
     var x = InputManager.TrackingPoints[1];
     Check((z.Location.X - x.Location.X > 500) == stream, "secondary aim only in original stream maps");
     window.MouseMove(new Point(907, 320));
     Check((z.Location.X - x.Location.X > 500) == stream, "independent hold follows its own pointer");
-    window.KeyReleaseQwerty(PhysicalKey.X, RawInputModifiers.None);
-    window.KeyReleaseQwerty(PhysicalKey.Z, RawInputModifiers.None);
-    window.KeyReleaseQwerty(PhysicalKey.Space, RawInputModifiers.None);
+    window.KeyReleaseQwerty(secondHit, RawInputModifiers.None);
+    window.KeyReleaseQwerty(firstHit, RawInputModifiers.None);
+    window.KeyReleaseQwerty(pin, RawInputModifiers.None);
     Tick();
     Check(InputManager.TrackingPoints.Count == 0 && !InputManager.IsPressed, "no stuck contacts");
 }
@@ -554,6 +560,11 @@ void CircleFlow()
     window.MouseWheel(new Point(568, 320), new Vector(0, 1));
     Settle(320);
     Check(Player.Beatmap.Entry.Version == "Arles", "wheel returns to previous chart");
+    Open("Liquid Future");
+    Check(Picker().VisibleCircles == 0 && !Player.Beatmap.IsStandard, "original mode carousel restored");
+    Capture("classic-return");
+    KeyTap(PhysicalKey.ArrowRight);
+    Check(Player.Difficulty == Difficulty.Expert, "classic mode buttons still work");
     Open("Spectrum");
     Check(Picker().VisibleCircles == 15, "all 15 circles visible at 16:9");
     Capture("fifteen");

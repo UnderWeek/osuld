@@ -386,6 +386,15 @@ void InputFlow()
     void Hover(Point point) => view.RaiseEvent(new PointerEventArgs(InputElement.PointerMovedEvent, view, pen,
         window, point, (ulong)Clock.Time, new PointerPointProperties(RawInputModifiers.None, PointerUpdateKind.Other),
         KeyModifiers.None));
+    void Tip(Point point, bool down)
+    {
+        var properties = new PointerPointProperties(RawInputModifiers.None, down
+            ? PointerUpdateKind.LeftButtonPressed : PointerUpdateKind.LeftButtonReleased);
+        view.RaiseEvent(down
+            ? new PointerPressedEventArgs(view, pen, window, point, (ulong)Clock.Time, properties, KeyModifiers.None)
+            : new PointerReleasedEventArgs(view, pen, window, point, (ulong)Clock.Time, properties,
+                KeyModifiers.None, MouseButton.Left));
+    }
     void Aim(Point expected, string message)
     {
         var target = view.ToGame(expected);
@@ -430,6 +439,59 @@ void InputFlow()
     window.KeyReleaseQwerty(PhysicalKey.F, RawInputModifiers.None);
     window.KeyReleaseQwerty(PhysicalKey.D, RawInputModifiers.None);
     GameApp.CursorPosition = null;
+    var config = GameHost.Controls;
+    Check(!config.MouseButtons, "start with taps disabled");
+    Tip(new Point(391, 354), true);
+    Check(!InputManager.IsPressed, "disabled pen tip must not create a hit");
+    window.KeyPressQwerty(PhysicalKey.F, RawInputModifiers.None);
+    Aim(new Point(391, 354), "pen down still aims F");
+    Tip(new Point(391, 354), false);
+    Check(InputManager.TrackingPoints.Count == 1, "pen release must not lift F");
+    window.KeyReleaseQwerty(PhysicalKey.F, RawInputModifiers.None);
+    window.KeyPressQwerty(PhysicalKey.F10, RawInputModifiers.None);
+    window.KeyPressQwerty(PhysicalKey.F10, RawInputModifiers.None);
+    window.KeyReleaseQwerty(PhysicalKey.F10, RawInputModifiers.None);
+    Check(config.MouseButtons, "F10 toggles once including key repeat");
+    Tip(new Point(708, 176), true);
+    Aim(new Point(708, 176), "pen tip");
+    Hover(new Point(651, 220));
+    Aim(new Point(651, 220), "pen drag");
+    KeyTap(PhysicalKey.F10);
+    Check(!InputManager.IsPressed && !config.MouseButtons, "F10 releases the pen");
+    Tip(new Point(651, 220), false);
+    KeyTap(PhysicalKey.F10);
+    var here = new Point(313, 238);
+    window.MouseDown(here, MouseButton.Left);
+    Aim(here, "mouse click at its own position");
+    window.KeyPressQwerty(PhysicalKey.D, RawInputModifiers.None);
+    Check(InputManager.TrackingPoints.Count == 2, "independent mouse and keyboard");
+    KeyTap(PhysicalKey.F10);
+    Check(!config.MouseButtons && InputManager.TrackingPoints.Count == 1, "F10 keeps D held");
+    KeyTap(PhysicalKey.F10);
+    window.MouseMove(new Point(500, 306), RawInputModifiers.LeftMouseButton);
+    Check(InputManager.TrackingPoints.Count == 1, "reenabling while dragging must not create a new click");
+    Aim(new Point(500, 306), "D follows a mouse drag");
+    window.MouseUp(new Point(500, 306), MouseButton.Left);
+    window.KeyReleaseQwerty(PhysicalKey.D, RawInputModifiers.None);
+    KeyTap(PhysicalKey.F10);
+    Check(!config.MouseButtons && !InputManager.IsPressed, "buttons released before the chart");
+    // Start the timing test on its own playback clock. Exercising key
+    // repeat and capture above can take longer than the first approach.
+    var before = Director.CurrentMode;
+    Director.ChangeMode(OsuMode.Play);
+    Until(() => Director.CurrentMode is Player && Director.CurrentMode != before && !Director.IsTransitioning,
+        "restart for the timed input test");
+    Check(Clock.AudioTime < 1800, "test started before the first note");
+    foreach (var (time, x, y) in new[] { (1800, 32, 358), (2500, 256, 192), (3600, 489, 32) })
+    {
+        var target = new Point(568 + (x - 256) * 640d / 480, 320 + (y - 192) * 640d / 480);
+        if (time == 2500) window.MouseMove(target);
+        else Hover(target);
+        Until(() => Clock.AudioTime >= time - 12, "in-time D/F input");
+        KeyTap(time == 2500 ? PhysicalKey.F : PhysicalKey.D);
+    }
+    var score = ((Player)Director.CurrentMode).CurrentScore;
+    Check(score.totalSuccessfulHits == 3 && score.countMiss == 0, $"D/F in three positions: {score.totalSuccessfulHits}/3");
 }
 
 void PointerPair(bool stream)
@@ -757,6 +819,14 @@ void ControlsFlow()
     window.MouseWheel(new Point(230, 360), new Vector(0, 6));
     Settle(820);
     Capture("mouse-options");
+    Click(568, 235);
+    Check(config.MouseButtons, "re-enable clicks from the options button");
+    Click(313, 235);
+    Check(!config.MouseButtons, "disable clicks from the native status square");
+    KeyTap(PhysicalKey.F10);
+    Check(config.MouseButtons, "F10 works inside the play controls section");
+    KeyTap(PhysicalKey.F10);
+    Check(!config.MouseButtons, "restore keyboard-only play");
     Click(568, 438);
     Click(568, 537);
     Check(config.GameCursor && config.CursorSize == 125, $"native cursor controls {config.GameCursor}, {config.CursorSize}");

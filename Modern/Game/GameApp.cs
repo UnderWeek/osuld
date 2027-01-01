@@ -333,6 +333,10 @@ internal sealed class GameView : GameSurface
         if (CanNavigate && !osum.Input.InputManager.IsPressed &&
             Director.CurrentOsuMode is OsuMode.MainMenu or OsuMode.SongSelect or OsuMode.Store or OsuMode.Options)
             game.Resize(Bounds.Width, Bounds.Height);
+        // Absolute tablet drivers can move the system cursor without
+        // delivering a move event. Keep held slider contacts at that cursor.
+        if (GameApp.CursorPosition != null && (game.Input.IsHeld(Hit1) || game.Input.IsHeld(Hit2)))
+            SyncKeyboardAim();
         indicators?.Update(Meter.Rate);
         game.Update();
         UpdateCursor();
@@ -393,16 +397,16 @@ internal sealed class GameView : GameSurface
         game.Input.Move(Hit2, Secondary);
     }
 
-    private bool AimForKey()
+    private bool SyncKeyboardAim()
     {
-        // A key event has no pointer coordinates. Sample the window cursor
-        // at key-down where available, including before the first move.
+        // A key event has no coordinates. Use the same window-to-field
+        // transform as pointer events, including before the first move.
         Point? local = aim;
         if (top != null && GameApp.CursorPosition?.Invoke(top) is { } client)
             local = top.TranslatePoint(client, this);
-        if (local is not { } p || !Target.Contains(p)) return false;
+        if (local is not { } p) return false;
         AimAt(aimDevice, p);
-        return true;
+        return Target.Contains(p);
     }
 
     private void Track(PointerEventArgs e, bool down)
@@ -643,7 +647,7 @@ internal sealed class GameView : GameSurface
             retryOwner = active;
             retryTime = osum.Helpers.Clock.Time;
         }
-        else if (StreamPlay && e.PhysicalKey == Bindings[PlayAction.Anchor] && AimForKey())
+        else if (StreamPlay && e.PhysicalKey == Bindings[PlayAction.Anchor] && SyncKeyboardAim())
         {
             // Pin a second aim point without generating a press.
             secondContact ??= pointer;
@@ -651,7 +655,7 @@ internal sealed class GameView : GameSurface
         }
         else if (Director.CurrentMode is Player { IsPaused: false } && HitKey(e) != 0)
         {
-            if (AimForKey()) game.Input.Down(HitKey(e), HitKey(e) == Hit2 ? Secondary : pointer);
+            if (SyncKeyboardAim()) game.Input.Down(HitKey(e), HitKey(e) == Hit2 ? Secondary : pointer);
         }
         else return;
         e.Handled = true;

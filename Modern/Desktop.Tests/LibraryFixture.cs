@@ -42,7 +42,7 @@ internal static class LibraryFixture
         };
     }
 
-    public static string Write(string root)
+    public static string Write(string root, bool includeSlider = false)
     {
         string stable = Path.Join(root, Folder);
         var songs = Directory.CreateDirectory(Path.Join(stable, "Songs")).FullName;
@@ -66,7 +66,11 @@ internal static class LibraryFixture
         }
 
         for (int i = 0; i < difficulties.Length; i++)
-            File.WriteAllText(Path.Join(songs, $"{difficulties[i]}.osu"), Chart(Featured, difficulties[i], rates[i]));
+        {
+            string chart = Chart(Featured, difficulties[i], rates[i]);
+            if (includeSlider) chart += "\n116,192,4500,2,0,L|396:192,1,280\n";
+            File.WriteAllText(Path.Join(songs, $"{difficulties[i]}.osu"), chart);
+        }
 
         using (var zip = ZipFile.Open(Path.Join(root, "import.osz"), ZipArchiveMode.Create))
         {

@@ -125,6 +125,8 @@ internal sealed class GameHost : GameBase
 internal sealed class Controls : InputSource
 {
     private readonly Dictionary<int, TrackingPoint> held = new();
+    public bool IsHeld(int key) => held.ContainsKey(key);
+
     public void Down(int key, PointF p)
     {
         if (held.ContainsKey(key)) return;

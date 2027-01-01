@@ -21,11 +21,11 @@ using SkiaSharp;
 
 var root = Directory.CreateTempSubdirectory("osuld-desktop-").FullName;
 Environment.SetEnvironmentVariable("OSULD_HOME", root);
-string stable = LibraryFixture.Write(Path.Join(root, "cache", "fixtures"));
+bool devices = args.Contains("--input");
+string stable = LibraryFixture.Write(Path.Join(root, "cache", "fixtures"), includeSlider: devices);
 bool menus = args.Contains("--menus");
 int inspect = Array.IndexOf(args, "--inspect-lazer");
 bool remapped = args.Contains("--remapped");
-bool devices = args.Contains("--input");
 PhysicalKey firstHit = remapped ? PhysicalKey.D : PhysicalKey.Z;
 PhysicalKey secondHit = remapped ? PhysicalKey.F : PhysicalKey.X;
 PhysicalKey pin = remapped ? PhysicalKey.G : PhysicalKey.Space;
@@ -438,6 +438,10 @@ void InputFlow()
     Aim(cursor, "F samples the new cursor even without a mouse move");
     window.KeyReleaseQwerty(PhysicalKey.F, RawInputModifiers.None);
     window.KeyReleaseQwerty(PhysicalKey.D, RawInputModifiers.None);
+    cursor = new Point(-10, 55);
+    window.KeyPressQwerty(PhysicalKey.D, RawInputModifiers.None);
+    Check(!InputManager.IsPressed, "do not tap at the last in-window position after exiting");
+    window.KeyReleaseQwerty(PhysicalKey.D, RawInputModifiers.None);
     GameApp.CursorPosition = null;
     var config = GameHost.Controls;
     Check(!config.MouseButtons, "start with taps disabled");
@@ -483,9 +487,10 @@ void InputFlow()
     Until(() => Director.CurrentMode is Player && Director.CurrentMode != before && !Director.IsTransitioning,
         "restart for the timed input test");
     Check(Clock.AudioTime < 1800, "test started before the first note");
+    Point Field(double x, double y) => new(568 + (x - 256) * 640d / 480, 320 + (y - 192) * 640d / 480);
     foreach (var (time, x, y) in new[] { (1800, 32, 358), (2500, 256, 192), (3600, 489, 32) })
     {
-        var target = new Point(568 + (x - 256) * 640d / 480, 320 + (y - 192) * 640d / 480);
+        var target = Field(x, y);
         if (time == 2500) window.MouseMove(target);
         else Hover(target);
         Until(() => Clock.AudioTime >= time - 12, "in-time D/F input");
@@ -493,6 +498,26 @@ void InputFlow()
     }
     var score = ((Player)Director.CurrentMode).CurrentScore;
     Check(score.totalSuccessfulHits == 3 && score.countMiss == 0, $"D/F in three positions: {score.totalSuccessfulHits}/3");
+
+    // Keep F down for a full slider with clicks disabled. The OS cursor
+    // can move without any pointer event reaching the game window.
+    Until(() => Clock.AudioTime >= 4490, "slider head");
+    cursor = Field(116, 192);
+    GameApp.CursorPosition = _ => cursor;
+    // KeyPressQwerty renders up to ten frames before dispatch. Send the
+    // routed key event now to avoid skipping the start of the slider.
+    view.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.F, PhysicalKey = PhysicalKey.F });
+    Until(() =>
+    {
+        double progress = Math.Clamp((Clock.AudioTime - 4500) / 1000d, 0, 1);
+        cursor = Field(116 + 280 * progress, 192);
+        return Clock.AudioTime >= 5540;
+    }, "slider tail");
+    Aim(Field(396, 192), "held F at the slider tail");
+    view.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyUpEvent, Key = Key.F, PhysicalKey = PhysicalKey.F });
+    GameApp.CursorPosition = null;
+    Check(score.maxCombo == 6 && score.totalSuccessfulHits == 4 && score.countMiss == 0 && !InputManager.IsPressed,
+        $"F follows the live cursor through the slider tick and tail, combo {score.maxCombo}/6");
 }
 
 void PointerPair(bool stream)

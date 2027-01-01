@@ -8,9 +8,9 @@ using SkiaSharp;
 
 internal static class TrackTests
 {
-    internal static void Run(SKBitmap bitmap, SKCanvas canvas)
+    internal static void Run(SKBitmap bitmap, SKCanvas canvas, Action readback = null)
     {
-        RecordedColours(bitmap, canvas);
+        RecordedColours(bitmap, canvas, readback);
         using var renderer = new SliderTrackRenderer();
         using var texture = new TextureGl(bitmap.Width, bitmap.Height);
         var bounds = new System.Drawing.Rectangle(0, 0, bitmap.Width, bitmap.Height);
@@ -25,6 +25,7 @@ internal static class TrackTests
             var c = new Vector2(570, y-18);
             renderer.Draw(texture, [new Line(a, b), new Line(b, c)], 1, c, bounds, 40, i);
             texture.Draw(Vector2.Zero, Vector2.Zero, Color4.White, Vector2.One, 0, rect);
+            readback?.Invoke();
             var middle = bitmap.GetPixel(300, y);
             var edge = bitmap.GetPixel(300, y-34);
             var shadow = bitmap.GetPixel(300, y-38);
@@ -53,6 +54,7 @@ internal static class TrackTests
             1, points[2], bounds, 35, 2);
         canvas.Clear(SKColors.Transparent);
         texture.Draw(Vector2.Zero, Vector2.Zero, Color4.White, Vector2.One, 0, rect);
+        readback?.Invoke();
         if (bitmap.GetPixel(300, 60).Alpha == 0 || bitmap.GetPixel(365, 60).Alpha == 0 ||
             bitmap.GetPixel(175, 80).Alpha == 0)
             throw new InvalidOperationException("Reversals require a round outside cap and an unbroken centre");
@@ -65,8 +67,20 @@ internal static class TrackTests
         canvas.Clear(SKColors.Transparent);
         renderer.Draw(texture, path, path.Count - 1, cross[^1], bounds, 38, 0);
         texture.Draw(Vector2.Zero, Vector2.Zero, Color4.White, Vector2.One, 0, rect);
+        readback?.Invoke();
         for (int x = 70; x < 516; x++)
             CheckCentre(x, 200, "crossing");
+
+        foreach (byte opacity in new byte[] { 10, 43, 85, 110, 130, 155, 170, 190, 210, 220, 246, 255 })
+        {
+            canvas.Clear(SKColors.Transparent);
+            texture.Draw(Vector2.Zero, Vector2.Zero, new Color4((byte)255, (byte)255, (byte)255, opacity), Vector2.One, 0, rect);
+            readback?.Invoke();
+            var outside = bitmap.GetPixel(300, 450);
+            var inside = bitmap.GetPixel(130, 200);
+            if (outside.Alpha != 0 || Math.Abs(inside.Alpha - opacity * 200 / 255f) > 2)
+                throw new InvalidOperationException($"Fade {opacity} affects the wrong pixels: {outside}, {inside}");
+        }
 
         // Dense backtracking (as used in slider-art maps) must not grow
         // teeth, accumulate opacity, or turn the skin's border inside out.
@@ -81,6 +95,7 @@ internal static class TrackTests
         canvas.Clear(SKColors.Transparent);
         renderer.Draw(texture, path, path.Count - 1, start, bounds, 38, 0);
         texture.Draw(Vector2.Zero, Vector2.Zero, Color4.White, Vector2.One, 0, rect);
+        readback?.Invoke();
         for (int x = 70; x < 519; x++)
         {
             CheckCentre(x, 200, "dense path");
@@ -98,7 +113,7 @@ internal static class TrackTests
 
     // Recorded frames may reach the compositor after their filters have been
     // evicted from the UI cache. The retained picture must own all 256 tints.
-    private static void RecordedColours(SKBitmap bitmap, SKCanvas canvas)
+    private static void RecordedColours(SKBitmap bitmap, SKCanvas canvas, Action readback)
     {
         using var pixel = new SKBitmap(1, 1);
         pixel.Erase(SKColors.White);
@@ -115,6 +130,7 @@ internal static class TrackTests
         GL.Canvas = canvas;
         canvas.Clear(SKColors.Transparent);
         canvas.DrawPicture(frame);
+        readback?.Invoke();
         for (int i = 0; i < 256; i++)
         {
             var solid = bitmap.GetPixel(i, 255);

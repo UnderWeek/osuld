@@ -190,6 +190,7 @@ try
     using var canvas = new SKCanvas(bitmap);
     GL.Canvas = canvas;
     TrackTests.Run(bitmap, canvas);
+    if (args.Contains("--gpu")) MacTrackTests.Run(bitmap);
     Player.Autoplay = true;
     track.Play();
     Clock.AudioTimeSource = track;

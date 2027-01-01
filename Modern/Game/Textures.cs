@@ -76,10 +76,15 @@ public sealed class TextureGl : IDisposable
         var canvas = GL.Canvas;
         var color = GL.Tint(tint.R, tint.G, tint.B, tint.A);
         spritePaint.BlendMode = GL.Blend;
-        spritePaint.Color = SKColors.White.WithAlpha(color.Alpha);
+        // The track shader stores distance in alpha until the skin lookup.
+        // On GPU, paint alpha would be applied *before* that lookup, turning
+        // transparent pixels into a black rectangle during fades. Multiply
+        // the final colour and opacity together after decoding the distance.
+        bool track = Track != null;
+        spritePaint.Color = track ? SKColors.White : SKColors.White.WithAlpha(color.Alpha);
         spritePaint.IsAntialias = rotation != 0;
-        spritePaint.ColorFilter = TintFilter(color.WithAlpha(255));
-        if (Track != null)
+        spritePaint.ColorFilter = TintFilter(track ? color : color.WithAlpha(255));
+        if (track)
         {
             canvas.Save();
             canvas.Translate(pos.X, pos.Y);

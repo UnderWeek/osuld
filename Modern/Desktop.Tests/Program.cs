@@ -682,6 +682,11 @@ void ControlsFlow()
     Until(() => Director.CurrentOsuMode == OsuMode.Play && !Director.IsTransitioning, "play with custom bindings");
     Settle(1600);
     Check(playView.Cursor != menuCursor, "custom native cursor in play");
+    var defaultCursor = playView.Cursor;
+    config.CycleCursorColour();
+    Tick();
+    Check(config.CursorColour == CursorTint.Pink && playView.Cursor != defaultCursor &&
+          playView.Cursor != menuCursor, "refresh native play cursor after a colour change");
     Capture("no-hud");
     KeyTap(PhysicalKey.Tab, RawInputModifiers.Shift);
     Check(config.ShowHud, "Shift+Tab restores HUD");
@@ -693,6 +698,19 @@ void ControlsFlow()
     window.MouseWheel(new Point(568, 320), new Vector(0, 1));
     Tick();
     Check(config.MasterVolume == 52, "gameplay wheel can be disabled");
+    var playPoint = new Point(568, 320);
+    window.MouseWheel(playPoint, new Vector(0, -3), RawInputModifiers.Alt);
+    Tick();
+    Check(config.MasterVolume == 46, "Alt+wheel works even when plain wheel in play is disabled");
+    window.MouseWheel(playPoint, new Vector(1, 0), RawInputModifiers.Alt | RawInputModifiers.Shift);
+    Tick();
+    Check(config.MasterVolume == 47, "Shift+wheel mapped to the horizontal axis adjusts by 1%");
+    window.MouseDown(playPoint, MouseButton.XButton1);
+    window.MouseUp(playPoint, MouseButton.XButton1);
+    Tick();
+    Check(!InputManager.IsPressed && Director.CurrentMode is Player { IsPaused: false },
+        "mouse back never hits or pauses a note");
+    Capture("game-volume");
     window.MouseDown(new Point(568, 320), MouseButton.Left);
     Tick();
     Check(!InputManager.IsPressed, "mouse presses disabled on the playfield");

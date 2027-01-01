@@ -82,10 +82,10 @@ public static class MapIndex
 
             if (source == MapSource.Lazer)
             {
-                LazerIndex.Enumerate(root, token, (files, name) =>
+                LazerIndex.Enumerate(root, token, (files, name, stars) =>
                 {
                     if (files.Find(name, MapFiles.MapSizeLimit) is { } file)
-                        Add(files, name, file);
+                        Add(files, name, file, stars: stars);
                 });
             }
             else
@@ -161,7 +161,8 @@ public static class MapIndex
             }
         }
 
-        private void Add(MapFiles files, string name, FileInfo file, ZipArchiveEntry? item = null, HashSet<string>? names = null)
+        private void Add(MapFiles files, string name, FileInfo file, ZipArchiveEntry? item = null,
+                         HashSet<string>? names = null, double? stars = null)
         {
             token.ThrowIfCancellationRequested();
             try
@@ -182,7 +183,7 @@ public static class MapIndex
                 if (cached.Metadata is not { } metadata || string.IsNullOrEmpty(metadata.Id))
                     return;
 
-                var entry = new MapEntry(files, name, metadata);
+                var entry = new MapEntry(files, name, metadata, stars);
                 if (entry.ResolveFile(metadata.AudioFilename) is not { } audio)
                     return;
 

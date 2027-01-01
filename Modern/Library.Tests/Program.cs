@@ -44,6 +44,7 @@ try
         Directory.CreateDirectory(dir);
         File.WriteAllText(Path.Join(dir, hash), value);
         set.Files.Add(new RealmNamedFileUsage { Filename = name, File = new RealmFile { Hash = hash } });
+        if (name.EndsWith(".osu")) set.Beatmaps.Add(new BeatmapInfo { Hash = hash.ToUpperInvariant(), StarRating = 8.512 });
     }
 
     using (var realm = Realm.GetInstance(new RealmConfiguration(dbPath) { SchemaVersion = 74 }))
@@ -65,7 +66,15 @@ try
     Check(File.GetLastWriteTimeUtc(dbPath) == before && Directory.GetFileSystemEntries(root, "client.realm.*", new EnumerationOptions()).Length == 0,
         "read-only realm");
     Verify(maps.Single());
-    Console.WriteLine("Passed lazer");
+    Check(maps.Single().StarRating == 8.512, "read stars by chart hash, not AR or OD");
+    using (var realm = Realm.GetInstance(new RealmConfiguration(dbPath) { SchemaVersion = 74 }))
+    {
+        var saved = realm.All<BeatmapInfo>().Single();
+        realm.Write(() => saved.StarRating = 5.57);
+    }
+    Check((await MapIndex.ScanAsync(MapSource.Lazer, root, cache)).Single().StarRating == 5.57,
+        "read the current Realm rating even when map metadata is cached");
+    Console.WriteLine("Passed lazer including star rating refresh");
 
     // The local folder is recursive. Do not treat cached files, unsupported modes,
     // missing audio, links or files outside a set as maps.

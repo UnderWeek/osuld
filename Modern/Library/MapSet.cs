@@ -5,7 +5,8 @@ public sealed class MapSet
 {
     private MapSet(IEnumerable<MapEntry> maps)
     {
-        Difficulties = maps.OrderBy(m => m.ApproachRate)
+        Difficulties = maps.OrderBy(m => m.StarRating ?? double.PositiveInfinity)
+                           .ThenBy(m => m.ApproachRate)
                            .ThenBy(m => m.OverallDifficulty)
                            .ThenBy(m => m.Version, StringComparer.OrdinalIgnoreCase)
                            .ThenBy(m => m.Id, StringComparer.Ordinal).ToArray();

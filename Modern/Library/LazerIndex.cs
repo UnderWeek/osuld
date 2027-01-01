@@ -6,7 +6,7 @@ namespace Osuld.Library;
 /// <summary>Reads filename → blob links from lazer without loading its game or migrating its schema.</summary>
 internal static class LazerIndex
 {
-    internal static void Enumerate(string root, CancellationToken token, Action<LazerFiles, string> add)
+    internal static void Enumerate(string root, CancellationToken token, Action<LazerFiles, string, double?> add)
     {
         string? database = MapFiles.Resolve(root, "client.realm");
         if (database == null || MapFiles.Resolve(root, "files") == null)
@@ -39,10 +39,25 @@ internal static class LazerIndex
                         hashes.TryAdd(path, hash);
                 }
 
+                // Ratings live on BeatmapInfo, independently of the files. A
+                // lazer recalculation can change them without touching the .osu.
+                var ratings = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
+                if (set.ObjectSchema?.TryFindProperty("Beatmaps", out _) == true)
+                    foreach (var chart in set.DynamicApi.GetList<IRealmObjectBase>("Beatmaps"))
+                    {
+                        token.ThrowIfCancellationRequested();
+                        if (chart.ObjectSchema?.TryFindProperty("StarRating", out _) != true ||
+                            !chart.ObjectSchema.TryFindProperty("Hash", out _)) continue;
+                        var hash = chart.DynamicApi.Get<string>("Hash");
+                        double stars = chart.DynamicApi.Get<double>("StarRating");
+                        if (hash != null && double.IsFinite(stars) && stars >= 0)
+                            ratings[hash] = stars;
+                    }
+
                 var files = new LazerFiles(root, hashes);
-                foreach (var path in hashes.Keys)
+                foreach (var (path, hash) in hashes)
                     if (path.EndsWith(".osu", StringComparison.OrdinalIgnoreCase))
-                        add(files, path);
+                        add(files, path, ratings.TryGetValue(hash, out double stars) ? stars : null);
             }
         }
         catch (Exception ex) when (ex is RealmException or ArgumentException or InvalidOperationException or KeyNotFoundException)

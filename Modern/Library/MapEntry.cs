@@ -9,11 +9,12 @@ public sealed record MapEntry
     private readonly MapMetadata metadata;
     private readonly string path;
 
-    internal MapEntry(MapFiles files, string path, MapMetadata metadata)
+    internal MapEntry(MapFiles files, string path, MapMetadata metadata, double? stars)
     {
         this.files = files;
         this.path = path;
         this.metadata = metadata;
+        StarRating = stars;
     }
 
     /// <summary>Content identifier shared by identical difficulties across installations.</summary>
@@ -28,6 +29,7 @@ public sealed record MapEntry
     public double OverallDifficulty => metadata.OverallDifficulty;
     public string Filename => Path.GetFileName(path);
     public double ApproachRate => metadata.ApproachRate;
+    public double? StarRating { get; }
     public int PreviewTime => metadata.PreviewTime;
     public string AudioFilename => metadata.AudioFilename;
     public string? BackgroundFilename => metadata.BackgroundFilename;

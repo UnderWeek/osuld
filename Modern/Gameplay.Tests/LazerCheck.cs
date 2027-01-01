@@ -67,6 +67,8 @@ internal static class LazerCheck
                     manager.SetActiveStream();
                     if ((float)entry.ApproachRate != saved.AR || DifficultyManager.Standard.ApproachRate != saved.AR)
                         throw new InvalidDataException("AR mismatch.");
+                    if (entry.StarRating != saved.Stars)
+                        throw new InvalidDataException("Star rating mismatch.");
                     matched++;
                     var notes = manager.ActiveStreamObjects;
                     if (notes.Count != saved.Count)
@@ -107,7 +109,7 @@ internal static class LazerCheck
                 }
             }
 
-            Console.WriteLine($"Matched AR {matched}/{expected.Count}. Completed {passed}/{expected.Count} charts.");
+            Console.WriteLine($"Matched AR and stars {matched}/{expected.Count}. Completed {passed}/{expected.Count} charts.");
             Console.WriteLine($"{objects} objects, {sliders} sliders, {steps} simulated frames, {rendered} rendered.");
             if (before != File.GetLastWriteTimeUtc(database))
                 throw new IOException("The lazer database changed during this run. Close lazer and run the test again.");
@@ -121,9 +123,9 @@ internal static class LazerCheck
         }
     }
 
-    private static Dictionary<string, (float AR, int Count)> ReadDifficulties(string database)
+    private static Dictionary<string, (float AR, int Count, double? Stars)> ReadDifficulties(string database)
     {
-        var results = new Dictionary<string, (float, int)>(StringComparer.OrdinalIgnoreCase);
+        var results = new Dictionary<string, (float, int, double?)>(StringComparer.OrdinalIgnoreCase);
         using var realm = Realm.GetInstance(new RealmConfiguration(database) { IsReadOnly = true, IsDynamic = true });
         foreach (IRealmObjectBase set in realm.DynamicApi.All("BeatmapSet"))
         {
@@ -133,8 +135,10 @@ internal static class LazerCheck
                 var ruleset = chart.DynamicApi.Get<IRealmObjectBase>("Ruleset");
                 if (ruleset.DynamicApi.Get<string>("ShortName") != "osu") continue;
                 var difficulty = chart.DynamicApi.Get<IRealmObjectBase>("Difficulty");
+                double stars = chart.DynamicApi.Get<double>("StarRating");
                 results[chart.DynamicApi.Get<string>("Hash")] =
-                    (difficulty.DynamicApi.Get<float>("ApproachRate"), chart.DynamicApi.Get<int>("TotalObjectCount"));
+                    (difficulty.DynamicApi.Get<float>("ApproachRate"), chart.DynamicApi.Get<int>("TotalObjectCount"),
+                     double.IsFinite(stars) && stars >= 0 ? stars : null);
             }
         }
         return results;

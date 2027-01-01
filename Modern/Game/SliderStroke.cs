@@ -74,6 +74,8 @@ public partial class Slider
 
         internal void SetRange(int firstSegment, Vector2 start, int endSegment, Vector2 end)
         {
+            if (first == firstSegment && last == endSegment && from == start && to == end &&
+                owner.sliderBodyTexture?.TextureGl?.Track != null) return;
             first = firstSegment;
             last = endSegment;
             from = start;

@@ -76,11 +76,19 @@ internal static class TrackTests
             canvas.Clear(SKColors.Transparent);
             texture.Draw(Vector2.Zero, Vector2.Zero, new Color4((byte)255, (byte)255, (byte)255, opacity), Vector2.One, 0, rect);
             readback?.Invoke();
-            var outside = bitmap.GetPixel(300, 450);
+            var outside = bitmap.GetPixel(130, 300);
             var inside = bitmap.GetPixel(130, 200);
             if (outside.Alpha != 0 || Math.Abs(inside.Alpha - opacity * 200 / 255f) > 2)
                 throw new InvalidOperationException($"Fade {opacity} affects the wrong pixels: {outside}, {inside}");
         }
+        Vector2 farLeft = new(-4400, 40), farRight = new(4500, 40);
+        renderer.Draw(texture, [new Line(farLeft, farRight)], 0, farRight, bounds, 38, 0);
+        canvas.Clear(SKColors.Transparent);
+        texture.Draw(Vector2.Zero, Vector2.Zero, Color4.White, Vector2.One, 0, rect);
+        readback?.Invoke();
+        CheckCentre(0, 40, "off-screen start");
+        CheckCentre(639, 40, "off-screen end");
+        if (texture.TrackBounds.Height > 100) throw new InvalidOperationException("Crop to visible slider area");
 
         // Dense backtracking (as used in slider-art maps) must not grow
         // teeth, accumulate opacity, or turn the skin's border inside out.

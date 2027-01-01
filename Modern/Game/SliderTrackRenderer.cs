@@ -13,14 +13,15 @@ namespace osum.Graphics.Renderers;
 // the skin's original translucent gradient and outer border even at crossings.
 internal sealed class SliderTrackRenderer : IDisposable
 {
-    private const float samplesPerRadius = 11;
+    private const int samplesPerRadius = 11;
+    private const int extent = samplesPerRadius + 3;
     private const float sampleSpacing = .5f;
     private static readonly FloatVector lane = MakeLanes();
     private const int centreCode = 32, colourSteps = 190;
     private readonly SKColorFilter[] profiles = new SKColorFilter[4];
     private float[] distances = Array.Empty<float>();
     private ulong[] occupied = Array.Empty<ulong>();
-    private int columns, rows, extent;
+    private int columns, rows;
 
     private static FloatVector MakeLanes()
     {
@@ -81,26 +82,37 @@ internal sealed class SliderTrackRenderer : IDisposable
         float scale = GameBase.PlayfieldToNativeRatio;
         float width = radius * scale;
         float pitch = MathF.Max(1, width / samplesPerRadius);
-        float left = MathF.Max(-bounds.X, 0), top = MathF.Max(-bounds.Y, 0);
-        float right = MathF.Min(bounds.Width, GameBase.NativeSize.Width - bounds.X);
-        float bottom = MathF.Min(bounds.Height, GameBase.NativeSize.Height - bounds.Y);
+        // Keep the grid anchored to the initial bounds as the visible interval
+        // shrinks. Moving it with the ball makes stationary edges shimmer.
+        var offset = GameBase.GamefieldOffsetVector1 * scale - new Vector2(bounds.Left, bounds.Top);
+        float minX = Math.Min(start.X, tip.X), maxX = Math.Max(start.X, tip.X);
+        float minY = Math.Min(start.Y, tip.Y), maxY = Math.Max(start.Y, tip.Y);
+        for (int i = first; i < last; i++)
+        {
+            var p = lines[i].p2;
+            minX = Math.Min(minX, p.X);
+            maxX = Math.Max(maxX, p.X);
+            minY = Math.Min(minY, p.Y);
+            maxY = Math.Max(maxY, p.Y);
+        }
+        float Lower(float value) => MathF.Floor((value - width) / pitch) * pitch;
+        float Upper(float value) => MathF.Ceiling((value + width) / pitch) * pitch;
+        float left = Math.Max(Math.Max(-bounds.X, 0), Lower(minX * scale + offset.X));
+        float top = Math.Max(Math.Max(-bounds.Y, 0), Lower(minY * scale + offset.Y));
+        float right = Math.Min(Math.Min(bounds.Width, GameBase.NativeSize.Width - bounds.X), Upper(maxX * scale + offset.X));
+        float bottom = Math.Min(Math.Min(bounds.Height, GameBase.NativeSize.Height - bounds.Y), Upper(maxY * scale + offset.Y));
         if (left >= right || top >= bottom || width <= 0) return;
 
-        int pad = (int)Math.Ceiling(samplesPerRadius * 1.2f) + 1;
         columns = (int)Math.Ceiling((right - left) / pitch) + 1;
         rows = (int)Math.Ceiling((bottom - top) / pitch) + 1;
-        extent = pad;
         int size = columns * rows;
-        if (size > distances.Length)
-        {
-            int capacity = (int)System.Numerics.BitOperations.RoundUpToPowerOf2((uint)size);
-            distances = new float[capacity];
-            occupied = new ulong[capacity];
-        }
+        int footprint = (columns + 2 * extent) * (rows + 2 * extent);
+        if (size > distances.Length) distances = new float[System.Numerics.BitOperations.RoundUpToPowerOf2((uint)size)];
+        if (footprint > occupied.Length) occupied = new ulong[System.Numerics.BitOperations.RoundUpToPowerOf2((uint)footprint)];
         Array.Fill(distances, float.PositiveInfinity, 0, size);
-        Array.Clear(occupied, 0, size);
+        Array.Clear(occupied, 0, footprint);
 
-        var origin = (GameBase.GamefieldOffsetVector1 * scale - new Vector2(bounds.Left + left, bounds.Top + top)) / pitch;
+        var origin = (offset - new Vector2(left, top)) / pitch;
         Vector2 ToGrid(Vector2 point) => point * (scale / pitch) + origin;
         Vector2 current = ToGrid(start);
         Mark(current.X, current.Y);
@@ -143,6 +155,18 @@ internal sealed class SliderTrackRenderer : IDisposable
     private void Stroke(Vector2 a, Vector2 b)
     {
         var delta = b - a;
+        // Clip the centre line with a radius of padding. An off-screen
+        // endpoint can still have a visible cap or cross the whole playfield.
+        if (a.X < -extent || a.Y < -extent || b.X < -extent || b.Y < -extent ||
+            a.X > columns + extent || b.X > columns + extent || a.Y > rows + extent || b.Y > rows + extent)
+        {
+            float lo = 0, hi = 1;
+            if (!Clip(a.X, delta.X, columns, ref lo, ref hi) ||
+                !Clip(a.Y, delta.Y, rows, ref lo, ref hi)) return;
+            b = a + delta * hi;
+            a += delta * lo;
+            delta = b - a;
+        }
         int count = Math.Max(1, (int)MathF.Ceiling(delta.Length / sampleSpacing));
         for (int i = 1; i < count; i++)
         {
@@ -152,19 +176,25 @@ internal sealed class SliderTrackRenderer : IDisposable
         Mark(b.X, b.Y);
     }
 
+    private static bool Clip(float start, float delta, int size, ref float lo, ref float hi)
+    {
+        if (delta == 0) return start >= -extent && start <= size + extent;
+        float a = (-extent - start) / delta, b = (size + extent - start) / delta;
+        lo = Math.Max(lo, Math.Min(a, b));
+        hi = Math.Min(hi, Math.Max(a, b));
+        return lo <= hi;
+    }
+
     private void Mark(float x, float y)
     {
         if (x < -extent || y < -extent || x >= columns + extent || y >= rows + extent) return;
         int ix = (int)MathF.Floor(x), iy = (int)MathF.Floor(y);
         // Keep sub-cell occupancy so thousands of back-and-forth movements
         // on the same spot cannot multiply the amount of raster work.
-        if ((uint)ix < (uint)columns && (uint)iy < (uint)rows)
-        {
-            ulong mask = 1UL << ((int)((x - ix) * 8) + 8 * (int)((y - iy) * 8));
-            ref ulong seen = ref occupied[iy * columns + ix];
-            if ((seen & mask) != 0) return;
-            seen |= mask;
-        }
+        ulong mask = 1UL << ((int)((x - ix) * 8) + 8 * (int)((y - iy) * 8));
+        ref ulong seen = ref occupied[(iy + extent) * (columns + 2 * extent) + ix + extent];
+        if ((seen & mask) != 0) return;
+        seen |= mask;
 
         int begin = Math.Max(0, ix - extent + 1), end = Math.Min(columns, ix + extent + 1);
         int bottom = Math.Min(rows, iy + extent + 1);

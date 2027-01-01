@@ -8,13 +8,16 @@ internal static class Program
     public static void Main(string[] args)
     {
         GameApp.CalculateStars = DesktopRatings.Calculate;
-        AppBuilder.Configure<GameApp>()
+        using var renderTimer = new DesktopRenderTimer();
+        GameApp.FrameScheduler = renderTimer;
+        var app = AppBuilder.Configure<GameApp>()
             .UsePlatformDetect()
             .With(new AvaloniaNativePlatformOptions
             {
                 RenderingMode = [AvaloniaNativeRenderingMode.OpenGl, AvaloniaNativeRenderingMode.Metal, AvaloniaNativeRenderingMode.Software]
             })
-            .With(new SkiaOptions { MaxGpuResourceSizeBytes = 256L * 1024 * 1024 })
-            .StartWithClassicDesktopLifetime(args);
+            .With(new SkiaOptions { MaxGpuResourceSizeBytes = 256L * 1024 * 1024 });
+        renderTimer.Install(app);
+        app.StartWithClassicDesktopLifetime(args);
     }
 }

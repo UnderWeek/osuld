@@ -6,6 +6,7 @@ using OpenTK.Graphics;
 using Osuld;
 using osum.Audio;
 using osum.GameModes.Play;
+using osum.Graphics;
 using osum.Graphics.Sprites;
 using osum.Helpers;
 using osum.Localisation;
@@ -142,6 +143,43 @@ public partial class Options
     private static string Command => OperatingSystem.IsMacOS() ? "Cmd" : "Ctrl";
     private static string Alt => OperatingSystem.IsMacOS() ? "Option" : "Alt";
 
+    private void AddFrameLimits(float y)
+    {
+        // Keep all five choices in view. Use the same stream buttons and
+        // click-on-release behaviour as the rest of the scrolling menu.
+        var choices = new List<(int Limit, pButton Button)>();
+        const float gap = 5, numberWidth = 54, unlimitedWidth = 142;
+        float width = (DesktopSettings.FrameLimits.Length - 1) * (numberWidth + gap) + unlimitedWidth;
+        float left = (GameBase.BaseSize.X - width) / 2;
+        foreach (int limit in DesktopSettings.FrameLimits)
+        {
+            float cell = limit == 0 ? unlimitedWidth : numberWidth;
+            string text = limit == 0 ? T("Unlimited", "Без ограничений") : limit.ToString();
+            var button = new pButton(text, new Vector2(left + cell / 2, y), new Vector2(cell, 45),
+                Color4.SkyBlue, (_, _) =>
+                {
+                    Controls.SetFrameLimit(limit);
+                    Refresh();
+                });
+            button.s_BackingPlate.Texture = TextureManager.Load(OsuTexture.notification_button_toggle);
+            button.s_BackingPlate.Scale = new Vector2(cell / (button.s_BackingPlate.TextureWidth * GameBase.SpriteToBaseRatio), .87f);
+            button.s_Text.Fit(cell - 13, 30);
+            choices.Add((limit, button));
+            smd.Add(button);
+            left += cell + gap;
+        }
+        Refresh();
+        void Refresh()
+        {
+            foreach (var choice in choices)
+            {
+                bool selected = choice.Limit == Controls.FrameLimit;
+                choice.Button.Colour = selected ? new Color4(184, 234, 0, 255) : new Color4(28, 148, 255, 255);
+                choice.Button.s_Text.Colour = selected ? new Color4(27, 38, 0, 255) : Color4.White;
+            }
+        }
+    }
+
     private float AddShortcuts(float y)
     {
         Heading(y, T("Desktop volume", "Громкость на ПК"));
@@ -164,15 +202,17 @@ public partial class Options
                   $"{Alt} + колесо или вверх/вниз. С Shift шаг 1%."));
 
         y += 50;
-        Heading(y, T("Frame counter", "Счётчик кадров"));
+        Heading(y, T("FPS limit", "Лимит FPS"));
         y += 76;
+        AddFrameLimits(y);
+        y += 58;
         fpsButton = Toggle(y, T("Show FPS", "Показывать FPS") + $" ({Command}+Shift+F)",
             () => Controls.ShowFps, Controls.ToggleFps);
-        y += 66;
+        y += 59;
         Toggle(y, T("Frame time (ms)", "Время кадра (мс)"), () => Controls.ShowFrameTime, Controls.ToggleFrameTime);
-        y += 66;
+        y += 59;
         Slider(y, T("Counter size", "Размер счётчика"), Controls.CounterSize, 75, 150, "%", Controls.SetCounterSize);
-        y += 66;
+        y += 59;
         string PositionLabel() => T("Position", "Положение") + "   " + (Controls.CounterCorner switch
         {
             CounterPosition.BottomRight => T("Bottom right", "Справа внизу"),

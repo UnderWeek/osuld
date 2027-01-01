@@ -501,20 +501,31 @@ void DesktopShortcuts()
 
     Section();
     Capture("counter-options");
-    Click(568, 219);
+    Check(config.FrameLimit == 60, "default cap");
+    foreach (var (x, expected) in new[] { (414, 120), (502, 144), (590, 240), (745, 0), (325, 60) })
+    {
+        Click(x, 219);
+        Check(config.FrameLimit == expected, $"clicked {expected}, got {config.FrameLimit}");
+    }
+    Click(568, 306);
     Check(!config.ShowFps && !HasFps(), "native FPS toggle");
+    Click(745, 219);
+    Check(config.FrameLimit == 0 && !HasFps(), "uncapped with counter hidden");
+    Settle(450);
+    Capture("unlimited");
+    Click(502, 219);
     KeyTap(PhysicalKey.F, cmd | shift);
-    Click(568, 318);
+    Click(568, 395);
     Check(config.ShowFps && config.ShowFrameTime, "counter detail toggle");
-    Click(568, 417);
+    Click(568, 483);
     Check(config.CounterSize is >= 112 and <= 113, $"counter size slider ({config.CounterSize})");
-    Click(568, 516);
+    Click(568, 572);
     Check(config.CounterCorner == CounterPosition.BottomRight, "counter anchor button");
     Settle(420);
     Capture("counter-detail");
     using (var frame = ReadFrame())
     {
-        var status = frame.GetPixel(313, 219);
+        var status = frame.GetPixel(313, 306);
         Check(status.Green > status.Red, $"quick FPS toggle left an incorrect status light: {status}");
     }
     Section();
@@ -534,7 +545,7 @@ void DesktopShortcuts()
     Check(config.MouseBack && config.CursorColour == CursorTint.Pink, "select pink game cursor");
     Section(true);
     Section(true);
-    for (int i = 0; i < 4; i++) Click(568, 516);
+    for (int i = 0; i < 4; i++) Click(568, 572);
     Check(config.CounterCorner == CounterPosition.Automatic, "all corners cycle back to Auto");
     Section(true);
     Section(true);
@@ -551,7 +562,7 @@ void DesktopShortcuts()
     using (var saved = new pConfigManager(Path.Join(root, "osum.cfg")))
     {
         var restored = new DesktopSettings(saved);
-        Check(restored.ShowFps && restored.ShowFrameTime && restored.CounterSize == config.CounterSize &&
+        Check(restored.FrameLimit == 144 && restored.ShowFps && restored.ShowFrameTime && restored.CounterSize == config.CounterSize &&
             restored.BackgroundVolume == 50 && restored.VolumeStep == 8 && restored.MasterVolume == 65 &&
             restored.RetryDelay == 800 && restored.ScrollSpeed == 125 && restored.CursorColour == CursorTint.Pink &&
             restored.MouseBack && restored.RememberWindowSize, "desktop preferences persist");

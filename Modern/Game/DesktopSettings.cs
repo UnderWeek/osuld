@@ -35,6 +35,11 @@ internal sealed class DesktopSettings
     internal int ScrollSpeed { get; private set; }
     internal int RetryDelay { get; private set; }
     internal bool ShowFps { get; private set; }
+    // Zero disables the foreground cap. Store the actual rate, not the
+    // position of the button, so saved settings survive changes in order.
+    internal static ReadOnlySpan<int> FrameLimits => [60, 120, 144, 240, 0];
+    internal int FrameLimit { get; private set; }
+    internal event Action<int> FrameLimitChanged;
     internal bool ShowFrameTime { get; private set; }
     internal int CounterSize { get; private set; }
     internal CounterPosition CounterCorner { get; private set; }
@@ -75,6 +80,8 @@ internal sealed class DesktopSettings
         ScrollSpeed = Math.Clamp(config.GetOptional("ScrollSpeed", 100), 50, 200);
         RetryDelay = Math.Clamp(config.GetOptional("RetryDelay", 500), 100, 1500);
         ShowFps = config.GetOptional("ShowFps", true);
+        int limit = config.GetOptional("FpsLimit", 60);
+        FrameLimit = FrameLimits.Contains(limit) ? limit : 60;
         ShowFrameTime = config.GetOptional("ShowFrameTime", false);
         CounterSize = Math.Clamp(config.GetOptional("CounterSize", 100), 75, 150);
         CounterCorner = (CounterPosition)Math.Clamp(config.GetOptional("CounterCorner", 0), 0, (int)CounterPosition.TopRight);
@@ -221,6 +228,13 @@ internal sealed class DesktopSettings
         config.SetValue("RetryDelay", RetryDelay = Math.Clamp(milliseconds, 100, 1500));
 
     internal void ToggleFps() => config.SetValue("ShowFps", ShowFps = !ShowFps);
+
+    internal void SetFrameLimit(int limit)
+    {
+        if (FrameLimit == limit || !FrameLimits.Contains(limit)) return;
+        config.SetValue("FpsLimit", FrameLimit = limit);
+        FrameLimitChanged?.Invoke(limit);
+    }
 
     internal void ToggleFrameTime() => config.SetValue("ShowFrameTime", ShowFrameTime = !ShowFrameTime);
 

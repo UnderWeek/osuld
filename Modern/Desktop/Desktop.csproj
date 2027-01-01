@@ -3,11 +3,15 @@
     <TargetFramework>net10.0</TargetFramework>
     <OutputType>WinExe</OutputType>
     <AssemblyName>osuld</AssemblyName>
+    <!-- IRenderTimer and the service locator are marked PrivateApi in
+         Avalonia 11. Keep this opt-in local to the pinned desktop host. -->
+    <AvaloniaAccessUnstablePrivateApis>true</AvaloniaAccessUnstablePrivateApis>
+    <IsPackable>false</IsPackable>
     <ApplicationIcon>../../osu!stream/osu!s.ico</ApplicationIcon>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../Game/Game.csproj" />
-    <PackageReference Include="Avalonia.Desktop" Version="$(AvaloniaVersion)" />
+    <PackageReference Include="Avalonia.Desktop" Version="[$(AvaloniaVersion)]" />
   </ItemGroup>
   <Import Project="../Audio/Audio.props" Condition="Exists('../Audio/Audio.props')" />
   <Import Project="Ratings.props" />

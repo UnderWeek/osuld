@@ -28,9 +28,18 @@ using OptionsScreen = osum.GameModes.Options.Options;
 
 namespace Osuld;
 
+// Implemented by the desktop host. Mobile and headless hosts retain
+// their platform render clocks.
+public interface IDesktopFrameScheduler
+{
+    void SetLimit(int framesPerSecond);
+    void FrameRendered();
+}
+
 public sealed class GameApp : Application
 {
     public static Func<MapEntry, double?> CalculateStars { internal get; set; }
+    public static IDesktopFrameScheduler FrameScheduler { internal get; set; }
     private static GameView view;
     public override void Initialize() => Name = "osuld";
 
@@ -49,6 +58,10 @@ public sealed class GameApp : Application
             };
             ApplyWindowSize(window, false);
             if (GameHost.Controls.Fullscreen) window.WindowState = WindowState.FullScreen;
+            void ApplyLimit(int limit) =>
+                FrameScheduler?.SetLimit(window.WindowState == WindowState.Minimized ? 15 : limit);
+            GameHost.Controls.FrameLimitChanged += ApplyLimit;
+            ApplyLimit(GameHost.Controls.FrameLimit);
             window.Resized += (_, args) =>
             {
                 if (window.WindowState == WindowState.Normal && args.Reason != WindowResizeReason.DpiChange)
@@ -56,7 +69,9 @@ public sealed class GameApp : Application
             };
             window.PropertyChanged += (_, change) =>
             {
-                if (change.Property != Window.WindowStateProperty || window.WindowState == WindowState.Minimized) return;
+                if (change.Property != Window.WindowStateProperty) return;
+                ApplyLimit(GameHost.Controls.FrameLimit);
+                if (window.WindowState == WindowState.Minimized) return;
                 GameHost.Controls.SetFullscreen(window.WindowState == WindowState.FullScreen);
                 if (Director.CurrentMode is OptionsScreen options) options.UpdateFullscreen();
             };
@@ -658,6 +673,7 @@ internal class GameSurface : Control
             {
                 presented = true;
                 meter.Present(System.Diagnostics.Stopwatch.GetTimestamp());
+                GameApp.FrameScheduler?.FrameRendered();
             }
             FrameProbe.End(start, "draw");
         }

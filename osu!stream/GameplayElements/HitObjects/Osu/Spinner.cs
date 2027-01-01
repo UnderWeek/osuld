@@ -194,9 +194,12 @@ namespace osum.GameplayElements.HitObjects.Osu
         private Vector2 cursorTrackingPosition;
 
         private int lastScoreCheckTime;
+        private const double autoplayVelocity = 0.03;
+        private static bool UseAutoplayClock => Player.Autoplay && DifficultyManager.IsStandard;
 
         internal override ScoreChange CheckScoring()
         {
+            if (IsHit) return ScoreChange.Ignore;
             //Update the angles
             ScoreChange change = base.CheckScoring();
             if (change != ScoreChange.Ignore)
@@ -253,7 +256,7 @@ namespace osum.GameplayElements.HitObjects.Osu
             if (IsActive)
             {
                 if (Player.Autoplay)
-                    velocityCurrent = 0.03;
+                    velocityCurrent = autoplayVelocity;
                 else
                 {
                     // Same response at 60 Hz without overshooting on slow frames.
@@ -272,11 +275,12 @@ namespace osum.GameplayElements.HitObjects.Osu
                 //hard rate limit
                 velocityCurrent = Math.Max(-0.05, Math.Min(velocityCurrent, 0.05));
 
-                double delta = velocityCurrent * elapsed;
-
-                spriteCircle.Rotation += (float)delta;
-
-                currentRotationCount += Math.Abs(delta) * sensitivity_modifier / (MathHelper.Pi * 2);
+                if (!UseAutoplayClock)
+                {
+                    double delta = velocityCurrent * elapsed;
+                    spriteCircle.Rotation += (float)delta;
+                    currentRotationCount += Math.Abs(delta) * sensitivity_modifier / (MathHelper.Pi * 2);
+                }
             }
 
             if (currentRotationCount >= rotationRequirement && !Cleared)
@@ -356,6 +360,21 @@ namespace osum.GameplayElements.HitObjects.Osu
 
             if (IsHit || now < StartTime)
                 return;
+
+            // The manager judges Autoplay immediately after Update, before
+            // CheckScoring. Integrate exactly the part of the song covered
+            // by this spinner, including a frame that skips it completely.
+            if (UseAutoplayClock)
+            {
+                double angle = (Math.Min(now, EndTime) - StartTime) * autoplayVelocity;
+                spriteCircle.Rotation = (float)angle;
+                currentRotationCount = angle * sensitivity_modifier / (MathHelper.Pi * 2);
+                if (now >= EndTime)
+                {
+                    Cleared = currentRotationCount >= rotationRequirement;
+                    hpMultiplier = 1;
+                }
+            }
 
             if (sourceSpinning != null)
                 sourceSpinning.Pitch = 0.5f + 0.5f * (float)(currentRotationCount / rotationRequirement);

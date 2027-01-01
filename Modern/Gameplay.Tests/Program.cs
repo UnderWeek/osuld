@@ -234,6 +234,39 @@ try
         }
     }
     Check(manager.AllNotesHit && judged == objects.Count, "Autoplay completes every object");
+    // The test spinner runs from 4 to 5 seconds. Frames crossing either
+    // boundary may only contribute time inside that interval.
+    foreach (bool sampleDuringSpin in new[] { false, true })
+    {
+        using var chart = new Beatmap(entry);
+        using var skipped = new HitObjectManager(chart);
+        skipped.LoadFile();
+        skipped.SetActiveStream();
+        var spinner = (Spinner)skipped.ActiveStreamObjects[4];
+        ScoreChange result = ScoreChange.Ignore;
+        skipped.OnScoreChanged += (value, obj) =>
+        {
+            if (obj == spinner && (value & ScoreChange.HitValuesOnly) != 0)
+                result = value & ~ScoreChange.ComboAddition;
+        };
+        void AdvanceTo(int ms)
+        {
+            track.Position = ms / 1000d;
+            Clock.UpdateCustom(.016);
+            skipped.Update();
+        }
+        AdvanceTo(3900);
+        if (sampleDuringSpin)
+        {
+            AdvanceTo(4600);
+            Check(Math.Abs(spinner.currentRotationCount - 18 * Spinner.sensitivity_modifier / Math.Tau) < .001,
+                "Autoplay must exclude time before spinner start");
+        }
+        AdvanceTo(5300);
+        Check(result == ScoreChange.Hit300 &&
+              Math.Abs(spinner.currentRotationCount - 30 * Spinner.sensitivity_modifier / Math.Tau) < .001,
+              "Autoplay integrates the whole spinner exactly once, even across a skipped frame");
+    }
     // Retired judgement markers must remain visible, without keeping a
     // rectangle and its input handlers alive for every hit in a long song.
     using (var hud = new osum.GameModes.Play.Components.ProgressDisplay())

@@ -29,6 +29,7 @@ namespace Osuld;
 
 public sealed class GameApp : Application
 {
+    public static Func<MapEntry, double?> CalculateStars { internal get; set; }
     private static GameView view;
     public override void Initialize() => Name = "osuld";
 

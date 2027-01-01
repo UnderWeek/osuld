@@ -4,6 +4,7 @@ using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
 using OpenTK.Graphics;
+using Osuld;
 using osum.Audio;
 using osum.GameModes.Play;
 using osum.GameplayElements.Beatmaps;
@@ -15,6 +16,7 @@ public partial class SongSelectMode
     // Let file reads, archive decompression and MP3 indexing overlap with the
     // old menu animation. A superseded request must never replace active audio.
     private int previewGeneration;
+    private CancellationTokenSource ratingRequest;
     private bool startAfterPreview;
     private readonly List<int> previewSteps = new();
 
@@ -53,11 +55,28 @@ public partial class SongSelectMode
     private async void PrepareSelection(BeatmapPanel panel, bool instant)
     {
         int generation = ++previewGeneration;
+        using var request = new CancellationTokenSource();
+        ratingRequest = request;
         startAfterPreview = false;
         previewSteps.Clear();
         var delay = Task.Delay(instant ? 0 : 400);
         var map = panel.Beatmap;
+        var song = panel.Track;
+        var ratings = map.IsStandard && GameApp.CalculateStars != null
+            ? song.Set.WithMissingRatingsAsync(GameApp.CalculateStars, request.Token) : null;
         using var prepared = await Prepare(map);
+        try
+        {
+            if (ratings != null)
+            {
+                var rated = await ratings;
+                if (request.IsCancellationRequested || generation != previewGeneration || Director.CurrentMode != this) return;
+                song.UpdateRatings(rated);
+                map = panel.Beatmap = Player.Beatmap = song.Current;
+            }
+        }
+        catch (OperationCanceledException) { return; }
+        finally { if (ratingRequest == request) ratingRequest = null; }
         await delay;
         if (generation != previewGeneration || State != SelectState.LoadingPreview || Player.Beatmap != map ||
             Director.CurrentMode != this) return;

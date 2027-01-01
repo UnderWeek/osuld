@@ -1,0 +1,8 @@
+<Project>
+  <!-- The native calculator is required only by the two desktop hosts. -->
+  <ItemGroup>
+    <PackageReference Include="pppp-dotnet" Version="2.0.1" GeneratePathProperty="true" />
+    <None Include="$(Pkgpppp-dotnet)/LICENCE" Link="LICENCE-pppp.txt" CopyToOutputDirectory="PreserveNewest"
+          Condition="Exists('$(Pkgpppp-dotnet)/LICENCE')" />
+  </ItemGroup>
+</Project>

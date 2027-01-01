@@ -30,6 +30,7 @@ string frames = Environment.GetEnvironmentVariable("OSULD_TEST_FRAMES");
 if (!string.IsNullOrEmpty(frames)) Directory.CreateDirectory(frames);
 CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo(args.Contains("--ru") ? "ru-RU" : "en-US");
 using var lifetime = new ClassicDesktopStyleApplicationLifetime();
+GameApp.CalculateStars = DesktopRatings.Calculate;
 AppBuilder.Configure<GameApp>().UseSkia().UseHeadless(new AvaloniaHeadlessPlatformOptions
 {
     UseHeadlessDrawing = false
@@ -146,6 +147,7 @@ try
     Capture("variants");
     Check(Thumbnail() is { Red: > 235, Green: < 30 }, "first difficulty cover");
     Check(Player.Beatmap.Title == LibraryFixture.Featured && Player.Beatmap.Entry.ApproachRate == 7.5, "median difficulty");
+    Check(Player.Beatmap.Entry.StarRating is >= 0 and < 4, "calculate local stars independently of AR");
     string id = Player.Beatmap.ContainerFilename;
     KeyTap(PhysicalKey.ArrowRight);
     Check(Player.Beatmap.Entry.ApproachRate == 9.5 && Player.Beatmap.ContainerFilename != id, "right changes chart");

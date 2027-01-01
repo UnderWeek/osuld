@@ -5,7 +5,9 @@ using Osuld;
 internal static class Program
 {
     [STAThread]
-    public static void Main(string[] args) =>
+    public static void Main(string[] args)
+    {
+        GameApp.CalculateStars = DesktopRatings.Calculate;
         AppBuilder.Configure<GameApp>()
             .UsePlatformDetect()
             .With(new AvaloniaNativePlatformOptions
@@ -14,4 +16,5 @@ internal static class Program
             })
             .With(new SkiaOptions { MaxGpuResourceSizeBytes = 256L * 1024 * 1024 })
             .StartWithClassicDesktopLifetime(args);
+    }
 }

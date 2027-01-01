@@ -480,6 +480,7 @@ namespace osum.GameModes.SongSelect
         private void leaveDifficultySelection(object sender, EventArgs args)
         {
 #if MODERN
+            ratingRequest?.Cancel();
             previewGeneration++;
             descriptionGeneration++;
             if (State == SelectState.Starting)

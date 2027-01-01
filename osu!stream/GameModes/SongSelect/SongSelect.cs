@@ -343,6 +343,7 @@ namespace osum.GameModes.SongSelect
             cancelLockedHoverPreview();
 
 #if MODERN
+            ratingRequest?.Cancel();
             previewGeneration++;
             foreach (var panel in panels)
                 if (panel.Beatmap != Player.Beatmap) panel.Beatmap?.Dispose();

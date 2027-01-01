@@ -150,19 +150,20 @@ internal static class SongLibrary
         MapIndex.ImportAsync(input, filename, Local, token);
 }
 
-// One row per track. Song selection remembers the actual difficulty by
-// content ID, independently of the three original stream mode buttons.
+// One row per track. Reordering the difficulties must not change the
+// selected chart or the identifier of the shared preview audio.
 internal sealed class Song
 {
-    private readonly MapSet set;
+    internal MapSet Set { get; private set; }
+    private readonly string audioId;
     private readonly Beatmap classic;
     private Beatmap selected;
     private readonly string search;
     internal string PackId { get; }
     internal int Index { get; private set; }
-    internal int Count => set?.Difficulties.Count ?? 1;
-    internal bool IsStandard => set != null;
-    internal Beatmap Current => classic ?? (selected ??= new Beatmap(set.Difficulties[Index]) { AudioIdentifier = set.Difficulties[0].Id });
+    internal int Count => Set?.Difficulties.Count ?? 1;
+    internal bool IsStandard => Set != null;
+    internal Beatmap Current => classic ?? (selected ??= new Beatmap(Set.Difficulties[Index]) { AudioIdentifier = audioId });
 
     internal Song(Beatmap map)
     {
@@ -173,11 +174,21 @@ internal sealed class Song
 
     internal Song(MapSet maps, bool easy)
     {
-        set = maps;
+        Set = maps;
         Index = easy ? 0 : (Count - 1) / 2;
         PackId = "standard";
         var first = maps.Difficulties[0];
+        audioId = first.Id;
         search = string.Join('\n', first.Artist, first.Title, first.ArtistUnicode, first.TitleUnicode, first.Source);
+    }
+
+    internal void UpdateRatings(MapSet rated)
+    {
+        if (Set == rated) return;
+        var current = Current;
+        Set = rated;
+        selected = null;
+        SelectReturning(current);
     }
 
     internal void Choose(int index)
@@ -193,7 +204,7 @@ internal sealed class Song
         if (!map.IsStandard) return false;
         for (int i = 0; i < Count; i++)
         {
-            if (set.Difficulties[i].Id != map.Entry.Id) continue;
+            if (Set.Difficulties[i].Id != map.Entry.Id) continue;
             Choose(i);
             return true;
         }
@@ -207,7 +218,7 @@ internal sealed class Song
         for (int n = 0; n < Count; n++)
         {
             int i = (Index + n) % Count;
-            var chart = set?.Difficulties[i];
+            var chart = Set?.Difficulties[i];
             bool matches = true;
             foreach (var word in words)
             {

@@ -10,4 +10,5 @@
     <PackageReference Include="Avalonia.Desktop" Version="$(AvaloniaVersion)" />
   </ItemGroup>
   <Import Project="../Audio/Audio.props" Condition="Exists('../Audio/Audio.props')" />
+  <Import Project="Ratings.props" />
 </Project>

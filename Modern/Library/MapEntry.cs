@@ -29,7 +29,7 @@ public sealed record MapEntry
     public double OverallDifficulty => metadata.OverallDifficulty;
     public string Filename => Path.GetFileName(path);
     public double ApproachRate => metadata.ApproachRate;
-    public double? StarRating { get; }
+    public double? StarRating { get; internal init; }
     public int PreviewTime => metadata.PreviewTime;
     public string AudioFilename => metadata.AudioFilename;
     public string? BackgroundFilename => metadata.BackgroundFilename;

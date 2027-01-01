@@ -37,7 +37,7 @@ namespace osum.GameModes.Options
         public override void Initialize()
         {
 #if MODERN
-            if (!Osuld.GameHost.Mobile) smd.AutomaticHeight = false;
+            smd.AutomaticHeight = false;
 #endif
             s_Header = new pSprite(TextureManager.Load(OsuTexture.options_header), new Vector2(0, 0));
             s_Header.OnClick += delegate { };
@@ -64,10 +64,13 @@ namespace osum.GameModes.Options
             float button_x_offset = GameBase.BaseSize.X / 2;
 
             int vPos = 70;
+#if MODERN
+            vPos = AddGeneral(vPos);
+#endif
 
             pText text = new pText(LocalisationManager.GetString(OsuString.About), 36, new Vector2(header_x_offset, vPos), 1, true, Color4.White) { Bold = true, TextShadow = true };
 #if MODERN
-            if (!Osuld.GameHost.Mobile) sections.Add(vPos);
+            sections.Add(vPos);
 #endif
             smd.Add(text);
 
@@ -86,7 +89,7 @@ namespace osum.GameModes.Options
 
             text = new pText(LocalisationManager.GetString(OsuString.DifficultySettings), 36, new Vector2(header_x_offset, vPos), 1, true, Color4.White) { Bold = true, TextShadow = true };
 #if MODERN
-            if (!Osuld.GameHost.Mobile) sections.Add(vPos);
+            sections.Add(vPos);
 #endif
             smd.Add(text);
 
@@ -113,22 +116,15 @@ namespace osum.GameModes.Options
 
             text = new pText(LocalisationManager.GetString(OsuString.Audio), 36, new Vector2(header_x_offset, vPos), 1, true, Color4.White) { Bold = true, TextShadow = true };
 #if MODERN
-            if (!Osuld.GameHost.Mobile) sections.Add(vPos);
+            sections.Add(vPos);
 #endif
             smd.Add(text);
 
             vPos += 80;
 #if MODERN
-            float sliderX = button_x_offset;
+            vPos = AddAudio(vPos);
 #else
             float sliderX = button_x_offset - 30;
-#endif
-
-#if MODERN
-            if (!Osuld.GameHost.Mobile)
-                vPos = AddDesktopAudio(vPos);
-            else
-#endif
             {
                 soundEffectSlider = new SliderControl(LocalisationManager.GetString(OsuString.EffectVolume), AudioEngine.Effect.Volume, new Vector2(sliderX, vPos),
                     delegate(float v)
@@ -173,6 +169,7 @@ namespace osum.GameModes.Options
                     });
                 smd.Add(universalOffsetSlider);
             }
+#endif
 
             vPos += 40;
 
@@ -185,7 +182,8 @@ namespace osum.GameModes.Options
             smd.Add(text);
 #if MODERN
             contentHeight = vPos + text.MeasureText().Y / GameBase.BaseToNativeRatioAligned;
-            if (!Osuld.GameHost.Mobile) AddDesktopOptions();
+            if (Osuld.GameHost.Mobile) AddDisplay(contentHeight + 45);
+            else AddDesktopOptions();
             smd.FitContent(contentHeight);
 #endif
 
@@ -196,10 +194,10 @@ namespace osum.GameModes.Options
             vPos += 50;
 
 #if MODERN
-            if (!Osuld.GameHost.Mobile) smd.JumpTo(ScrollPosition);
-            else
+            smd.JumpTo(ScrollPosition);
+#else
+            smd.ScrollTo(ScrollPosition);
 #endif
-                smd.ScrollTo(ScrollPosition);
         }
 
 #if iOS
@@ -404,6 +402,9 @@ namespace osum.GameModes.Options
 
         public override void Dispose()
         {
+#if MODERN
+            libraryRequest?.Cancel();
+#endif
             ScrollPosition = smd.ScrollPosition;
 
             GameBase.Config.SetValue("VolumeEffect", (int)Math.Round(AudioEngine.Effect.Volume * 100));
@@ -426,6 +427,9 @@ namespace osum.GameModes.Options
 
         public override void Update()
         {
+#if MODERN
+            if (libraryRequest == null && libraryRevision != Osuld.SongLibrary.Revision) UpdateLibrary();
+#endif
             s_Header.Position.Y = Math.Min(0, -smd.ScrollPercentage * 20);
 
             smd.Update();

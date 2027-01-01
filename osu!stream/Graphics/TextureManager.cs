@@ -168,7 +168,13 @@ namespace osum.Graphics
         internal static Dictionary<string, pTexture[]> AnimationCache = new Dictionary<string, pTexture[]>();
         internal static List<pTexture> DisposableTextures = new List<pTexture>();
 
+#if MODERN
+        internal static pTexture Load(OsuTexture texture) => LocalisedSkin.Load(texture);
+
+        internal static pTexture LoadFromSheet(OsuTexture texture)
+#else
         internal static pTexture Load(OsuTexture texture)
+#endif
         {
             SpriteSheetTexture info;
 

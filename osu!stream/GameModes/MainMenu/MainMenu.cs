@@ -163,7 +163,7 @@ namespace osum.GameModes.MainMenu
                 headphones.Transform(new TransformationF(TransformationType.Fade, 1, 1, 1000, initial_display));
                 spriteManager.Add(headphones);
 
-#if !DIST
+#if !DIST && !MODERN
                 if (GameBase.Config.GetValue(@"MapperMode", true))
                 {
                     GameBase.Mapper = true;
@@ -207,6 +207,7 @@ namespace osum.GameModes.MainMenu
                     }, 2950);
                 }, true);
 
+#if !MODERN
                 if (GameBase.Config.GetValue("firstrun", true))
                 {
                     Notification notification = new Notification(
@@ -231,11 +232,14 @@ namespace osum.GameModes.MainMenu
                         else notification.Dispose();
                     }, initial_display + 1500);
                 }
+#endif
             }
             else
             {
+#if !MODERN
                 if (Director.LastOsuMode == OsuMode.Tutorial)
                     AudioEngine.Music.SeekTo(0);
+#endif
                 AudioEngine.Music.Play();
             }
 

@@ -16,30 +16,39 @@ namespace osum.GameModes.Options
 {
     public class Credits : Player
     {
+        private static string Local(string english, string russian)
+        {
+#if MODERN
+            return Osuld.SongLibrary.T(english, russian);
+#else
+            return english;
+#endif
+        }
+
         private readonly string[] creditsRoll =
         {
             "OsuTexture.menu_logo",
-            "Created by Dean \"peppy\" Herbert",
-            "*Graphics",
-            "Koko Ban - Concept artwork, Interface mockups, colours!",
-            "LuigiHann - Gameplay element contributions, rank letters",
-            "peppy - Interface, gameplay elements, animation and flow",
-            "XiaoUnlimited - Spinner circle",
-            "*Implementation",
-            "peppy - Most stuff?",
-            "Intermezzo - Android platform deployment, package file format, encryption",
-            "mm201 - Slider perfection, gameplay mechanic tweaking, hit sample augments",
-            "Echo49 - package file format, engine upgrades, general tweaking",
-            "Tim Oliver - help with new iOS device compatibility fixes",
-            "*Game Audio",
-            "nekodex - osu!stream theme music, results screen sfx",
-            "Natteke - credits screen mix",
-            "XiaoUnlimited - countdown voice",
-            "*Artist Relations",
+            Local("Created by Dean \"peppy\" Herbert", "Автор игры — Дин «peppy» Герберт"),
+            Local("*Graphics", "*Графика"),
+            "Koko Ban - " + Local("Concept artwork, Interface mockups, colours!", "Концепт-арт, макеты интерфейса и цвета"),
+            "LuigiHann - " + Local("Gameplay element contributions, rank letters", "Игровые элементы и буквы рангов"),
+            "peppy - " + Local("Interface, gameplay elements, animation and flow", "Интерфейс, игровые элементы, анимация и переходы"),
+            "XiaoUnlimited - " + Local("Spinner circle", "Круг спиннера"),
+            Local("*Implementation", "*Разработка"),
+            "peppy - " + Local("Most stuff?", "Почти всё?"),
+            "Intermezzo - " + Local("Android platform deployment, package file format, encryption", "Версия для Android, формат пакетов и шифрование"),
+            "mm201 - " + Local("Slider perfection, gameplay mechanic tweaking, hit sample augments", "Слайдеры, настройка механики и звуки попаданий"),
+            "Echo49 - " + Local("package file format, engine upgrades, general tweaking", "Формат пакетов, улучшение движка и доработки"),
+            "Tim Oliver - " + Local("help with new iOS device compatibility fixes", "Поддержка новых устройств iOS"),
+            Local("*Game Audio", "*Звук"),
+            "nekodex - " + Local("osu!stream theme music, results screen sfx", "Главная тема osu!stream и звуки экрана результатов"),
+            "Natteke - " + Local("credits screen mix", "Музыка для титров"),
+            "XiaoUnlimited - " + Local("countdown voice", "Голос обратного отсчёта"),
+            Local("*Artist Relations", "*Работа с музыкантами"),
             "peppy",
             "dvorak",
             "jericho2442",
-            "*Level Design",
+            Local("*Level Design", "*Создание карт"),
             "Garven",
             "Gens",
             "jericho2442",
@@ -50,23 +59,23 @@ namespace osum.GameModes.Options
             "peppy",
             "RandomJibberish",
             "Sushi",
-            "*Localisation",
-            "chonicle, statementreply - Chinese (Simplified)",
-            "Alace, qinche - Chinese (Traditional)",
-            "Navy - Danish",
-            "Elysion, Dagonpater - French",
-            "Nharox, Larto - German",
-            "Card N'FoRcE, Inamaru - Italian",
-            "ItsZeanKun - Indonesian",
-            "SiRiRu, dvorak & co. - Japanese",
-            "PJMS, wetchan & co. - Korean",
-            "Natsuuki, Hector980 - Spanish",
-            "Xgor - Swedish",
-            "Kharl, RuRu - Thai",
-            "*Thanks to",
-            "Nuudles - Developing the cydia osu! release which is still standing strong",
-            "Testers - Special thanks to Cyclone, Doddler, dvorak, Guy-kun, James, mattyu007, nekodex, PJMS, Saphier, tobebuta and my mum (i'm serious)",
-            "#bat - For support and help on various occasions"
+            Local("*Localisation", "*Перевод"),
+            "chonicle, statementreply - " + Local("Chinese (Simplified)", "Китайский (упрощённый)"),
+            "Alace, qinche - " + Local("Chinese (Traditional)", "Китайский (традиционный)"),
+            "Navy - " + Local("Danish", "Датский"),
+            "Elysion, Dagonpater - " + Local("French", "Французский"),
+            "Nharox, Larto - " + Local("German", "Немецкий"),
+            "Card N'FoRcE, Inamaru - " + Local("Italian", "Итальянский"),
+            "ItsZeanKun - " + Local("Indonesian", "Индонезийский"),
+            "SiRiRu, dvorak & co. - " + Local("Japanese", "Японский"),
+            "PJMS, wetchan & co. - " + Local("Korean", "Корейский"),
+            "Natsuuki, Hector980 - " + Local("Spanish", "Испанский"),
+            "Xgor - " + Local("Swedish", "Шведский"),
+            "Kharl, RuRu - " + Local("Thai", "Тайский"),
+            Local("*Thanks to", "*Благодарности"),
+            "Nuudles - " + Local("Developing the cydia osu! release which is still standing strong", "Версия osu! для Cydia, которая всё ещё работает"),
+            Local("Testers - Special thanks to Cyclone, Doddler, dvorak, Guy-kun, James, mattyu007, nekodex, PJMS, Saphier, tobebuta and my mum (i'm serious)", "Тестировщики - Особая благодарность Cyclone, Doddler, dvorak, Guy-kun, James, mattyu007, nekodex, PJMS, Saphier, tobebuta и моей маме (серьёзно!)"),
+            "#bat - " + Local("For support and help on various occasions", "Помощь и поддержка в самых разных ситуациях")
         };
 
         private readonly int beatLength = 800;
@@ -153,7 +162,7 @@ namespace osum.GameModes.Options
                 }
                 else
                 {
-                    string[] split = drawString.Split('-');
+                    string[] split = drawString.Split(new[] { " - " }, 2, StringSplitOptions.None);
 
                     if (split.Length == 1)
                     {

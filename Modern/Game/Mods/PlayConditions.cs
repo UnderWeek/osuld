@@ -136,7 +136,7 @@ public partial class Player
             recovery = 1000;
             beatmapClock?.Pause();
             HitObjectManager.StopAllSounds();
-            lifeLabel.Text = SongLibrary.T($"Easy   •   Extra lives {ExtraLives}", $"Easy   •   Доп. жизни {ExtraLives}");
+            lifeLabel.Text = SongLibrary.T($"Easy   •   Extra lives {ExtraLives}", $"Лёгкий   •   Доп. жизни {ExtraLives}");
             lifeLabel.Alpha = 1;
             AudioEngine.PlaySample(OsuSamples.count1);
         }

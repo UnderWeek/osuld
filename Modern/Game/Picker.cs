@@ -82,7 +82,7 @@ public partial class SongSelectMode
             rows.Add(new Row(song, top));
             top += RowStep;
         }
-        rows.Add(new Row(null, top + SectionGap)); // original "Download more songs..."
+        rows.Add(new Row(null, top + SectionGap)); // Library settings remain accessible even with an empty list.
         if (returning < 0) Player.Beatmap = null;
         else Reveal(returning);
         if (focused >= 0) Reveal(focused);
@@ -132,8 +132,8 @@ public partial class SongSelectMode
         }
         else
         {
-            panel = new BeatmapPanel(null, (_, _) => OpenStore(), 0) { NewSection = true };
-            panel.s_Text.Text = LocalisationManager.GetString(OsuString.DownloadMoreSongs);
+            panel = new BeatmapPanel(null, (_, _) => OpenLibrary(), 0) { NewSection = true };
+            panel.s_Text.Text = SongLibrary.T("Beatmap sources", "Источники карт");
             panel.s_Text.Offset.Y += 16;
             panelDownloadMore = panel;
         }
@@ -233,7 +233,7 @@ public partial class SongSelectMode
         if (!Browsing) return;
         if (filterChanged) RebuildRows();
         int first = query == null ? 0 : 1;
-        int count = rows.Count - first - 1; // Exclude the download row.
+        int count = rows.Count - first - 1; // Exclude the library settings row.
         if (count < 1) return;
         bool skipCurrent = count > 1 && keyboardIndex >= first && keyboardIndex < first + count;
         int index = first + Random.Shared.Next(skipCurrent ? count - 1 : count);
@@ -277,13 +277,13 @@ public partial class SongSelectMode
         songSelectOffset = Math.Clamp(songSelectOffset + delta * RowStep, offset_min, 0);
     }
 
-    internal void OpenStore()
+    internal void OpenLibrary()
     {
         if (!Browsing) return;
         AudioEngine.PlaySample(OsuSamples.MenuHit);
         State = SelectState.Exiting;
         Player.Beatmap = null;
-        Director.ChangeMode(OsuMode.Store);
+        osum.GameModes.Options.Options.OpenLibrary();
     }
 
     internal void BeginSearch()
@@ -342,7 +342,7 @@ public partial class SongSelectMode
             if (filterChanged) RebuildRows();
             if (query != null && rows.Count == 2) return;
             if (keyboardIndex < 0) Navigate(1);
-            if (keyboardIndex == rows.Count - 1) { OpenStore(); return; }
+            if (keyboardIndex == rows.Count - 1) { OpenLibrary(); return; }
             var panel = panels.Find(p => p.RowIndex == keyboardIndex);
             if (panel?.Beatmap == null) return;
             lastDownTime = Clock.ModeTime;

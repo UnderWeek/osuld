@@ -37,7 +37,7 @@ namespace osum.Localisation
 
             readResources("en");
 #if MODERN
-            string regionalSetting = Osuld.GameHost.Language.Name;
+            string regionalSetting = Osuld.GameHost.Language.TwoLetterISOLanguageName == "ru" ? "ru" : "en";
 #else
             string regionalSetting = Thread.CurrentThread.CurrentUICulture.ToString();
 #endif

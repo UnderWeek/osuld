@@ -44,13 +44,16 @@
     <Compile Remove="$(Legacy)/Helpers/Audio/*.cs" />
     <Compile Remove="$(Legacy)/Helpers/osu!common/Aes*.cs" />
     <Compile Remove="$(Legacy)/Helpers/osu!common/DynamicDeserializer.cs" />
-    <Compile Remove="$(Legacy)/GameModes/Store/InAppPurchaseManager.cs" />
-    <Compile Remove="$(Legacy)/GameModes/Store/StoreModeIphone.cs" />
+    <Compile Remove="$(Legacy)/GameModes/Store/**/*.cs;$(Legacy)/GameModes/VideoPreview.cs;$(Legacy)/GameModes/Play/PreviewPlayer.cs;$(Legacy)/GameModes/Play/Tutorial.cs" />
     <EmbeddedResource Include="$(Legacy)/Skins/Default/*.png;$(Legacy)/Skins/Default/*.ttf;$(Legacy)/Skins/Default/*.wav;$(Legacy)/Skins/Default/*.mp3;$(Legacy)/Skins/Default/*.m4a">
       <LogicalName>Skins/Default/%(Filename)%(Extension)</LogicalName>
       <WithCulture>false</WithCulture>
     </EmbeddedResource>
-    <EmbeddedResource Include="$(Legacy)/Localisation/*.txt;Localisation/*.txt">
+    <EmbeddedResource Include="MainMenuArt/*.png">
+      <LogicalName>MainMenuArt/%(Filename)%(Extension)</LogicalName>
+      <WithCulture>false</WithCulture>
+    </EmbeddedResource>
+    <EmbeddedResource Include="$(Legacy)/Localisation/en.txt;$(Legacy)/Localisation/ru.txt;Localisation/*.txt">
       <LogicalName>Localisation/%(Filename)%(Extension)</LogicalName>
       <WithCulture>false</WithCulture>
     </EmbeddedResource>

@@ -97,9 +97,14 @@ internal sealed class ModRibbon : pDrawable
         const float ringOffset = 25;
         ink.Color = SKColors.White;
         canvas.Translate(bakedIconX - ringOffset, baseline);
-        canvas.Scale(em / 1000);
-        canvas.Translate(-ModGlyph.ModsLabel.Bounds.Right, 0);
-        canvas.DrawPath(ModGlyph.ModsLabel, ink);
+        if (LocalisedSkin.Russian)
+            LocalisedSkin.Caption(canvas, "Моды", -44, -13.1f, 88, 31);
+        else
+        {
+            canvas.Scale(em / 1000);
+            canvas.Translate(-ModGlyph.ModsLabel.Bounds.Right, 0);
+            canvas.DrawPath(ModGlyph.ModsLabel, ink);
+        }
         ink.BlendMode = SKBlendMode.SrcOver;
         return pTexture.FromImage(surface.Snapshot(), .5f);
     }

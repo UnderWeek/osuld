@@ -148,8 +148,7 @@ namespace osum.GameModes.Play
             if (Beatmap?.IsStandard == true && HitObjectManager == null)
             {
                 ReturnToSelection(loadFailure ?? "This beatmap could not be loaded. Refresh your library or try another difficulty.",
-                    loadFailure == null ? "Не удалось загрузить карту. Обновите список карт или выберите другую сложность."
-                                        : "Не удалось загрузить карту. " + loadFailure);
+                    "Не удалось загрузить карту. Обновите список карт или выберите другую сложность.");
                 return;
             }
 #endif
@@ -159,7 +158,10 @@ namespace osum.GameModes.Play
 
             if (HitObjectManager != null)
             {
-                ShowGuideFingers = GameBase.Instance != null && (this is Tutorial || Autoplay || (GameBase.Config != null && GameBase.Config.GetValue("GuideFingers", false)));
+                ShowGuideFingers = GameBase.Instance != null && (Autoplay || (GameBase.Config != null && GameBase.Config.GetValue("GuideFingers", false)));
+#if !MODERN
+                if (this is Tutorial) ShowGuideFingers = true;
+#endif
                 if (ShowGuideFingers)
                     GuideFingers = new GuideFinger { TouchBurster = touchBurster, HitObjectManager = hitObjectManager };
 
@@ -278,7 +280,7 @@ namespace osum.GameModes.Play
 
 
 #if MODERN
-                if (this is not Tutorial && Osuld.GameHost.Controls is { } visual)
+                if (Osuld.GameHost.Controls is { } visual)
                 {
                     mapBackgroundImage.Colour.A = visual.Brightness;
                     mapBackgroundImage.Bypass = visual.BackgroundDim == 100;
@@ -881,7 +883,7 @@ namespace osum.GameModes.Play
                 if (menu?.MenuDisplayed == true) menu.Draw();
                 return true;
             }
-            bool hud = this is Tutorial || (Assisted ? AssistHud : Osuld.GameHost.Controls?.ShowHud != false);
+            bool hud = Assisted ? AssistHud : Osuld.GameHost.Controls?.ShowHud != false;
 #else
             const bool hud = true;
 #endif

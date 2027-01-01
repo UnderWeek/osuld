@@ -13,7 +13,7 @@ using osum;
 using osum.GameModes;
 using osum.GameModes.Play;
 using osum.GameModes.SongSelect;
-using osum.GameModes.Store;
+using osum.GameModes.Options;
 using osum.GameplayElements;
 using osum.Helpers;
 using osum.Input;
@@ -64,17 +64,22 @@ if (mods) ModResultTests.LegacyFile(root);
 string stable = LibraryFixture.Write(Path.Join(root, "cache", "fixtures"), includeSlider: devices || mods || modPlays);
 if (modPlays) CinemaTests.WriteScene(stable);
 bool menus = args.Contains("--menus");
+bool setup = args.Contains("--setup");
+var dialogs = new PickerFixture();
+MapFolders.StorageOverride = dialogs;
 int inspect = Array.IndexOf(args, "--inspect-lazer");
 bool remapped = args.Contains("--remapped");
 PhysicalKey firstHit = remapped ? PhysicalKey.D : PhysicalKey.Z;
 PhysicalKey secondHit = remapped ? PhysicalKey.F : PhysicalKey.X;
 PhysicalKey pin = remapped ? PhysicalKey.G : PhysicalKey.Space;
-File.WriteAllText(Path.Join(root, "osum.cfg"), $"firstrun = {(menus ? 1 : 0)}\nVolumeEffect = 0\nVolumeMusic = 0\nPathStable = {stable}\n");
+File.WriteAllText(Path.Join(root, "osum.cfg"), "VolumeEffect = 0\nVolumeMusic = 0\n");
+if (!setup)
+    File.AppendAllText(Path.Join(root, "osum.cfg"), $"SetupComplete = 1\nPathStable = {stable}\n");
 if (remapped)
     File.AppendAllText(Path.Join(root, "osum.cfg"), "KeyHit1 = D\nKeyHit2 = F\nKeyAnchor = G\nMouseButtons = 0\n");
 if (devices || mods || modPlays || footerLayout)
     File.AppendAllText(Path.Join(root, "osum.cfg"), "MapSource = 1\nKeyHit1 = D\nKeyHit2 = F\nMouseButtons = 0\nGameCursor = 1\nFpsLimit = 0\n");
-if (inspect >= 0)
+if (inspect >= 0 && !setup)
     File.AppendAllText(Path.Join(root, "osum.cfg"), $"MapSource = 2\nPathLazer = {Path.GetFullPath(args[inspect + 1])}\n");
 if (args.Contains("--mod-motion")) File.AppendAllText(Path.Join(root, "osum.cfg"), "ShowFps = 0\n");
 if (args.Contains("--missing"))
@@ -104,6 +109,12 @@ window.Height = 640;
 try
 {
     window.Show();
+    if (setup)
+    {
+        SetupFlow();
+        Console.WriteLine("Initial setup passed.");
+        return;
+    }
     Until(() => Director.CurrentOsuMode == OsuMode.MainMenu && SongLibrary.Songs.Count > 0, "initial load", inspect >= 0 ? 60000 : 7000);
     Check(window.GetVisualDescendants().OfType<Control>().All(c => c is GameView), "only the game draws UI");
     if (footerLayout && inspect < 0)
@@ -247,7 +258,7 @@ try
     Until(() => Picker()?.Browsing == true && !Director.IsTransitioning, "Play");
     Settle(900);
     Capture("songs");
-    Check(Picker().VisiblePanelCount == 5, "four original songs plus the Store row");
+    Check(Picker().VisiblePanelCount == 5, "four original songs plus the library settings row");
     Check(BeatmapDatabase.BeatmapInfo.Count == 0, "opening a library creates no scores");
     window.MouseDown(new Point(345, 255), MouseButton.Left);
     Settle(1200);
@@ -286,20 +297,14 @@ try
     KeyTap(PhysicalKey.Escape);
     Settle(600);
     Click(335, 603);
-    Until(() => Director.CurrentMode is StoreMode && !Director.IsTransitioning, "original download row");
-    Capture("store");
-    Click(360, 365);
-    Settle(550);
-    Capture("packs");
-    Click(340, 243);
-    Settle(500);
+    Until(() => Director.CurrentMode is Options && !Director.IsTransitioning, "open library settings from song list");
+    Settle(660);
+    Capture("sources");
+    Click(568, 219);
+    Until(() => SongLibrary.Active == MapSource.Stable && !SongLibrary.Busy, "use the saved stable folder");
     Capture("stable");
-    Click(220, 320);
-    Settle(500);
-    Check(((StoreMode)Director.CurrentMode).CurrentFolder == stable, "folder selected inside Store");
-    Capture("browse");
-    KeyTap(PhysicalKey.Enter);
-    Until(() => Picker()?.Browsing == true && !Director.IsTransitioning && SongLibrary.Active == MapSource.Stable, "open stable");
+    KeyTap(PhysicalKey.Escape);
+    Until(() => Picker()?.Browsing == true && !Director.IsTransitioning, "return to stable songs");
     Settle(450);
     Check(SongLibrary.Songs.Count == LibraryFixture.SongCount, "all tracks grouped on one list");
     Check(SongLibrary.Songs[0].Count == 5, "a five-chart set");
@@ -844,15 +849,17 @@ void LanguageFlow()
     string system = GameHost.Language.Name;
     KeyTap(PhysicalKey.Comma, RawInputModifiers.Control);
     Until(() => Director.CurrentOsuMode == OsuMode.Options && !Director.IsTransitioning, "Options from song select");
-    window.MouseWheel(new Point(230, 360), new Vector(0, -5));
-    Settle(820);
+    KeyTap(PhysicalKey.Home);
+    Settle(900);
     Capture("language");
-    foreach (string language in new[] { "ru", "en", "" })
+    foreach (string language in new[] { system == "ru" ? "en" : "ru", system })
     {
         var old = Director.CurrentMode;
-        Click(568, 330);
+        Click(language == "ru" ? 695 : 441, 219);
         Until(() => Director.CurrentMode != old && !Director.IsTransitioning, "reopen settings in " + language);
-        Check(GameHost.Language.Name == (language == "" ? system : language), "language selection");
+        Settle(350);
+        Capture("language-" + language);
+        Check(GameHost.Language.Name == language, "language selection");
         Check(GameBase.Config.GetValue("language", "") == language, "stored language");
         bool ru = GameHost.Language.TwoLetterISOLanguageName == "ru";
         Check(SongLibrary.Label(MapSource.Local) == (ru ? "Локальные карты" : "Local songs"), "library labels");
@@ -1110,7 +1117,7 @@ void ControlsFlow()
     Capture("remapped");
     KeyTap(PhysicalKey.Home);
     Settle(820);
-    window.MouseWheel(new Point(230, 360), new Vector(0, -8));
+    window.MouseWheel(new Point(230, 360), new Vector(0, -15));
     Settle(820);
     Capture("audio-levels");
     Click(568, 150);
@@ -1432,14 +1439,17 @@ void ImportFlow()
     for (int pass = 0; pass < 2; pass++)
     {
         KeyTap(PhysicalKey.O, RawInputModifiers.Control);
-        Until(() => Director.CurrentMode is StoreMode && !Director.IsTransitioning, "open Store shortcut");
-        var store = (StoreMode)Director.CurrentMode;
-        KeyTap(PhysicalKey.ArrowDown);
-        KeyTap(PhysicalKey.ArrowDown);
-        KeyTap(PhysicalKey.Enter);
-        Until(() => store.CurrentFolder == root, "open local .osz picker");
-        store.PastePath($"\"{file}\"");
-        Until(() => Picker()?.Browsing == true && !Director.IsTransitioning, "import in Store");
+        Until(() => Director.CurrentMode is Options && !Director.IsTransitioning, "open beatmap settings shortcut");
+        Settle(500);
+        int revisionBefore = SongLibrary.Revision;
+        dialogs.Archive = file;
+        Click(698, 453);
+        Until(() => !SongLibrary.Busy && SongLibrary.Revision > revisionBefore, "import archive via system picker");
+        Check(dialogs.FileRequests == pass + 1, "one file picker per click");
+        KeyTap(PhysicalKey.Escape);
+        Until(() => Director.CurrentMode is not Options && !Director.IsTransitioning, "return from import");
+        if (pass == 0) KeyTap(PhysicalKey.Enter);
+        Until(() => Picker()?.Browsing == true && !Director.IsTransitioning, "show imported songs");
         Check(SongLibrary.Active == MapSource.Local && SongLibrary.Songs.Count == 5,
             "four original songs plus imported archive");
         Check(Directory.GetFiles(root, "*.osz").Length == 1, "a repeat import uses the existing archive");
@@ -1458,12 +1468,13 @@ void ImportFlow()
     Settle(500);
     Check(Picker()?.Browsing == true, "Escape cancels the queued start while loading");
     KeyTap(PhysicalKey.Enter);
+    Until(() => Picker()?.VisibleCircles > 0, "archive difficulty ready");
     Settle(450);
     KeyTap(PhysicalKey.Enter);
     KeyTap(PhysicalKey.Escape);
     Settle(900);
     Check(Picker()?.Browsing == true && !Director.IsTransitioning && !Player.Autoplay,
-        "Escape cancels the start animation without a late transition");
+        $"Escape cancels the start animation without a late transition ({Director.CurrentOsuMode}, {Director.PendingOsuMode}, {Picker()?.VisibleCircles}, {Player.Autoplay})");
     KeyTap(PhysicalKey.Enter);
     Settle(600);
     var archive = Directory.GetFiles(root, "*.osz").Single();
@@ -1505,34 +1516,164 @@ void CheckPlayfield()
     }
 }
 
+void SetupFlow()
+{
+    Until(() => Director.CurrentMode is InitialSetup && !Director.IsTransitioning, "first launch");
+    var wizard = (InitialSetup)Director.CurrentMode;
+    var kind = inspect >= 0 ? MapSource.Lazer : args.Contains("--local") ? MapSource.Local : MapSource.Stable;
+    string folder = kind switch
+    {
+        MapSource.Local => SongLibrary.Local,
+        MapSource.Lazer => Path.GetFullPath(args[inspect + 1]),
+        _ => stable
+    };
+    void CheckSlider(int y)
+    {
+        using var image = ReadFrame();
+        int white = Enumerable.Range(339, 453).Count(x => image.GetPixel(x, y) is { Red: > 200, Blue: > 200, Green: > 200 });
+        Check(white > 10, $"visible slider text at {y}");
+    }
+    bool ru = args.Contains("--ru");
+    void Page(InitialSetup.Page step)
+    {
+        Until(() => wizard.Step == step && !wizard.Busy, $"setup page {step}", inspect < 0 ? 7000 : 60000);
+        Settle(360);
+        Check(InitialSetup.Required, "incomplete setup must resume");
+        Capture("setup-" + step);
+    }
+
+    Page(InitialSetup.Page.Language);
+    Check(SongLibrary.Revision == 0, "avoid scanning before a library is chosen");
+    Click(568, ru ? 284 : 383);
+    Until(() => wizard.Step == InitialSetup.Page.Gameplay, "preview alternate language");
+    Check(GameHost.Language.Name == (ru ? "en" : "ru"), "alternate language applied immediately");
+    KeyTap(PhysicalKey.Escape);
+    Page(InitialSetup.Page.Language);
+    Click(568, ru ? 383 : 284);
+    Page(InitialSetup.Page.Gameplay);
+    Check(GameHost.Language.Name == (ru ? "ru" : "en"), "language selected");
+    Click(433, 204);
+    KeyTap(PhysicalKey.D);
+    Click(702, 204);
+    KeyTap(PhysicalKey.F);
+    KeyTap(PhysicalKey.F10);
+    Click(568, 380);
+    Check(GameHost.Controls.BackgroundDim == 50, "setup background dim");
+    CheckSlider(380);
+    Click(568, 463);
+    Settle(280);
+    Check(GameHost.Controls.FrameLimit == 120, "setup FPS limit");
+    Capture("setup-controls");
+    Click(568, 575);
+    Page(InitialSetup.Page.Beatmaps);
+    Click(847, 214);
+    Settle(300);
+    Check(dialogs.FolderRequests == 1 && dialogs.LastTitle.Contains("osu!lazer") && SongLibrary.Revision == 0,
+        "cancel the system lazer picker without activating a library");
+    KeyTap(PhysicalKey.Escape);
+    Page(InitialSetup.Page.Gameplay);
+    KeyTap(PhysicalKey.Enter);
+    Page(InitialSetup.Page.Beatmaps);
+    if (kind == MapSource.Local)
+    {
+        dialogs.Folder = Directory.CreateDirectory(Path.Join(root, "empty")).FullName;
+        Click(568, 440);
+        Settle(300);
+        KeyTap(PhysicalKey.Enter);
+        Until(() => GameBase.ActiveNotification != null, "reject empty custom folder");
+        Check(InitialSetup.Required && SongLibrary.Revision == 0, "invalid folder cannot complete setup");
+        Settle(700);
+        Capture("setup-invalid");
+        KeyTap(PhysicalKey.Enter);
+        Until(() => GameBase.ActiveNotification == null, "dismiss empty directory notice");
+        Settle(400);
+        Click(288, 214);
+    }
+    else
+    {
+        dialogs.Folder = folder;
+        Click(kind == MapSource.Stable ? 568 : 847, 214);
+        Settle(320);
+        Check(dialogs.FolderRequests == 2 && dialogs.LastTitle.Contains(kind == MapSource.Stable ? "Songs" : "client.realm"),
+            "request native source picker");
+    }
+    Settle(250);
+    Capture("setup-" + kind);
+    window.Width = 800;
+    window.Height = 600;
+    Settle(450);
+    Capture("setup-narrow");
+    window.Width = 1136;
+    window.Height = 640;
+    Settle(320);
+    KeyTap(PhysicalKey.Enter);
+    Page(InitialSetup.Page.Audio);
+    Check(SongLibrary.Active == kind && SongLibrary.Songs.Count > 0 &&
+          (kind != MapSource.Stable || SongLibrary.Songs.Count == LibraryFixture.SongCount), "setup published library");
+    CheckSlider(221);
+    CheckSlider(312);
+    CheckSlider(404);
+    Click(568, 221);
+    KeyTap(PhysicalKey.Enter);
+    Until(() => Director.CurrentMode is osum.GameModes.MainMenu.MainMenu && !Director.IsTransitioning, "finish setup");
+    Check(!InitialSetup.Required, "do not re-open completed setup");
+    using var config = new pConfigManager(Path.Join(root, "osum.cfg"));
+    var restored = new DesktopSettings(config);
+    Check(config.GetOptional("SetupComplete", false) && config.GetOptional("language", "") == (ru ? "ru" : "en") &&
+        config.GetOptional("Path" + kind, "") == folder && config.GetOptional("MapSource", -1) == (int)kind &&
+        restored[PlayAction.Hit1] == PhysicalKey.D && restored[PlayAction.Hit2] == PhysicalKey.F && !restored.MouseButtons &&
+        restored.MasterVolume == 50 && restored.BackgroundDim == 50 && restored.FrameLimit == 120, "setup persists");
+    Settle(5400);
+    Check(GameBase.ActiveNotification == null, "no tutorial prompt");
+    Click(568, 285);
+    Settle(2300);
+    Capture("first-menu");
+    if (kind != MapSource.Local) return;
+    KeyTap(PhysicalKey.O, RawInputModifiers.Control);
+    Until(() => Director.CurrentMode is Options && !Director.IsTransitioning, "open sources after setup");
+    Settle(450);
+    Capture("sources-local");
+    int requests = dialogs.FolderRequests;
+    dialogs.Folder = null;
+    Click(568, 363);
+    Settle(300);
+    Check(dialogs.FolderRequests == requests + 1 && SongLibrary.ActivePath == folder, "keep current source on cancel");
+    dialogs.Folder = stable;
+    Click(568, 219);
+    Until(() => SongLibrary.Active == MapSource.Stable && !SongLibrary.Busy, "switch source in Options");
+    Settle(360);
+    Capture("sources-stable");
+    Check(SongLibrary.ActivePath == stable && SongLibrary.Songs.Count == LibraryFixture.SongCount,
+        "the system folder picker supplied the new library");
+    Click(568, 543);
+    Until(() => SongLibrary.Active == MapSource.Local && !SongLibrary.Busy, "restore default library");
+    Check(SongLibrary.ActivePath == folder && SongLibrary.PathFor(MapSource.Stable) == stable,
+        "saved roots are independent");
+}
+
 void MenuFlow()
 {
-    Until(() => GameBase.ActiveNotification != null, "welcome");
-    Settle(880);
-    Capture("welcome");
-    KeyTap(PhysicalKey.Enter);
-    Until(() => Director.CurrentOsuMode == OsuMode.Tutorial && !Director.IsTransitioning, "tutorial");
-    Settle(920);
-    Capture("tutorial");
-    Click(568, 260);
-    Settle(900);
-    Capture("tutorial-2");
-    KeyTap(PhysicalKey.Escape);
-    Until(() => GameBase.ActiveNotification != null, "tutorial exit prompt");
-    Settle(830);
-    Capture("exit");
-    KeyTap(PhysicalKey.Enter);
-    Until(() => Director.CurrentOsuMode == OsuMode.MainMenu && !Director.IsTransitioning, "leave tutorial");
-    Settle(2150);
+    Settle(5300);
     Capture("logo");
     Click(568, 285);
     Settle(2300);
     Capture("menu-open");
+    foreach (var (name, x, y) in new[] { ("account", 670, 100), ("multiplayer", 660, 404) })
+    {
+        Click(x, y);
+        Until(() => GameBase.ActiveNotification != null, name + " notice");
+        Settle(820);
+        Capture(name);
+        KeyTap(PhysicalKey.Enter);
+        Until(() => GameBase.ActiveNotification == null && !Director.IsTransitioning, "dismiss " + name);
+        Check(Director.CurrentOsuMode == OsuMode.MainMenu, name + " stays in menu");
+        Settle(380);
+    }
     Click(590, 530);
     Until(() => Director.CurrentOsuMode == OsuMode.Options && !Director.IsTransitioning, "Options");
     Settle(510);
     Capture("options");
-    window.MouseWheel(new Point(700, 395), new Vector(0, -9));
+    window.MouseWheel(new Point(700, 395), new Vector(0, -16));
     Settle(700);
     Capture("audio");
     KeyTap(PhysicalKey.Escape);
@@ -1540,15 +1681,7 @@ void MenuFlow()
     Settle(2000);
     Click(565, 280);
     Settle(2300);
-    Click(660, 404);
-    Until(() => Director.CurrentMode is StoreMode && !Director.IsTransitioning, "open Store from logo");
-    Settle(460);
-    Capture("store-from-menu");
-    KeyTap(PhysicalKey.Escape);
-    Until(() => Director.CurrentOsuMode == OsuMode.MainMenu && !Director.IsTransitioning, "leave Store");
     var menu = Director.CurrentMode;
-    Settle(1600);
-    Click(565, 280);
     KeyTap(PhysicalKey.Escape);
     Until(() => Director.CurrentMode != menu && !Director.IsTransitioning, "Escape returns to the logo");
     Check(Director.CurrentOsuMode == OsuMode.MainMenu, "still on main menu");

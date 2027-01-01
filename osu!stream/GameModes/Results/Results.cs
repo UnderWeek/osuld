@@ -58,6 +58,45 @@ namespace osum.GameModes.Results
         private float avg;
         private float offset;
 
+        private static pSprite DifficultyGraphic()
+        {
+#if MODERN
+            // A standard chart has a named difficulty, not a stream mode.
+            // Keep the mapper's actual name on replays and local scores.
+            if (Player.Beatmap.IsStandard)
+            {
+                string version = Player.Beatmap.Entry.Version;
+                if (string.IsNullOrWhiteSpace(version)) version = "osu!standard";
+                const float width = 180;
+                var difficulty = new pText(version, 27, new Vector2(18, 67), .95f, true, Color4.SkyBlue)
+                {
+                    Field = FieldTypes.StandardSnapRight,
+                    Origin = OriginTypes.CentreRight,
+                    TextShadow = true,
+                    TextAlignment = Graphics.Renderers.TextAlignment.LeftFixed,
+                    TextBounds = new Vector2(width * GameBase.InputToFixedWidthAlign, 0)
+                };
+                difficulty.Fit(width, 37);
+                return difficulty;
+            }
+#endif
+            pTexture modeTex;
+            switch (Player.Difficulty)
+            {
+                case Difficulty.Easy:
+                    modeTex = TextureManager.Load(OsuTexture.songselect_mode_easy);
+                    break;
+                case Difficulty.Expert:
+                    modeTex = TextureManager.Load(OsuTexture.songselect_mode_expert);
+                    break;
+                default:
+                    modeTex = TextureManager.Load(OsuTexture.songselect_mode_stream);
+                    break;
+            }
+
+            return new pSprite(modeTex, FieldTypes.StandardSnapRight, OriginTypes.TopRight, ClockTypes.Mode, new Vector2(5, 7), 0.45f, true, Color4.White) { ScaleScalar = 0.5f };
+        }
+
         public override void Initialize()
         {
             background =
@@ -103,21 +142,7 @@ namespace osum.GameModes.Results
             }
 #endif
 
-            pTexture modeTex;
-            switch (Player.Difficulty)
-            {
-                case Difficulty.Easy:
-                    modeTex = TextureManager.Load(OsuTexture.songselect_mode_easy);
-                    break;
-                case Difficulty.Expert:
-                    modeTex = TextureManager.Load(OsuTexture.songselect_mode_expert);
-                    break;
-                default:
-                    modeTex = TextureManager.Load(OsuTexture.songselect_mode_stream);
-                    break;
-            }
-
-            modeGraphic = new pSprite(modeTex, FieldTypes.StandardSnapRight, OriginTypes.TopRight, ClockTypes.Mode, new Vector2(5, 7), 0.45f, true, Color4.White) { ScaleScalar = 0.5f };
+            modeGraphic = DifficultyGraphic();
             layer1.Add(modeGraphic);
 
             rankGraphic = new pSprite(RankableScore.RankingTexture, FieldTypes.StandardSnapBottomRight, OriginTypes.Centre, ClockTypes.Mode, new Vector2(120, 180), 0.46f, true, Color4.White) { Alpha = 0 };
@@ -368,7 +393,12 @@ namespace osum.GameModes.Results
             {
                 if (!string.IsNullOrEmpty(RankableScore.Username))
                 {
-                    pText playerName = new pText("Played by " + RankableScore.Username, 30, new Vector2(10, 10), 0.5f, true, new Color4(255, 234, 0, 255))
+#if MODERN
+                    string by = Osuld.SongLibrary.T("Played by ", "Игрок — ");
+#else
+                    string by = "Played by ";
+#endif
+                    pText playerName = new pText(by + RankableScore.Username, 30, new Vector2(10, 10), 0.5f, true, new Color4(255, 234, 0, 255))
                     {
                         TextShadow = true,
                         Field = FieldTypes.StandardSnapBottomRight,

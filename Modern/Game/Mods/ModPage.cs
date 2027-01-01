@@ -21,6 +21,7 @@ namespace osum.GameModes.SongSelect;
 internal sealed class ModPage : SpriteManager
 {
     private readonly Action close;
+    private readonly pTexture header = LocalisedSkin.Header(T("Select your mods!", "Выбор модов"));
     private readonly List<(PlayMods Mod, ModMedallion Button, pText Name)> buttons = new();
     private pText summary, multiplier, hint;
     private Vector2 layoutSize;
@@ -28,23 +29,23 @@ internal sealed class ModPage : SpriteManager
     private readonly record struct Choice(PlayMods Mod, string Name, string Key, string Help);
     private readonly Choice[] choices =
     [
-        new(EZ, "Easy", "Q", T("Larger circles, gentler timing and two extra lives.", "Крупнее круги, мягче тайминги и две дополнительные жизни.")),
-        new(NF, "No Fail", "W", T("Keep playing even when your health runs out.", "Можно доиграть даже с нулевым здоровьем.")),
-        new(HT, "Half Time", "E", T("Play at 75% speed without changing pitch.", "Скорость 75% с сохранением высоты звука.")),
-        new(HR, "Hard Rock", "A", T("Flip the map vertically and tighten the timing.", "Карта по вертикали перевёрнута, круги меньше, тайминги строже.")),
-        new(SD, "Sudden Death", "S", T("A combo break ends the play.", "Потеря комбо завершает попытку.")),
-        new(PF, "Perfect", "⇧S", T("Restart automatically on anything less than a perfect hit.", "Автоповтор при любой оценке ниже 300 или потере комбо.")),
-        new(DT, "Double Time", "D", T("Play at 150% speed without changing pitch.", "Скорость 150% с сохранением высоты звука.")),
-        new(NC, "Nightcore", "⇧D", T("Faster playback with raised pitch and a drum beat.", "Скорость 150%, выше тон и добавлены ударные.")),
-        new(HD, "Hidden", "F", T("Notes disappear before the hit. Remember their timing.", "Круги исчезают до удара. Запоминай ритм.")),
-        new(FL, "Flashlight", "G", T("See around the cursor. The light shrinks at 100 and 200 combo.", "Обзор вокруг курсора сужается при комбо 100 и 200.")),
-        new(RX, "Relax", "Z", T("Aim and follow sliders. The game taps for you.", "Наводи курсор и веди слайдеры. Игра нажимает за тебя.")),
-        new(AP, "Autopilot", "X", T("Tap and hold to the rhythm. The cursor moves for you.", "Нажимай и удерживай в ритм. Курсор движется сам.")),
-        new(SO, "Spun Out", "C", T("Complete spinners automatically.", "Спиннеры вращаются автоматически.")),
-        new(AT, "Auto", "V", T("Watch the game play this difficulty.", "Посмотри автоматическое прохождение.")),
-        new(CM, "Cinema", "⇧V", T("Watch the background with music and hitsounds only.", "Только фон карты, музыка и звуки попаданий.")),
-        new(V2, "ScoreV2", "B", T("Score up to one million plus spinner bonuses before mods.", "До миллиона очков и бонусы спиннеров до множителя.")),
-        new(TP, "Target Practice", "T", T("Hit the target centres to the beat until you miss.", "Попадай в центр мишеней в ритм до первого промаха."))
+        new(EZ, T("Easy", "Лёгкий"), "Q", T("Larger circles, gentler timing and two extra lives.", "Круги крупнее, на удар больше времени. Две дополнительные жизни.")),
+        new(NF, T("No Fail", "Без проигрыша"), "W", T("Keep playing even when your health runs out.", "Можно доиграть даже с нулевым здоровьем.")),
+        new(HT, T("Half Time", "Замедление"), "E", T("Play at 75% speed without changing pitch.", "Скорость 75% с сохранением высоты звука.")),
+        new(HR, T("Hard Rock", "Хард-рок"), "A", T("Flip the map vertically and tighten the timing.", "Карта перевёрнута по вертикали. Круги меньше, а время на удар короче.")),
+        new(SD, T("Sudden Death", "Без ошибок"), "S", T("A combo break ends the play.", "Потеря комбо завершает попытку.")),
+        new(PF, T("Perfect", "Идеально"), "⇧S", T("Restart automatically on anything less than a perfect hit.", "Автоповтор при любой оценке ниже 300 или потере комбо.")),
+        new(DT, T("Double Time", "Ускорение"), "D", T("Play at 150% speed without changing pitch.", "Скорость 150% с сохранением высоты звука.")),
+        new(NC, T("Nightcore", "Найткор"), "⇧D", T("Faster playback with raised pitch and a drum beat.", "Скорость 150%, выше тон и добавлены ударные.")),
+        new(HD, T("Hidden", "Скрытие"), "F", T("Notes disappear before the hit. Remember their timing.", "Круги исчезают до удара. Запоминай ритм.")),
+        new(FL, T("Flashlight", "Фонарик"), "G", T("See around the cursor. The light shrinks at 100 and 200 combo.", "Обзор вокруг курсора сужается при комбо 100 и 200.")),
+        new(RX, T("Relax", "Автонажатия"), "Z", T("Aim and follow sliders. The game taps for you.", "Наводи курсор и веди слайдеры. Игра нажимает за тебя.")),
+        new(AP, T("Autopilot", "Автопилот"), "X", T("Tap and hold to the rhythm. The cursor moves for you.", "Нажимай и удерживай в ритм. Курсор движется сам.")),
+        new(SO, T("Spun Out", "Автоспин"), "C", T("Complete spinners automatically.", "Спиннеры вращаются автоматически.")),
+        new(AT, T("Auto", "Автоигра"), "V", T("Watch the game play this difficulty.", "Посмотри автоматическое прохождение.")),
+        new(CM, T("Cinema", "Кино"), "⇧V", T("Watch the background with music and hitsounds only.", "Только фон карты, музыка и звуки попаданий.")),
+        new(V2, T("ScoreV2", "Счёт v2"), "B", T("Score up to one million plus spinner bonuses before mods.", "До миллиона очков и бонусы спиннеров до множителя.")),
+        new(TP, T("Target Practice", "Мишени"), "T", T("Hit the target centres to the beat until you miss.", "Попадай в центр мишеней в ритм до первого промаха."))
     ];
 
     internal ModPage(Action close)
@@ -106,6 +107,12 @@ internal sealed class ModPage : SpriteManager
         return result;
     }
 
+    public override void Dispose(bool disposing)
+    {
+        if (disposing) header.Dispose();
+        base.Dispose(disposing);
+    }
+
     internal void Layout()
     {
         if (layoutSize == GameBase.BaseSize) return;
@@ -120,7 +127,7 @@ internal sealed class ModPage : SpriteManager
 
         Add(new pSprite(TextureManager.Load(OsuTexture.songselect_background), FieldTypes.StandardSnapCentre,
             OriginTypes.Centre, ClockTypes.Mode, Vector2.Zero, 0, true, new Color4(65, 65, 65, 255)));
-        Add(new pSprite(TextureManager.Load(OsuTexture.options_header), Vector2.Zero) { DrawDepth = .3f });
+        Add(new pSprite(header, Vector2.Zero) { DrawDepth = .3f });
         Add(new BackButton((_, _) => close(), false));
 
         var headings = new[] { T("Easier", "Проще"), T("Harder", "Сложнее"), T("Special", "Особые") };

@@ -1,7 +1,9 @@
 ﻿using System;
 using OpenTK;
 using OpenTK.Graphics;
+#if !MODERN
 using osum.GameModes.Store;
+#endif
 using osum.Graphics;
 using osum.Graphics.Sprites;
 using osum.Helpers;
@@ -16,7 +18,12 @@ namespace osum.GameModes.MainMenu
 
         public NewsButton()
         {
-            newsButton = new pSprite(TextureManager.Load(OsuTexture.news_button), FieldTypes.StandardSnapBottomLeft, OriginTypes.BottomLeft, ClockTypes.Mode, Vector2.Zero, 0.8f, true, Color4.White);
+#if MODERN
+            pTexture newsTexture = MainMenuArt.News();
+#else
+            pTexture newsTexture = TextureManager.Load(OsuTexture.news_button);
+#endif
+            newsButton = new pSprite(newsTexture, FieldTypes.StandardSnapBottomLeft, OriginTypes.BottomLeft, ClockTypes.Mode, Vector2.Zero, 0.8f, true, Color4.White);
             newsButton.OnClick += newsButton_OnClick;
             Add(newsButton);
 
@@ -48,7 +55,11 @@ namespace osum.GameModes.MainMenu
         {
             HasNews = false;
 
+#if MODERN
+            GameBase.Instance.ShowWebView(@"https://news.osustream.com/", MainMenuArt.NewsTitle);
+#else
             GameBase.Instance.ShowWebView(@"https://news.osustream.com/", "News");
+#endif
 
             GameBase.Config.SetValue("NewsLastRead", GameBase.Config.GetValue("NewsLastRetrieved", string.Empty));
             GameBase.Config.SaveConfig();
@@ -66,6 +77,7 @@ namespace osum.GameModes.MainMenu
             }
         }
 
+#if !MODERN
         private void newsCheck_onFinish(string _result, Exception e)
         {
             if (e == null)
@@ -102,5 +114,6 @@ namespace osum.GameModes.MainMenu
                 }
             }
         }
+#endif
     }
 }

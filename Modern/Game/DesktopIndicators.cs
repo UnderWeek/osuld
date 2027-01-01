@@ -86,6 +86,7 @@ internal sealed class DesktopIndicators
             bool detailed = visible && Settings.ShowFrameTime;
             frames.Alpha = fps.Alpha = visible ? 1 : 0;
             interval.Alpha = ms.Alpha = detailed ? 1 : 0;
+            if (detailed) ms.Text = SongLibrary.T("ms", "мс");
             if (!visible) { backing.Alpha = 0; return; }
 
             int value = Math.Clamp((int)Math.Round(rate), 1, 9999);
@@ -95,19 +96,15 @@ internal sealed class DesktopIndicators
             bool automaticPicker = corner == CounterPosition.Automatic && Director.CurrentMode is SongSelectMode;
             bool list = automaticPicker && Director.CurrentMode is SongSelectMode { Browsing: true };
             bool mods = automaticPicker && Director.CurrentMode is SongSelectMode { ModsOpen: true };
-            // The original banner has a gap between the two captions. Use
-            // it when a narrow window leaves too little room on the right.
-            float maxWidth = detailed ? 141 : 80;
-            bool inGap = mods || list && GameBase.BaseSize.X - maxWidth * scale < 644;
-            if (inGap) scale = Math.Min(scale, (mods ? 122 : 156) / maxWidth);
+            // The localised song and mod banners both leave their right
+            // edge clear. Keep the counter out of the translated title.
             float width = (digitEdge + (detailed ? 91 : 30)) * scale, height = 21 * scale;
             bool left = corner is CounterPosition.TopLeft or CounterPosition.BottomLeft;
             bool top = corner is CounterPosition.TopLeft or CounterPosition.TopRight;
             float x = left ? 6 : GameBase.BaseSize.X - width - 6;
             float y = top ? 6 : GameBase.BaseSize.Y - height - 7;
-            if (automaticPicker) y = list ? 4 : 68;
+            if (automaticPicker) y = list || mods ? 4 : 68;
             if (corner == CounterPosition.Automatic && Director.CurrentMode is Options) y = 60;
-            if (inGap) { x = (mods ? 338 : 388) - width / 2; y = 22 - height / 2; }
             Place(backing, new Vector2(x, y), width, height, .9f);
 
             float middle = y + height / 2;

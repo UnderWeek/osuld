@@ -86,6 +86,39 @@ internal static class FooterLayoutTests
         if (Math.Abs(modsY - (rankingY + autoY) / 2) > 1)
             throw new InvalidOperationException($"Misaligned icons: {modsY:F2}, {rankingY:F2}, {autoY:F2}");
 
+        Console.WriteLine($"Footer {frame.Width}x{frame.Height} slope {slope:F5} steps {left:F3} / {right:F3} px max {worst:F3} px");
+        if (Math.Abs(slope + .0237) > .001 || Math.Max(left, right) > .65 || worst > 1)
+            throw new InvalidOperationException("The footer has a visible seam.");
+
+        if (Osuld.GameHost.Language.TwoLetterISOLanguageName == "ru")
+        {
+            // System Cyrillic glyphs vary. Check the word footprint, the
+            // gap to each ring and the lower margin instead of Latin stems.
+            void CheckWord(string word, double icon, int length)
+            {
+                int startX = (int)Math.Round(icon - length * density);
+                int endX = (int)Math.Round(icon - 18 * density);
+                int first = endX, last = startX, minY = bottom, maxY = 0;
+                for (int x = startX; x <= endX; x++)
+                    for (int y = (int)(bottom - 58 * density); y < bottom; y++)
+                        if (frame.GetPixel(x, y) is { Red: > 200, Green: > 200, Blue: > 200 })
+                        {
+                            first = Math.Min(x, first);
+                            last = Math.Max(x, last);
+                            minY = Math.Min(y, minY);
+                            maxY = Math.Max(y, maxY);
+                        }
+                if (last - first < (length - 35) * density * .74 || maxY - minY < 24 * density ||
+                    icon - last < 20 * density || maxY >= bottom - 1)
+                    throw new InvalidOperationException($"Clipped or missing footer word {word} at {frame.Width}×{frame.Height}.");
+            }
+
+            CheckWord("Моды", modsX, 118);
+            CheckWord("Рейтинг", area.Right - 258 * density, 164);
+            CheckWord("Автоигра", area.Right - 34 * density, 178);
+            return;
+        }
+
         // The two labels share an 'o'. Compare its top and baseline relative
         // to the sloping edge, then check the ascenders of 'd' and 'k'.
         (double Top, double Bottom) Letter(double centre)
@@ -130,9 +163,5 @@ internal static class FooterLayoutTests
         int od = Gap(modsX - 60.5 * density), op = Gap(area.Right - 120.5 * density);
         if (od < 1.3 * density || Math.Abs(od - op) > 1 + .25 * density)
             throw new InvalidOperationException($"Footer letter spacing: od {od}px, op {op}px.");
-
-        Console.WriteLine($"Footer {frame.Width}x{frame.Height} slope {slope:F5} steps {left:F3} / {right:F3} px max {worst:F3} px");
-        if (Math.Abs(slope + .0237) > .001 || Math.Max(left, right) > .65 || worst > 1)
-            throw new InvalidOperationException("The footer has a visible seam.");
     }
 }

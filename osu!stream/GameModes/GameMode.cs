@@ -11,13 +11,20 @@ namespace osum.GameModes
         SongSelect,
         Play,
         Results,
+#if MODERN
+        InitialSetup,
+        Options,
+#else
         Store,
         Options,
         Tutorial,
+#endif
         Credits,
         PositioningTest,
         Empty,
+#if !MODERN
         VideoPreview,
+#endif
         PlayTest
     }
 

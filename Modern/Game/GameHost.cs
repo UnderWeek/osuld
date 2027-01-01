@@ -53,7 +53,6 @@ internal sealed class GameHost : GameBase
         Environment.GetFolderPath(Mobile ? Environment.SpecialFolder.LocalApplicationData : Environment.SpecialFolder.UserProfile),
         Mobile ? "osuld" : ".osuld")).FullName;
     public override string PathConfig => Root + Path.DirectorySeparatorChar;
-    private static CultureInfo systemLanguage;
     internal static CultureInfo Language { get; private set; } = CultureInfo.CurrentUICulture;
     internal static DesktopSettings Controls { get; private set; }
     internal readonly Controls Input = new();
@@ -62,21 +61,21 @@ internal sealed class GameHost : GameBase
     {
         IsHandheld = Mobile;
         Controls = new DesktopSettings(Config);
-        systemLanguage = Language = CultureInfo.CurrentUICulture;
-        string language = Config.GetValue("language", "");
-        if (!Mobile && !string.IsNullOrWhiteSpace(language))
-        {
-            try { Language = CultureInfo.GetCultureInfo(language); }
-            catch (CultureNotFoundException) { /* Fall back to the system language. */ }
-        }
+        Language = SupportedLanguage(Config.GetValue("language", ""));
         Mapper = Config.GetValue("MapperMode", false);
     }
     public override void Run() => Initialize();
 
+    private static CultureInfo SupportedLanguage(string language)
+    {
+        if (string.IsNullOrWhiteSpace(language)) language = CultureInfo.CurrentUICulture.TwoLetterISOLanguageName;
+        return CultureInfo.GetCultureInfo(language.Split('-', '_')[0].Equals("ru", StringComparison.OrdinalIgnoreCase) ? "ru" : "en");
+    }
+
     internal static void ChangeLanguage(string language)
     {
-        Language = language == "" ? systemLanguage : CultureInfo.GetCultureInfo(language);
-        Config.SetValue("language", language);
+        Language = SupportedLanguage(language);
+        Config.SetValue("language", Language.Name);
         Config.SaveConfig();
         osum.Localisation.LocalisationManager.Reload();
     }
@@ -108,7 +107,7 @@ internal sealed class GameHost : GameBase
         NativeSize = size;
         SetupScreen();
         if (Director.CurrentMode is osum.GameModes.Options.Options options) options.Resize(oldWidth);
-        if (Director.CurrentMode is osum.GameModes.Store.StoreMode store) store.Resize();
+        if (Director.CurrentMode is InitialSetup setup) setup.Resize();
         if (Director.CurrentMode is osum.GameModes.SongSelect.SongSelectMode picker) picker.Resize();
     }
 

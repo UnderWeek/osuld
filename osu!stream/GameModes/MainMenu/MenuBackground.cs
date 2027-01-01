@@ -3,7 +3,9 @@ using System.Collections.Generic;
 using OpenTK;
 using OpenTK.Graphics;
 using osum.Audio;
+#if !MODERN
 using osum.GameModes.Store;
+#endif
 using osum.Graphics;
 using osum.Graphics.Primitives;
 using osum.Graphics.Sprites;
@@ -150,6 +152,12 @@ namespace osum.GameModes.MainMenu
 
             ScaleScalar = 1.4f;
 
+#if MODERN
+            AddLabel(MainMenuArt.Account(), new Vector2(-66, 3), 372);
+            AddLabel(MainMenuArt.Play(), new Vector2(-48, 23.5f), 246);
+            AddLabel(MainMenuArt.Multiplayer(), new Vector2(-43, 48), 292);
+            AddLabel(MainMenuArt.Options(), new Vector2(-44, 74), 418);
+#else
             pSprite text = new pSprite(TextureManager.Load(OsuTexture.menu_tutorial), new Vector2(-66, 3));
             text.Field = FieldTypes.StandardSnapCentre;
             text.Origin = OriginTypes.Centre;
@@ -199,7 +207,28 @@ namespace osum.GameModes.MainMenu
             text.Alpha = 0;
             Add(text);
             textSprites.Add(text);
+#endif
         }
+
+#if MODERN
+        private void AddLabel(pTexture texture, Vector2 centre, float originalWidth)
+        {
+            // The four original labels have a common right edge. Offset
+            // wider translations in the rotated menu's local coordinates.
+            float shift = (originalWidth - texture.Width) * GameBase.SpriteToBaseRatio / (2 * scale_offset);
+            centre += new Vector2(MathF.Cos(rotation_offset), -MathF.Sin(rotation_offset)) * shift;
+            var text = new pSprite(texture, centre)
+            {
+                Field = FieldTypes.StandardSnapCentre,
+                Origin = OriginTypes.Centre,
+                Rotation = -rotation_offset,
+                ScaleScalar = 1 / scale_offset,
+                Alpha = 0
+            };
+            Add(text);
+            textSprites.Add(text);
+        }
+#endif
 
         private readonly List<pSprite> textSprites = new List<pSprite>();
 
@@ -239,17 +268,29 @@ namespace osum.GameModes.MainMenu
             d.Colour = Color4.White;
             d.FadeColour((Color4)d.Tag, 600);
 
+#if MODERN
+            if (sender == yellow || sender == blue)
+            {
+                AudioEngine.PlaySample(OsuSamples.MenuHit);
+                MainMenuArt.ShowComingSoon(sender == yellow);
+                return;
+            }
+#endif
+
             ScaleTo(1.3f, 600);
             MoveTo(new Vector2(-75, 14), 600);
 
             AudioEngine.PlaySample(OsuSamples.MenuHit);
 
+#if !MODERN
             if (sender == yellow)
                 Director.ChangeMode(OsuMode.Tutorial);
-            else if (sender == orange)
-                Director.ChangeMode(OsuMode.SongSelect);
             else if (sender == blue)
                 Director.ChangeMode(OsuMode.Store);
+            else
+#endif
+            if (sender == orange)
+                Director.ChangeMode(OsuMode.SongSelect);
             else if (sender == pink)
             {
                 Director.ChangeMode(OsuMode.Options);
@@ -281,11 +322,20 @@ namespace osum.GameModes.MainMenu
             awesomeStartTime = Clock.ModeTime;
             awesomeTransformation = new TransformationBounce(Clock.ModeTime, Clock.ModeTime + duration / 3, 1, 0.6f, 6);
 
+#if MODERN
+            // Keep the original coloured stripes behind the closed logo.
+            var unavailable = new Color4(100, 103, 111, 255);
+            yellow.Tag = blue.Tag = unavailable;
+            yellow.FadeColour(unavailable, 350);
+            blue.FadeColour(unavailable, 350);
+#else
             UpdateStoreNotify();
+#endif
 
             textSprites?.ForEach(s => s.FadeIn(500));
         }
 
+#if !MODERN
         internal static void UpdateStoreNotify()
         {
             MenuBackground mb = Instance;
@@ -295,11 +345,14 @@ namespace osum.GameModes.MainMenu
             if (StoreMode.HasNewStoreItems)
                 mb.storeNew.Bypass = false;
         }
+#endif
 
         private bool first = true;
         private readonly pQuad rectBorder;
         private readonly pQuad rect;
+#if !MODERN
         private readonly pSprite storeNew;
+#endif
 
         public override void Update()
         {

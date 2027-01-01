@@ -7,7 +7,9 @@ using osum.GameModes.Options;
 using osum.GameModes.Play;
 using osum.GameModes.Results;
 using osum.GameModes.SongSelect;
+#if !MODERN
 using osum.GameModes.Store;
+#endif
 using osum.Graphics;
 using osum.Graphics.Sprites;
 using osum.Helpers;
@@ -205,7 +207,20 @@ namespace osum
                     break;
 #endif
                 case OsuMode.Play:
+#if MODERN
+                    mode = new Player();
+                    break;
+                case OsuMode.InitialSetup:
+                    mode = new Osuld.InitialSetup();
+                    break;
+#else
                     mode = CurrentOsuMode == OsuMode.VideoPreview ? new PreviewPlayer() : new Player();
+                    break;
+                case OsuMode.VideoPreview:
+                    mode = new VideoPreview();
+                    break;
+                case OsuMode.Tutorial:
+                    mode = new Tutorial();
                     break;
                 case OsuMode.Store:
 #if iOS
@@ -214,17 +229,12 @@ namespace osum
                     mode = new StoreMode();
 #endif
                     break;
+#endif
                 case OsuMode.Options:
                     mode = new Options();
                     break;
-                case OsuMode.Tutorial:
-                    mode = new Tutorial();
-                    break;
                 case OsuMode.Credits:
                     mode = new Credits();
-                    break;
-                case OsuMode.VideoPreview:
-                    mode = new VideoPreview();
                     break;
                 case OsuMode.Empty:
                     mode = new Empty();

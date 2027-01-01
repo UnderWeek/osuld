@@ -421,8 +421,9 @@ namespace osum
 
             Director.ChangeMode(OsuMode.Results, null);
 #else
-            //Load the main menu initially.
-#if MONO && DEBUG
+#if MODERN
+            Director.ChangeMode(Osuld.InitialSetup.Required ? OsuMode.InitialSetup : OsuMode.MainMenu, null);
+#elif MONO && DEBUG
             if (Director.PendingOsuMode == OsuMode.Unknown)
                 Director.ChangeMode(startupMode != OsuMode.Unknown ? startupMode : OsuMode.MainMenu, null);
 #else

@@ -17,9 +17,10 @@ internal static class SongLibrary
 {
     internal static readonly string Local = OperatingSystem.IsIOS()
         ? Directory.CreateDirectory(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "Songs")).FullName
-        : GameHost.Root;
+        : Path.TrimEndingDirectorySeparator(GameHost.Root);
     internal static readonly string Cache = Path.Combine(GameHost.Root, "cache");
     internal static MapSource Active { get; private set; }
+    internal static string ActivePath { get; private set; }
     internal static IReadOnlyList<Song> Songs { get; private set; } = Array.Empty<Song>();
     internal static int Revision { get; private set; }
     internal static bool Busy => scan != null;
@@ -37,18 +38,21 @@ internal static class SongLibrary
     };
 
     internal static string PathFor(MapSource kind) =>
-        kind == MapSource.Local ? Local : GameBase.Config.GetValue("Path" + kind, "");
+        GameBase.Config.GetOptional("Path" + kind, kind == MapSource.Local ? Local : "");
 
     internal static void Initialize()
     {
         exiting = false;
+        if (GameHost.Mobile) MobileFolders.CleanSnapshots();
         Active = (MapSource)Math.Clamp(GameBase.Config.GetValue("MapSource", 0), 0, 2);
         _ = Restore();
     }
 
     private static async Task Restore()
     {
-        if (await Refresh() || exiting || Busy || Revision != 0 || Active == MapSource.Local) return;
+        var saved = PathFor(Active);
+        if (await Select(Active, saved, remember: false) || exiting || Busy || Revision != 0 ||
+            Active == MapSource.Local && saved == Local) return;
         // A disconnected disk or locked Realm shouldn't leave an empty picker.
         // Preserve the saved choice so the next launch can reconnect to it.
         await Select(MapSource.Local, Local, remember: false);
@@ -60,7 +64,8 @@ internal static class SongLibrary
         scan?.Cancel();
     }
 
-    internal static Task<bool> Refresh() => Select(Active, PathFor(Active), remember: false);
+    internal static Task<bool> Refresh(CancellationToken token = default) =>
+        Select(Active, ActivePath ?? PathFor(Active), token, remember: false);
 
     internal static async Task<bool> Select(MapSource source, string root, CancellationToken cancellation = default,
                                              bool remember = true)
@@ -70,43 +75,59 @@ internal static class SongLibrary
         scan = operation;
         try
         {
-            if (source == MapSource.Local) root = Local;
-            if (string.IsNullOrWhiteSpace(root)) throw new DirectoryNotFoundException();
-
             var token = operation.Token;
+            token.ThrowIfCancellationRequested();
+            if (string.IsNullOrWhiteSpace(root) || !Path.IsPathFullyQualified(root) || root.IndexOfAny(['\n', '\r']) >= 0)
+                throw new DirectoryNotFoundException();
+            root = Path.TrimEndingDirectorySeparator(Path.GetFullPath(root));
+            if (source != MapSource.Lazer && await Task.Run(() =>
+                    File.Exists(Path.Combine(root, "client.realm")) && Directory.Exists(Path.Combine(root, "files")), token))
+            {
+                if (!token.IsCancellationRequested)
+                    GameBase.Notify(T("This is an osu!lazer data folder. Choose osu!lazer as the source.",
+                                      "Это папка данных osu!lazer. Выберите источник osu!lazer."));
+                return false;
+            }
+            token.ThrowIfCancellationRequested();
             var entries = await MapIndex.ScanAsync(source, root, Cache, token);
             bool easy = GameBase.Config.GetValue("EasyMode", false);
-            var songs = await Task.Run(() => Collect(source, entries, easy, token), token);
+            var songs = await Task.Run(() => Collect(source, root, entries, easy, token), token);
             token.ThrowIfCancellationRequested();
 
             if (songs.Count == 0)
             {
-                GameBase.Notify(T("No osu!standard songs with audio in this folder.",
-                    "В папке нет карт osu!standard с аудиофайлами."));
+                GameBase.Notify(source == MapSource.Stable
+                    ? T("No osu!standard beatmaps with audio found. Choose osu!stable or its Songs folder.",
+                        "Нет карт osu!standard со звуком. Выберите папку osu!stable или Songs.")
+                    : T("No playable maps found. Choose a folder with beatmaps and audio.",
+                        "Нет доступных карт. Выберите папку с картами и звуком."));
                 return false;
             }
 
             Active = source;
+            ActivePath = root;
             Songs = songs;
             Revision++;
             if (remember)
             {
                 GameBase.Config.SetValue("MapSource", (int)source);
-                if (source != MapSource.Local) GameBase.Config.SetValue("Path" + source, root);
+                GameBase.Config.SetValue("Path" + source, root);
                 GameBase.Config.SaveConfig();
+                if (GameHost.Mobile) MobileFolders.CleanSnapshots();
             }
             return true;
         }
         catch (OperationCanceledException) { return false; }
         catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException
-                                  or ArgumentException or NotSupportedException or DllNotFoundException)
+                                  or ArgumentException or NotSupportedException or DllNotFoundException
+                                  or System.Security.SecurityException)
         {
             if (!operation.IsCancellationRequested)
                 GameBase.Notify(source == MapSource.Lazer
-                    ? T("Close osu!lazer and choose its data folder with client.realm and files in Store.",
-                        "Закройте osu!lazer. В Store выберите папку с client.realm и files.")
-                    : T("Can't read this folder. Choose a different folder in Store.",
-                        "Не удалось открыть папку. Выберите другую папку в Store."));
+                    ? T("Close osu!lazer and choose the data folder containing client.realm and files.",
+                        "Закройте osu!lazer и выберите папку данных с client.realm и files.")
+                    : T("Can't read this folder. Check access or choose another folder.",
+                        "Не удалось прочитать папку. Проверьте права доступа или выберите другую."));
             return false;
         }
         finally
@@ -115,7 +136,7 @@ internal static class SongLibrary
         }
     }
 
-    private static List<Song> Collect(MapSource source, IReadOnlyList<MapEntry> entries, bool easy, CancellationToken token)
+    private static List<Song> Collect(MapSource source, string root, IReadOnlyList<MapEntry> entries, bool easy, CancellationToken token)
     {
         var result = new List<Song>();
         if (source == MapSource.Local)
@@ -123,12 +144,17 @@ internal static class SongLibrary
             var classic = new List<Beatmap>();
             try
             {
-                foreach (var path in Assets.BundledMaps().Concat(Directory.EnumerateFiles(Local, "*.osf2")))
+                void AddPack(string path)
                 {
                     token.ThrowIfCancellationRequested();
                     var map = new Beatmap(path);
                     if (map.Package != null) classic.Add(map);
                 }
+                foreach (var path in Directory.EnumerateFiles(root, "*.osf2")) AddPack(path);
+                // Bundled tracks make the default usable on first launch, but
+                // they must not disguise an empty or incorrect custom folder.
+                if (root != Local && classic.Count == 0 && entries.Count == 0) return result;
+                foreach (var path in Assets.BundledMaps()) AddPack(path);
                 classic.Sort(new BeatmapPackComparer());
                 foreach (var map in classic) result.Add(new Song(map));
             }

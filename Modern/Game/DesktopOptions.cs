@@ -1,9 +1,13 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
+using System.Threading;
+using System.Threading.Tasks;
 using Avalonia.Input;
 using OpenTK;
 using OpenTK.Graphics;
 using Osuld;
+using Osuld.Library;
 using osum.Audio;
 using osum.GameModes.Play;
 using osum.Graphics;
@@ -17,7 +21,7 @@ namespace osum.GameModes.Options;
 
 public partial class Options
 {
-    private static bool showKeyboard, returnToPicker;
+    private static bool showKeyboard, showLibrary, returnToPicker;
     private static DesktopSettings Controls => GameHost.Controls;
     private readonly Dictionary<PlayAction, pButton> bindingButtons = new();
     private PlayAction? listening;
@@ -38,7 +42,20 @@ public partial class Options
 
     internal static void OpenDesktop()
     {
-        showKeyboard = true;
+        showKeyboard = !GameHost.Mobile;
+        showLibrary = false;
+        OpenSettings();
+    }
+
+    internal static void OpenLibrary()
+    {
+        showKeyboard = false;
+        showLibrary = true;
+        OpenSettings();
+    }
+
+    private static void OpenSettings()
+    {
         returnToPicker = Director.CurrentOsuMode == OsuMode.SongSelect;
         Player.Beatmap = null;
         Director.ChangeMode(OsuMode.Options);
@@ -46,6 +63,7 @@ public partial class Options
 
     internal void GoBack()
     {
+        if (libraryRequest != null) { libraryRequest.Cancel(); return; }
         if (listening.HasValue) { CancelBinding(); return; }
         Director.ChangeMode(returnToPicker ? OsuMode.SongSelect : OsuMode.MainMenu);
         returnToPicker = false;
@@ -74,6 +92,125 @@ public partial class Options
         smd.Add(line);
     }
 
+    private CancellationTokenSource libraryRequest;
+    private readonly Dictionary<MapSource, pButton> sourceButtons = new();
+    private readonly HashSet<MapSource> chooseAgain = new();
+    private pText location;
+    private int libraryRevision;
+
+    private static void StyleCell(pButton button, float width, bool selected)
+    {
+        var plate = button.s_BackingPlate;
+        plate.Texture = TextureManager.Load(selected ? OsuTexture.notification_button_yes : OsuTexture.notification_button_ok);
+        plate.Scale = new Vector2(width / (plate.TextureWidth * GameBase.SpriteToBaseRatio), .87f);
+        button.Colour = Color4.White;
+    }
+
+    private pButton Cell(float y, float offset, float width, string label, Action click)
+    {
+        var button = new pButton(label, new Vector2(GameBase.BaseSize.X / 2 + offset, y),
+            new Vector2(width, 45), Color4.White, (_, _) => click());
+        StyleCell(button, width, false);
+        button.s_Text.Fit(width - 22, 32);
+        smd.Add(button);
+        return button;
+    }
+
+    private int AddGeneral(int y)
+    {
+        if (Director.LastOsuMode == OsuMode.MainMenu) ScrollPosition = 0;
+        Heading(y, T("Language", "Язык"));
+        void Language(string name, string code, float offset)
+        {
+            bool current = GameHost.Language.Name == code;
+            var button = Cell(y + 76, offset, 164, name, () =>
+            {
+                if (current || libraryRequest != null) return;
+                GameHost.ChangeLanguage(code);
+                Director.ChangeMode(OsuMode.Options);
+            });
+            StyleCell(button, 164, current);
+        }
+        Language("English", "en", -85);
+        Language("Русский", "ru", 85);
+
+        y += 135;
+        if (showLibrary)
+        {
+            ScrollPosition = 70 - y;
+            showLibrary = false;
+        }
+        Heading(y, T("Beatmaps", "Карты"));
+        foreach (var source in Enum.GetValues<MapSource>())
+        {
+            string label = source == MapSource.Local ? T("Local", "Локальные") : Label(source);
+            sourceButtons[source] = Cell(y + 76, ((int)source - 1) * 170, 164, label,
+                () => RunLibrary(token => UseSource(source, false, token)));
+        }
+        location = new pText("", 19, new Vector2(0, y + 124), 1, true, Color4.LightGray)
+        {
+            Field = FieldTypes.StandardSnapTopCentre, Origin = OriginTypes.Centre, TextShadow = true,
+            TextAlignment = osum.Graphics.Renderers.TextAlignment.Path, TextBounds = new Vector2(540, 0)
+        };
+        location.Fit(540, 30);
+        smd.Add(location);
+        Button(y + 172, GameHost.Mobile ? T("Copy folder", "Копировать папку") : T("Choose folder", "Выбрать папку"),
+            () => RunLibrary(token => UseSource(Active, true, token)));
+        Cell(y + 232, -87, 168, T("Refresh", "Обновить"), () => RunLibrary(SongLibrary.Refresh));
+        Cell(y + 232, 87, 168, T("Import .osz", "Импорт .osz"), () => RunLibrary(MapFolders.Import));
+        Button(y + 292, T("Use default local folder", "Стандартная папка карт"),
+            () => RunLibrary(token => Select(MapSource.Local, Local, token)));
+        UpdateLibrary();
+        return y + 355;
+    }
+
+    private async Task<bool> UseSource(MapSource source, bool browse, CancellationToken token)
+    {
+        string path = PathFor(source);
+        if (browse || chooseAgain.Contains(source) || !await Task.Run(() => Directory.Exists(path), token))
+            path = await MapFolders.Choose(source, token);
+        if (path == null || token.IsCancellationRequested) return false;
+        bool loaded = await Select(source, path, token);
+        if (loaded) chooseAgain.Remove(source);
+        else if (!token.IsCancellationRequested && path == PathFor(source))
+            chooseAgain.Add(source); // A saved directory can exist but no longer contain usable data.
+        return loaded;
+    }
+
+    private void UpdateLibrary()
+    {
+        libraryRevision = SongLibrary.Revision;
+        foreach (var (source, button) in sourceButtons)
+            StyleCell(button, 164, Active == source);
+        string path = ActivePath ?? PathFor(Active);
+        if (path == Local) path = T("Default local folder", "Стандартная папка карт");
+        else if (GameHost.Mobile) path = T("Offline copy", "Локальная копия");
+        location.Text = $"{path}   •   {T("Tracks", "Треков")} {Songs.Count}";
+    }
+
+    private async void RunLibrary(Func<CancellationToken, Task<bool>> work)
+    {
+        if (libraryRequest != null || Director.CurrentMode != this || Director.IsTransitioning) return;
+        using var request = new CancellationTokenSource();
+        libraryRequest = request;
+        location.Text = T("Loading beatmaps…", "Загрузка карт…");
+        try
+        {
+            // Let the button finish dispatching its click before the system
+            // picker takes focus and releases all pointer contacts.
+            await Task.Yield();
+            request.Token.ThrowIfCancellationRequested();
+            if (await work(request.Token) && !request.IsCancellationRequested && Director.CurrentMode == this)
+                Player.Beatmap = null;
+        }
+        catch (OperationCanceledException) { }
+        finally
+        {
+            libraryRequest = null;
+            if (Director.CurrentMode == this && !Director.IsTransitioning) UpdateLibrary();
+        }
+    }
+
     private SliderControl Slider(float y, string title, int value, int min, int max, string unit, Action<int> set, int step = 1)
     {
         string Caption(int v) => $"{title}   {v}{unit}";
@@ -94,7 +231,7 @@ public partial class Options
         return slider;
     }
 
-    private int AddDesktopAudio(int y)
+    private int AddAudio(int y)
     {
         masterY = y;
         master = Slider(y, T("Master volume", "Общая громкость"), Controls.MasterVolume,
@@ -312,14 +449,6 @@ public partial class Options
             RefreshKeys();
         });
         y += 66;
-        string language = GameBase.Config.GetOptional("language", "");
-        string title = language == "" ? T("System", "Системный") : GameHost.Language.NativeName;
-        Button(y, T("Language", "Язык") + "   " + title, () =>
-        {
-            GameHost.ChangeLanguage(language switch { "" => "ru", "ru" => "en", _ => "" });
-            Director.ChangeMode(OsuMode.Options);
-        });
-        y += 55;
         y = AddShortcuts(y);
         Heading(y, T("Play controls", "Управление в игре"));
         y += 76;
@@ -350,26 +479,22 @@ public partial class Options
         y += 76;
         fullscreen = Button(y, T("Fullscreen (F11)", "Полный экран (F11)"), GameApp.ToggleFullscreen);
         UpdateFullscreen();
-        y += 66;
-        pButton hud = null;
-        hud = Button(y, T("Show HUD (Shift+Tab)", "Интерфейс (Shift+Tab)"), () =>
-        {
-            Controls.ToggleHud();
-            hud.SetStatus(Controls.ShowHud);
-        });
-        hud.SetStatus(Controls.ShowHud);
-        y += 66;
-        pButton pulse = null;
-        pulse = Button(y, T("Background pulses", "Пульсация фона"), () =>
-        {
-            Controls.TogglePulse();
-            pulse.SetStatus(Controls.BackgroundPulse);
-        });
-        pulse.SetStatus(Controls.BackgroundPulse);
-        y += 66;
-        Slider(y, T("Background dim", "Затемнение фона"), Controls.BackgroundDim, 0, 100, "%", Controls.SetBackgroundDim);
-        contentHeight = y + 38;
+        AddDisplay(y + 66);
         RefreshKeys();
+    }
+
+    private void AddDisplay(float y)
+    {
+        if (GameHost.Mobile)
+        {
+            Heading(y, T("Display", "Экран"));
+            y += 76;
+        }
+        Toggle(y, T("Show HUD", "Игровой интерфейс") + (GameHost.Mobile ? "" : " (Shift+Tab)"),
+            () => Controls.ShowHud, Controls.ToggleHud);
+        Toggle(y + 66, T("Background pulses", "Пульсация фона"), () => Controls.BackgroundPulse, Controls.TogglePulse);
+        Slider(y + 132, T("Background dim", "Затемнение фона"), Controls.BackgroundDim, 0, 100, "%", Controls.SetBackgroundDim);
+        contentHeight = y + 170;
     }
 
     internal void UpdateFullscreen() => fullscreen?.SetStatus(Controls.Fullscreen);

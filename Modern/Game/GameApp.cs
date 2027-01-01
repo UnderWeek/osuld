@@ -1,8 +1,6 @@
 using System;
 using System.Collections.Generic;
-using System.Linq;
 using System.Threading;
-using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
@@ -20,7 +18,6 @@ using osum.Audio;
 using osum.GameModes;
 using osum.GameModes.Play;
 using osum.GameModes.SongSelect;
-using osum.GameModes.Store;
 using Osuld.Library;
 using SkiaSharp;
 using PointF = System.Drawing.PointF;
@@ -88,38 +85,7 @@ public sealed class GameApp : Application
         base.OnFrameworkInitializationCompleted();
     }
 
-    // Only sandboxed mobile platforms require a system document grant.
-    internal static async Task<bool> ChooseMobileFiles(MapSource kind, bool localFolder, CancellationToken token)
-    {
-        if (!GameHost.Mobile) return false;
-        var storage = TopLevel.GetTopLevel(view).StorageProvider;
-        string root = SongLibrary.Local;
-        if (kind == MapSource.Local && !localFolder)
-        {
-            var files = await storage.OpenFilePickerAsync(new FilePickerOpenOptions
-            {
-                AllowMultiple = true, Title = "Import .osz",
-                FileTypeFilter = [new FilePickerFileType("osu! beatmaps") { Patterns = ["*.osz"], AppleUniformTypeIdentifiers = ["public.data"] }]
-            });
-            if (files.Count == 0) return false;
-            foreach (var file in files)
-            {
-                using var item = file;
-                await using var stream = await file.OpenReadAsync();
-                await SongLibrary.Import(stream, file.Name, token);
-            }
-        }
-        else
-        {
-            using var folder = (await storage.OpenFolderPickerAsync(new FolderPickerOpenOptions
-            {
-                Title = kind == MapSource.Lazer ? "osu!lazer • client.realm + files" : "osu! • Songs"
-            })).FirstOrDefault();
-            if (folder == null) return false;
-            root = await MobileFolders.Copy(folder, kind, SongLibrary.Local, SongLibrary.Cache, token);
-        }
-        return await SongLibrary.Select(kind, root, token);
-    }
+    internal static IStorageProvider Storage => TopLevel.GetTopLevel(view)?.StorageProvider;
 
     internal static void OpenLink(Uri uri) => TopLevel.GetTopLevel(view)?.Launcher.LaunchUriAsync(uri);
     private static void ApplyWindowSize(Window window, bool reset)
@@ -183,7 +149,6 @@ internal sealed class GameView : GameSurface
     private WindowState beforeFullscreen;
     private const int Left = -1, Right = -2, Hit1 = -3, Hit2 = -4, Pen = -5;
     private static SongSelectMode Picker => Director.CurrentMode as SongSelectMode;
-    private static StoreMode Store => Director.CurrentMode as StoreMode;
     private static bool CanNavigate => !Director.IsTransitioning && GameBase.ActiveNotification == null && !GameBase.GloballyDisableInput;
 
     internal GameView()
@@ -210,7 +175,7 @@ internal sealed class GameView : GameSurface
             if (!GameHost.Mobile && e.GetCurrentPoint(this).Properties.PointerUpdateKind == PointerUpdateKind.XButton1Pressed)
             {
                 if (Bindings.MouseBack && Director.CurrentOsuMode is OsuMode.MainMenu or OsuMode.SongSelect
-                    or OsuMode.Options or OsuMode.Store or OsuMode.Results or OsuMode.Credits)
+                    or OsuMode.Options or OsuMode.InitialSetup or OsuMode.Results or OsuMode.Credits)
                     Back();
                 e.Handled = true;
                 return;
@@ -265,7 +230,6 @@ internal sealed class GameView : GameSurface
             float amount = (float)e.Delta.Y;
             if (!GameHost.Mobile && Picker?.Browsing != false) amount *= Bindings.ScrollSpeed / 100f;
             Picker?.Scroll(amount);
-            Store?.Scroll(amount);
             if (Director.CurrentMode is osum.GameModes.Options.Options options) options.Scroll(amount);
         };
         KeyDown += KeyPressed;
@@ -312,6 +276,7 @@ internal sealed class GameView : GameSurface
     private void VolumeChanged()
     {
         if (Director.CurrentMode is OptionsScreen options) options.SyncVolume();
+        if (Director.CurrentMode is InitialSetup setup) setup.SyncVolume();
         indicators?.ShowVolume();
     }
 
@@ -330,13 +295,13 @@ internal sealed class GameView : GameSurface
                 indicators = new DesktopIndicators();
             }
             initialized = true;
-            SongLibrary.Initialize();
+            if (Director.CurrentMode is not InitialSetup) SongLibrary.Initialize();
             Focus();
         }
         // Preserve the playing field during a song. Only the presentation and
         // inverse pointer transforms change until the player returns to a menu.
         if (CanNavigate && !osum.Input.InputManager.IsPressed &&
-            Director.CurrentOsuMode is OsuMode.MainMenu or OsuMode.SongSelect or OsuMode.Store or OsuMode.Options)
+            Director.CurrentOsuMode is OsuMode.MainMenu or OsuMode.SongSelect or OsuMode.InitialSetup or OsuMode.Options)
             game.Resize(Bounds.Width, Bounds.Height);
         // Absolute tablet drivers can move the system cursor without
         // delivering a move event. Keep held slider contacts at that cursor.
@@ -500,7 +465,6 @@ internal sealed class GameView : GameSurface
         {
             string value = await top.Clipboard.TryGetTextAsync();
             if (mode != Director.CurrentMode || !CanNavigate || string.IsNullOrWhiteSpace(value)) return;
-            Store?.PastePath(value);
             Picker?.TypeSearch(value);
         }
         catch (Exception ex) when (ex is InvalidOperationException or NotSupportedException)
@@ -533,6 +497,7 @@ internal sealed class GameView : GameSurface
             {
                 Bindings.ToggleMouse();
                 indicators?.ShowClicks();
+                if (Director.CurrentMode is InitialSetup firstRun) firstRun.SyncMouse();
             }
             if (!Bindings.MouseButtons && Director.CurrentMode is Player { IsPaused: false })
             {
@@ -543,6 +508,12 @@ internal sealed class GameView : GameSurface
             return;
         }
         bool repeated = e.PhysicalKey != PhysicalKey.None && !heldKeys.Add(e.PhysicalKey);
+        if (CanNavigate && Director.CurrentMode is InitialSetup binding && binding.Capturing)
+        {
+            if (!repeated) binding.CaptureKey(e.PhysicalKey);
+            e.Handled = true;
+            return;
+        }
         if (CanNavigate && Director.CurrentMode is OptionsScreen settings && settings.CaptureKey(e.PhysicalKey))
         {
             e.Handled = true;
@@ -582,6 +553,12 @@ internal sealed class GameView : GameSurface
         }
         if (e.Key == Key.Escape) { e.Handled = Back(); return; }
         if (!CanNavigate) return;
+        if (Director.CurrentMode is InitialSetup setup && !command)
+        {
+            if (!repeated || e.Key is Key.Left or Key.Right) setup.Navigate(e.Key, e.KeyModifiers.HasFlag(KeyModifiers.Shift));
+            e.Handled = true;
+            return;
+        }
         if (Picker is { } menu && !command &&
             menu.HandleModKey(e.Key == Key.F1 ? PhysicalKey.F1 : e.PhysicalKey, e.KeyModifiers.HasFlag(KeyModifiers.Shift), repeated))
         {
@@ -608,15 +585,15 @@ internal sealed class GameView : GameSurface
             else if (e.Key == Key.Back && Picker?.Browsing == true) Picker.ClearSearch();
             else if (e.PhysicalKey == PhysicalKey.Digit0 && top is Window && Director.CurrentMode is not Player)
                 GameApp.ResetWindowSize();
-            else if (Shortcut(Key.V, PhysicalKey.V) && (Store != null || Picker?.Browsing == true)) Paste();
+            else if (Shortcut(Key.V, PhysicalKey.V) && Picker?.Browsing == true) Paste();
             else if (Shortcut(Key.F, PhysicalKey.F) && Picker?.Browsing == true) Picker.BeginSearch();
             else if (e.PhysicalKey == PhysicalKey.Comma && !GameHost.Mobile &&
                      (Picker?.Browsing == true || Director.CurrentOsuMode == OsuMode.MainMenu))
                 OptionsScreen.OpenDesktop();
             else if (Shortcut(Key.O, PhysicalKey.O) && (Picker?.Browsing == true || Director.CurrentOsuMode == OsuMode.MainMenu))
             {
-                if (Picker != null) Picker.OpenStore();
-                else Director.ChangeMode(OsuMode.Store);
+                if (Picker != null) Picker.OpenLibrary();
+                else OptionsScreen.OpenLibrary();
             }
             else return;
             e.Handled = true;
@@ -651,17 +628,6 @@ internal sealed class GameView : GameSurface
                 case Key.Back: picker.Backspace(); break;
                 case Key.F2 when picker.Browsing: picker.RandomSong(); break;
                 case Key.F5 when picker.Browsing: _ = SongLibrary.Refresh(); break;
-                default: return;
-            }
-        }
-        else if (Store is { } store)
-        {
-            switch (e.Key)
-            {
-                case Key.Up: store.Navigate(-1); break;
-                case Key.Down: store.Navigate(1); break;
-                case Key.Enter: store.Confirm(); break;
-                case Key.Back: store.UpDirectory(); break;
                 default: return;
             }
         }
@@ -704,9 +670,8 @@ internal sealed class GameView : GameSurface
         if (!CanNavigate) return true;
         retryOwner = null;
         if (Picker != null) Picker.GoBack();
-        else if (Store != null) Store.GoBack();
+        else if (Director.CurrentMode is InitialSetup setup) setup.Back();
         else if (Director.CurrentMode is OptionsScreen options) options.GoBack();
-        else if (Director.CurrentMode is Tutorial tutorial) tutorial.RequestExit();
         else if (Director.CurrentMode is Player { Watching: true }) Director.ChangeMode(OsuMode.SongSelect);
         else if (Director.CurrentOsuMode == OsuMode.Play && Director.CurrentMode is Player player) player.menu?.Toggle();
         else if (Director.CurrentOsuMode == OsuMode.Credits) Director.ChangeMode(OsuMode.Options);
@@ -726,6 +691,7 @@ internal sealed class GameView : GameSurface
         aimDevice = penContact = null;
         toggleHeld = false;
         if (Director.CurrentMode is OptionsScreen options) options.CancelBinding();
+        if (Director.CurrentMode is InitialSetup setup) setup.CancelBinding();
         game.Input.ReleaseAll();
         ReleaseAnchor();
         if ((GameHost.Mobile || Bindings.PauseOnFocusLoss) && Director.CurrentOsuMode == OsuMode.Play &&

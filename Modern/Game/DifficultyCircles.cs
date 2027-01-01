@@ -1,5 +1,6 @@
 using System;
 using System.Globalization;
+using System.Threading.Tasks;
 using OpenTK;
 using OpenTK.Graphics;
 using OpenTK.Graphics.OpenGL;
@@ -24,7 +25,8 @@ internal sealed class DifficultyCircles : pDrawable
     private readonly pSprite left, right;
     private Song song;
     private SKColor[] colours;
-    private SKColor starColour;
+    private SKColor starColour, badgeColour;
+    private int ratingGeneration;
     private int first, slots, pressed = -1, hovered = -1;
     private float focus, stripWidth, labelY, badgeLeft, badgeWidth, totalWidth, parameterWidth;
     private int launch = -1;
@@ -75,12 +77,12 @@ internal sealed class DifficultyCircles : pDrawable
         star.Close();
     }
 
-    internal static string Parameters(MapEntry entry) => string.Create(CultureInfo.InvariantCulture,
-        $"AR {entry.ApproachRate:0.##}    CS {entry.CircleSize:0.##}    OD {entry.OverallDifficulty:0.##}    HP {entry.DrainRate:0.##}");
+    internal static string Parameters(MapEntry entry) => SongSelectMode.SelectedMods.Parameters(entry);
 
     internal void Bind(Song track)
     {
         bool changed = song != track;
+        int generation = ++ratingGeneration;
         song = track;
         Bypass = name.Bypass = parameters.Bypass = rating.Bypass = song == null;
         pressed = hovered = launch = -1;
@@ -106,9 +108,28 @@ internal sealed class DifficultyCircles : pDrawable
         var entry = song.Set.Difficulties[song.Index];
         name.Text = entry.Version;
         parameters.Text = Parameters(entry);
-        rating.Text = entry.StarRating is { } value
+        var mods = SongSelectMode.SelectedMods;
+        uint mask = mods.RatingMask();
+        SetStars(mask == 0 && !mods.Has(PlayMods.TP) ? entry.StarRating : null);
+        if (mask != 0 && GameApp.CalculateModStars != null)
+            _ = UpdateStars(entry, mask, generation);
+    }
+
+    private async Task UpdateStars(MapEntry entry, uint mask, int generation)
+    {
+        // Avoid decoding every chart when the player spins the wheel.
+        await Task.Delay(75);
+        if (generation != ratingGeneration) return;
+        double? stars = await Task.Run(() => GameApp.CalculateModStars(entry, mask));
+        if (generation == ratingGeneration) SetStars(stars);
+    }
+
+    private void SetStars(double? stars)
+    {
+        rating.Text = stars is { } value
             ? DifficultyColours.Display(value).ToString("0.00", CultureInfo.InvariantCulture) : "—";
-        starColour = DifficultyColours.Text(entry.StarRating);
+        starColour = DifficultyColours.Text(stars);
+        badgeColour = DifficultyColours.Ring(stars);
         rating.Colour = new Color4(starColour.Red, starColour.Green, starColour.Blue, 255);
         Layout();
     }
@@ -229,7 +250,7 @@ internal sealed class DifficultyCircles : pDrawable
         Set(pressed == song.Index || hovered == song.Index ? SKColors.White : new SKColor(0xffa5cbda), 1, cell * .055f);
         canvas.DrawRoundRect(active, round, round, paint);
 
-        Set(colours[song.Index]);
+        Set(badgeColour);
         canvas.DrawRoundRect(SKRect.Create(badgeLeft, labelY - 17, badgeWidth, 34), 17, 17, paint);
         canvas.Translate(badgeLeft + 17, labelY);
         Set(starColour);
@@ -240,6 +261,7 @@ internal sealed class DifficultyCircles : pDrawable
 
     public override void Dispose()
     {
+        ratingGeneration++;
         star.Dispose();
         paint.Dispose();
         base.Dispose();

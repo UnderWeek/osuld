@@ -66,6 +66,7 @@ public partial class SongSelectMode
 
     internal void HoverChart(float x, float y)
     {
+        if (ModsOpen) { modPage.PointAt(x, y); return; }
         if (State == SelectState.DifficultySelect)
             circles?.Hover(new Vector2(x, y) / GameBase.BaseToNativeRatio);
     }
@@ -128,6 +129,7 @@ public partial class SongSelectMode
         dragDistance = wheel = 0;
         if (standard)
         {
+            BindMods();
             previous = song.Index > 0;
             next = song.Index < song.Count - 1;
         }

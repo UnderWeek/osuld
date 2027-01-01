@@ -28,7 +28,8 @@ if (args.Contains("--mod-audio"))
 var root = Directory.CreateTempSubdirectory("osuld-desktop-").FullName;
 Environment.SetEnvironmentVariable("OSULD_HOME", root);
 bool devices = args.Contains("--input");
-string stable = LibraryFixture.Write(Path.Join(root, "cache", "fixtures"), includeSlider: devices);
+bool mods = args.Contains("--mods");
+string stable = LibraryFixture.Write(Path.Join(root, "cache", "fixtures"), includeSlider: devices || mods);
 bool menus = args.Contains("--menus");
 int inspect = Array.IndexOf(args, "--inspect-lazer");
 bool remapped = args.Contains("--remapped");
@@ -38,7 +39,7 @@ PhysicalKey pin = remapped ? PhysicalKey.G : PhysicalKey.Space;
 File.WriteAllText(Path.Join(root, "osum.cfg"), $"firstrun = {(menus ? 1 : 0)}\nVolumeEffect = 0\nVolumeMusic = 0\nPathStable = {stable}\n");
 if (remapped)
     File.AppendAllText(Path.Join(root, "osum.cfg"), "KeyHit1 = D\nKeyHit2 = F\nKeyAnchor = G\nMouseButtons = 0\n");
-if (devices)
+if (devices || mods)
     File.AppendAllText(Path.Join(root, "osum.cfg"), "MapSource = 1\nKeyHit1 = D\nKeyHit2 = F\nMouseButtons = 0\nGameCursor = 1\nFpsLimit = 0\n");
 if (inspect >= 0)
     File.AppendAllText(Path.Join(root, "osum.cfg"), $"MapSource = 2\nPathLazer = {Path.GetFullPath(args[inspect + 1])}\n");
@@ -49,6 +50,7 @@ if (!string.IsNullOrEmpty(frames)) Directory.CreateDirectory(frames);
 CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo(args.Contains("--ru") ? "ru-RU" : "en-US");
 using var lifetime = new ClassicDesktopStyleApplicationLifetime();
 GameApp.CalculateStars = DesktopRatings.Calculate;
+GameApp.CalculateModStars = DesktopRatings.Calculate;
 var frameLimits = new FrameLimitTests();
 GameApp.FrameScheduler = frameLimits;
 if (args.Contains("--circles") || args.Contains("--desktop"))
@@ -69,6 +71,12 @@ try
     window.Show();
     Until(() => Director.CurrentOsuMode == OsuMode.MainMenu && SongLibrary.Songs.Count > 0, "initial load", inspect >= 0 ? 60000 : 7000);
     Check(window.GetVisualDescendants().OfType<Control>().All(c => c is GameView), "only the game draws UI");
+    if (mods)
+    {
+        ModFlow();
+        Console.WriteLine("Desktop mods passed.");
+        return;
+    }
     if (devices)
     {
         InputFlow();
@@ -416,6 +424,62 @@ void Click(double x, double y)
     Tick();
     window.MouseUp(point, MouseButton.Left);
     Tick();
+}
+
+void ModFlow()
+{
+    Until(() => !Director.IsTransitioning, "initial load");
+    KeyTap(PhysicalKey.Enter);
+    Until(() => Picker()?.Browsing == true && !Director.IsTransitioning, "open picker");
+    KeyTap(PhysicalKey.F1);
+    Check(Picker().ModsOpen, "F1 from the song list");
+    Settle(450);
+    Capture("mods");
+    KeyTap(PhysicalKey.Q);
+    KeyTap(PhysicalKey.A);
+    KeyTap(PhysicalKey.D);
+    KeyTap(PhysicalKey.D);
+    KeyTap(PhysicalKey.F);
+    KeyTap(PhysicalKey.C);
+    Check(SongSelectMode.SelectedMods == (PlayMods.HR | PlayMods.NC | PlayMods.HD | PlayMods.SO), "toggle HR/NC/HD/SO");
+    Capture("active");
+    window.Width = 800;
+    window.Height = 600;
+    Settle(380);
+    Capture("narrow");
+    window.Width = 1136;
+    window.Height = 640;
+    Settle(300);
+    KeyTap(PhysicalKey.Escape);
+    Check(Picker().Browsing, "close without leaving the song list");
+    window.KeyTextInput("shoreline");
+    Settle(300);
+    KeyTap(PhysicalKey.Enter);
+    Until(() => Picker()?.VisibleCircles > 0, "select standard chart");
+    Settle(950);
+    Capture("mod-chart");
+    Click(260, 608);
+    Check(Picker().ModsOpen, "open mods in the native footer");
+    KeyTap(PhysicalKey.S, RawInputModifiers.Shift);
+    Check(SongSelectMode.SelectedMods.Has(PlayMods.PF), "shift selects perfect");
+    KeyTap(PhysicalKey.Digit1);
+    Check(SongSelectMode.SelectedMods == PlayMods.None, "reset");
+    Click(210, 166);
+    Check(SongSelectMode.SelectedMods == PlayMods.EZ, "mouse selects Easy");
+    Click(930, 590);
+    Capture("done");
+    Check(!Picker().ModsOpen && Picker().VisibleCircles == 5, $"Done preserves the chart {Picker().ModsOpen} / {Picker().VisibleCircles}");
+    KeyTap(PhysicalKey.F1);
+    KeyTap(PhysicalKey.Digit1);
+    KeyTap(PhysicalKey.A);
+    KeyTap(PhysicalKey.D);
+    KeyTap(PhysicalKey.Enter);
+    KeyTap(PhysicalKey.Enter);
+    Until(() => Director.CurrentMode is Player && !Director.IsTransitioning, "play HRDT");
+    var play = (Player)Director.CurrentMode;
+    Check(play.Mods == (PlayMods.HR | PlayMods.DT) && DifficultyManager.Standard.ApproachRate == 10,
+        "snapshot the selected mods at launch");
+    Check(Math.Abs(play.HitObjectManager.ActiveStreamObjects[0].Position.Y - 26) < .01, "reflected first note");
 }
 
 void InputFlow()

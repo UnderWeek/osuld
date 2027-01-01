@@ -8,6 +8,7 @@ internal static class Program
     public static void Main(string[] args)
     {
         GameApp.CalculateStars = DesktopRatings.Calculate;
+        GameApp.CalculateModStars = DesktopRatings.Calculate;
         if (OperatingSystem.IsMacOS()) GameApp.CursorPosition = WindowCursor.Read;
         using var renderTimer = new DesktopRenderTimer();
         GameApp.FrameScheduler = renderTimer;

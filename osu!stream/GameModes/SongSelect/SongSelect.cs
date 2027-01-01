@@ -145,6 +145,9 @@ namespace osum.GameModes.SongSelect
 
         private void onBackPressed(object sender, EventArgs args)
         {
+#if MODERN
+            if (ModsOpen) { HideMods(); return; }
+#endif
             switch (State)
             {
                 case SelectState.SongSelect:
@@ -343,6 +346,7 @@ namespace osum.GameModes.SongSelect
             cancelLockedHoverPreview();
 
 #if MODERN
+            modPage?.Dispose();
             ratingRequest?.Cancel();
             listLifetime.Cancel();
             listLifetime.Dispose();
@@ -380,6 +384,7 @@ namespace osum.GameModes.SongSelect
         private void InputManager_OnDown(InputSource source, TrackingPoint trackingPoint)
         {
 #if MODERN
+            if (ModsOpen) return;
             if (Browsing)
             {
                 velocity = 0;
@@ -391,6 +396,9 @@ namespace osum.GameModes.SongSelect
 
         private void InputManager_OnMove(InputSource source, TrackingPoint trackingPoint)
         {
+#if MODERN
+            if (ModsOpen) return;
+#endif
             if (!InputManager.IsPressed || InputManager.PrimaryTrackingPoint == null || inputStolen) return;
 
             touchingBegun = true;
@@ -433,6 +441,9 @@ namespace osum.GameModes.SongSelect
 
         public override bool Draw()
         {
+#if MODERN
+            if (ModsOpen) return modPage.Draw();
+#endif
             base.Draw();
 
             rankingSpriteManager?.Draw();
@@ -450,6 +461,14 @@ namespace osum.GameModes.SongSelect
 
         public override void Update()
         {
+#if MODERN
+            if (ModsOpen) { modPage.Update(); return; }
+            if (modButton != null)
+            {
+                modButton.Bypass = State != SelectState.DifficultySelect || SelectedTrack?.IsStandard != true;
+                modButton.Alpha = s_Footer.Alpha;
+            }
+#endif
             base.Update();
 
 #if MODERN

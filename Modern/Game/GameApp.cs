@@ -39,6 +39,7 @@ public interface IDesktopFrameScheduler
 public sealed class GameApp : Application
 {
     public static Func<MapEntry, double?> CalculateStars { internal get; set; }
+    public static Func<MapEntry, uint, double?> CalculateModStars { internal get; set; }
     public static IDesktopFrameScheduler FrameScheduler { internal get; set; }
     public static Func<TopLevel, Point?> CursorPosition { internal get; set; }
     private static GameView view;
@@ -567,12 +568,19 @@ internal sealed class GameView : GameSurface
         }
         if (e.Key == Key.Escape) { e.Handled = Back(); return; }
         if (!CanNavigate) return;
+        if (Picker is { } menu && (!command || menu.ModsOpen) &&
+            menu.HandleModKey(e.PhysicalKey, e.KeyModifiers.HasFlag(KeyModifiers.Shift), repeated))
+        {
+            e.Handled = true;
+            return;
+        }
         if (command)
         {
             bool Shortcut(Key logical, PhysicalKey physical) =>
                 e.Key == logical || (e.Key is < Key.A or > Key.Z && e.PhysicalKey == physical);
             bool shift = (e.KeyModifiers & KeyModifiers.Shift) != 0;
-            if (!GameHost.Mobile && shift && Shortcut(Key.M, PhysicalKey.M))
+            if (e.Key == Key.Enter && Picker is { } watch) watch.Watch(shift);
+            else if (!GameHost.Mobile && shift && Shortcut(Key.M, PhysicalKey.M))
             {
                 volumeDelta = 0;
                 Bindings.ToggleMute();

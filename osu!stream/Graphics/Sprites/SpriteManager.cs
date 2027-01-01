@@ -47,6 +47,7 @@ namespace osum.Graphics.Sprites
         internal List<pDrawable> Sprites;
 
         internal bool CheckSpritesAreOnScreenBeforeRendering;
+        internal bool InputSuspended;
 
         internal SpriteManager(List<pDrawable> sprites)
         {
@@ -128,6 +129,7 @@ namespace osum.Graphics.Sprites
 
         internal virtual void HandleInputManagerOnDown(InputSource source, TrackingPoint trackingPoint)
         {
+            if (InputSuspended) return;
             if (Math.Abs(lastVisibleUpdate - Clock.Time) > 50 || Director.IsTransitioning) return;
 
             if (matrixOperations) mapToCoordinates(ref trackingPoint);
@@ -141,6 +143,7 @@ namespace osum.Graphics.Sprites
 
         internal virtual void HandleInputManagerOnMove(InputSource source, TrackingPoint trackingPoint)
         {
+            if (InputSuspended) return;
             if (Math.Abs(lastVisibleUpdate - Clock.Time) > 50 || Director.IsTransitioning) return;
 
             if (Sprites == null) return;
@@ -153,6 +156,7 @@ namespace osum.Graphics.Sprites
 
         internal virtual void HandleInputManagerOnUp(InputSource source, TrackingPoint trackingPoint)
         {
+            if (InputSuspended) return;
             if (Math.Abs(lastVisibleUpdate - Clock.Time) > 50) return;
 
             if (Sprites == null) return;

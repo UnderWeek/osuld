@@ -28,7 +28,7 @@ public partial class SongSelectMode
     private int nextFilterTime;
     private bool filterChanged;
     private int introStart = -1000;
-    internal bool Browsing => State == SelectState.SongSelect;
+    internal bool Browsing => !ModsOpen && State == SelectState.SongSelect;
     private Song SelectedTrack => SelectedPanel?.Track;
     internal int VisiblePanelCount => panels.Count;
 
@@ -252,6 +252,8 @@ public partial class SongSelectMode
 
     internal void Resize()
     {
+        modPage?.Layout();
+        RefreshModButton();
         songSelectOffset = visibleOffset = offsetBound;
         circles?.Layout();
         if (State == SelectState.SongInfo)
@@ -264,6 +266,7 @@ public partial class SongSelectMode
 
     internal void Scroll(float delta)
     {
+        if (ModsOpen) return;
         if (State == SelectState.DifficultySelect) { ScrollVariants(delta); return; }
         if (State == SelectState.RankingDisplay) { rankingSpriteManager?.ScrollBy(delta * RowStep); return; }
         if (!Browsing) return;

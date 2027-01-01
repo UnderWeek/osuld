@@ -77,9 +77,10 @@ public partial class SongSelectMode
         }
         if (!Current()) return;
 
-        int seconds = stats.Duration / 1000;
-        string low = stats.MinBpm.ToString("0.##", CultureInfo.InvariantCulture);
-        string high = stats.MaxBpm.ToString("0.##", CultureInfo.InvariantCulture);
+        double speed = SelectedMods.Rate();
+        int seconds = (int)(stats.Duration / speed / 1000);
+        string low = (stats.MinBpm * speed).ToString("0.##", CultureInfo.InvariantCulture);
+        string high = (stats.MaxBpm * speed).ToString("0.##", CultureInfo.InvariantCulture);
         string bpm = low == high ? low : $"{low}–{high}";
         timing.Text = $"{seconds / 60}:{seconds % 60:00}    {bpm} BPM    {T("Max combo", "Макс. комбо")} {stats.MaxCombo}×";
         objects.Text = T($"Circles {stats.Circles}    Sliders {stats.Sliders}    Spinners {stats.Spinners}",

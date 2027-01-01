@@ -246,6 +246,10 @@ namespace osum.GameModes.SongSelect
             {
                 Ranking_Show();
             }
+#if MODERN
+            else if (SelectedTrack?.IsStandard == true && InputManager.PrimaryTrackingPoint.BasePosition.X > 84 * GameBase.InputToFixedWidthAlign)
+                ShowMods();
+#endif
 #if !DIST
             else if (GameBase.Mapper)
             {
@@ -572,7 +576,11 @@ namespace osum.GameModes.SongSelect
             State = SelectState.Starting;
 
 #if MODERN
-            if (Player.Beatmap.IsStandard) circles.Launch();
+            if (Player.Beatmap.IsStandard)
+            {
+                CaptureMods();
+                circles.Launch();
+            }
             else
 #endif
                 AnimateStreamStart();

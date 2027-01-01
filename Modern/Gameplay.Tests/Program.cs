@@ -16,11 +16,13 @@ using SkiaSharp;
 
 if (args.Contains("--verify-lazer"))
 {
+    bool renderSliders = args[^1] == "--render-sliders";
+    if (renderSliders) args = args[..^1];
     int step = 16;
     if (args is not ["--verify-lazer", var folder, ..] || !File.Exists(Path.Join(folder, "client.realm")) ||
         args.Length != 2 && (args.Length != 4 || args[2] != "--step-ms" || !int.TryParse(args[3], out step) || step is < 1 or > 1000))
-        throw new ArgumentException("Usage: --verify-lazer <folder containing client.realm and files> [--step-ms 1..1000]");
-    await LazerCheck.Run(Path.GetFullPath(folder), step);
+        throw new ArgumentException("Usage: --verify-lazer <folder containing client.realm and files> [--step-ms 1..1000] [--render-sliders]");
+    await LazerCheck.Run(Path.GetFullPath(folder), step, renderSliders);
     return;
 }
 

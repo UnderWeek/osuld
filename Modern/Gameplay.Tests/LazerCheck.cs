@@ -1,4 +1,5 @@
 using OpenTK;
+using OpenTK.Graphics;
 using OpenTK.Graphics.OpenGL;
 using Osuld;
 using Osuld.Library;
@@ -18,7 +19,7 @@ using SkiaSharp;
 // Never play a track, write scores, or print filenames and song metadata.
 internal static class LazerCheck
 {
-    internal static async Task Run(string root, int step)
+    internal static async Task Run(string root, int step, bool renderSliders)
     {
         var cache = Directory.CreateTempSubdirectory("osuld-verify-");
         try
@@ -55,6 +56,7 @@ internal static class LazerCheck
             int passed = 0, matched = 0, rendered = 0;
             long objects = 0, sliders = 0, steps = 0;
             long ticks = 0, repeats = 0, heads = 0;
+            long centreSamples = 0;
             foreach (var entry in entries)
             {
                 try
@@ -113,6 +115,9 @@ internal static class LazerCheck
                     if (imperfect != 0 || chartHeads != paths.Count || chartTicks != expectedTicks || chartRepeats != expectedRepeats)
                         throw new InvalidDataException($"Sliders: {imperfect} partial, {chartHeads}/{paths.Count} heads, " +
                             $"{chartTicks}/{expectedTicks} ticks, {chartRepeats}/{expectedRepeats} repeats.");
+                    if (renderSliders)
+                        foreach (var slider in paths)
+                            centreSamples += CheckTrack(slider, manager.sliderTrackRenderer, canvas, bitmap);
                     heads += chartHeads;
                     ticks += chartTicks;
                     repeats += chartRepeats;
@@ -130,6 +135,8 @@ internal static class LazerCheck
             Console.WriteLine($"Matched AR and stars {matched}/{expected.Count}. Completed {passed}/{expected.Count} charts.");
             Console.WriteLine($"{objects} objects, {sliders} sliders, {steps} simulated frames at {step} ms, {rendered} rendered.");
             Console.WriteLine($"Verified {heads} heads, {ticks} slider ticks and {repeats} repeats.");
+            if (renderSliders)
+                Console.WriteLine($"Rendered {sliders} complete slider bodies, checked {centreSamples} visible centreline samples.");
             if (before != File.GetLastWriteTimeUtc(database))
                 throw new IOException("The lazer database changed during this run. Close lazer and run the test again.");
             if (passed != expected.Count || passed != entries.Count)
@@ -139,6 +146,43 @@ internal static class LazerCheck
         {
             GL.Canvas = null;
             cache.Delete(true);
+        }
+    }
+
+    // Sample complete paths in isolation. During regular play other notes,
+    // the follow ball and judgement sprites can hide a hole or a seam.
+    private static int CheckTrack(Slider slider, SliderTrackRenderer renderer, SKCanvas canvas, SKBitmap bitmap)
+    {
+        var path = slider.drawableSegments;
+        var bounds = new System.Drawing.Rectangle(0, 0, bitmap.Width, bitmap.Height);
+        float radius = DifficultyManager.HitObjectRadiusGamefield;
+        using var texture = new TextureGl(bitmap.Width, bitmap.Height);
+        renderer.Draw(texture, path, path.Count - 1, path[^1].p2, bounds, radius, slider.ColourIndex);
+        canvas.Clear(SKColors.Transparent);
+        texture.Draw(Vector2.Zero, Vector2.Zero, Color4.White, Vector2.One, 0, new Box2(0, 0, bitmap.Width, bitmap.Height));
+        int samples = 0;
+        Check(path[0].p1);
+        foreach (var line in path)
+        {
+            int steps = Math.Max(1, (int)Math.Ceiling(line.rho / (radius * .25f)));
+            for (int i = 1; i < steps; i++)
+                Check(Vector2.Lerp(line.p1, line.p2, (float)i / steps));
+            Check(line.p2);
+        }
+        return samples;
+
+        void Check(Vector2 p)
+        {
+            var pixel = (p + GameBase.GamefieldOffsetVector1) * GameBase.PlayfieldToNativeRatio;
+            if (!float.IsFinite(pixel.X) || !float.IsFinite(pixel.Y))
+                throw new InvalidDataException($"Non-finite path at {slider.StartTime} ms.");
+            if (pixel.X < 0 || pixel.Y < 0 || pixel.X >= bitmap.Width || pixel.Y >= bitmap.Height) return;
+            var colour = bitmap.GetPixel((int)pixel.X, (int)pixel.Y);
+            // All four original skin rows have a translucent centre (200).
+            // Holes lower its alpha, internal borders and overdraw raise it.
+            if (colour.Alpha is < 190 or > 210)
+                throw new InvalidDataException($"Slider at {slider.StartTime} ms, centreline {p} has alpha {colour.Alpha}.");
+            samples++;
         }
     }
 

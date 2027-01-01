@@ -53,6 +53,12 @@ namespace osum.GameplayElements
                 else
                     obj = hitFactory.CreateHitCircle(position, note.Time, newCombo, note.Sound, comboOffset);
 
+                if (Mods.Has(PlayMods.HD))
+                {
+                    bool firstObject = note == map.Notes[0];
+                    if (obj is Slider path) path.ApplyHidden(firstObject);
+                    if (obj is HitCircle circle) circle.ApplyHidden(firstObject);
+                }
                 obj.SampleSet = note.Samples;
                 Add(obj, Difficulty.Normal);
                 forceCombo = obj is Spinner;

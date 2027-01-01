@@ -196,7 +196,19 @@ namespace osum.GameplayElements.HitObjects.Osu
         private int lastScoreCheckTime = int.MinValue;
         private int previousMotionTime, scoreTick;
         private double previousRotation, latestRotation;
+#if MODERN
+        private Osuld.PlayMods SpinMods => m_HitObjectManager?.Mods ?? Osuld.PlayMods.None;
+        private bool AutomaticSpin => Player.Autoplay || (SpinMods & Osuld.PlayMods.SO) != 0;
+        private bool RelaxSpin => (SpinMods & Osuld.PlayMods.RX) != 0;
+        private bool PilotSpin => (SpinMods & Osuld.PlayMods.AP) != 0;
+        private double autoplayVelocity => (SpinMods & Osuld.ModRules.Watch) != 0 ? -.05 : .03;
+        private TrackingPoint SpinPointer => RelaxSpin ? m_HitObjectManager.AimPoint : InputManager.PrimaryTrackingPoint;
+#else
         private const double autoplayVelocity = 0.03;
+        private static bool AutomaticSpin => Player.Autoplay;
+        private const bool RelaxSpin = false, PilotSpin = false;
+        private TrackingPoint SpinPointer => InputManager.PrimaryTrackingPoint;
+#endif
 
         internal override ScoreChange CheckScoring()
         {
@@ -235,18 +247,18 @@ namespace osum.GameplayElements.HitObjects.Osu
 
         private void UpdateRotation(int now, int elapsed)
         {
-            if (!Player.Autoplay)
+            if (!AutomaticSpin)
             {
                 velocityFromInputPerMillisecond = 0;
 
-                if (InputManager.PrimaryTrackingPoint != cursorTrackingPoint)
+                if (SpinPointer != cursorTrackingPoint)
                 {
-                    cursorTrackingPoint = InputManager.PrimaryTrackingPoint;
+                    cursorTrackingPoint = SpinPointer;
                     if (cursorTrackingPoint != null) cursorTrackingPosition = cursorTrackingPoint.BasePosition;
                     return;
                 }
 
-                if (cursorTrackingPoint == null || !InputManager.IsPressed)
+                if (cursorTrackingPoint == null || (!RelaxSpin && !InputManager.IsPressed))
                 {
                     velocityFromInputPerMillisecond = 0;
                 }
@@ -271,13 +283,13 @@ namespace osum.GameplayElements.HitObjects.Osu
                     else if (angleDiff > MathHelper.Pi)
                         angleDiff -= 2 * MathHelper.Pi;
 
-                    velocityFromInputPerMillisecond = angleDiff / elapsed;
+                    velocityFromInputPerMillisecond = PilotSpin ? -.05 : angleDiff / elapsed * (RelaxSpin ? 2 : 1);
                 }
             }
 
             if (IsActive)
             {
-                if (Player.Autoplay)
+                if (AutomaticSpin)
                     velocityCurrent = autoplayVelocity;
                 else
                 {
@@ -297,7 +309,7 @@ namespace osum.GameplayElements.HitObjects.Osu
                 //hard rate limit
                 velocityCurrent = Math.Max(-0.05, Math.Min(velocityCurrent, 0.05));
 
-                if (!Player.Autoplay)
+                if (!AutomaticSpin)
                 {
                     double delta = velocityCurrent * Math.Min(elapsed, now - StartTime);
                     spriteCircle.Rotation += (float)delta;
@@ -386,11 +398,11 @@ namespace osum.GameplayElements.HitObjects.Osu
 
             // Integrate exactly the part of the song covered by this
             // spinner, including a frame that skips it completely.
-            if (Player.Autoplay)
+            if (AutomaticSpin)
             {
                 double angle = (Math.Min(now, EndTime) - StartTime) * autoplayVelocity;
                 spriteCircle.Rotation = (float)angle;
-                currentRotationCount = angle * sensitivity_modifier / (MathHelper.Pi * 2);
+                currentRotationCount = Math.Abs(angle) * sensitivity_modifier / (MathHelper.Pi * 2);
                 if (now >= EndTime)
                 {
                     Cleared = currentRotationCount >= rotationRequirement;
@@ -476,7 +488,7 @@ namespace osum.GameplayElements.HitObjects.Osu
             StopSound();
 
             ScoreChange val = ScoreChange.Miss;
-            if (currentRotationCount > rotationRequirement + 1)
+            if (AutomaticSpin || currentRotationCount > rotationRequirement + 1)
                 val = ScoreChange.Hit300;
             else if (currentRotationCount > rotationRequirement)
                 val = ScoreChange.Hit100;

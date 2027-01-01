@@ -362,6 +362,7 @@ try
     Check(manual.HandlePressAt(new TrackingPoint(new System.Drawing.PointF(290, 192))), "Inside CS radius");
     Check(manual.ActiveStreamObjects[0].hitValue == ScoreChange.Hit300, "OD 7.5 gives a 300 at +34 ms");
     SliderJudgementTests.Run(entry, track);
+    ModEffectsTests.Run(entry, track, canvas, bitmap);
     SliderPathTests.Run(entry, track);
     var assembly = typeof(Assets).Assembly;
     int bundles = 0;

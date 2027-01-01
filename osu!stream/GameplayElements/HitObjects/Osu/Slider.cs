@@ -642,7 +642,11 @@ namespace osum.GameplayElements.HitObjects.Osu
         /// <value>
         ///     <c>true</c> if this instance is tracking; otherwise, <c>false</c>.
         /// </value>
-        public bool IsTracking => (Player.Autoplay && ClockingNow >= StartTime) || trackingPoint != null;
+        public bool IsTracking =>
+#if MODERN
+            assistedTracking ||
+#endif
+            (Player.Autoplay && ClockingNow >= StartTime) || trackingPoint != null;
 
         private bool wasTracking;
 
@@ -687,7 +691,11 @@ namespace osum.GameplayElements.HitObjects.Osu
 
             int now = ClockingNow;
 
-            if (!Player.Autoplay)
+            if (!Player.Autoplay
+#if MODERN
+                && !TrackAssist()
+#endif
+                )
             {
                 float radius = DifficultyManager.HitObjectRadiusSolidGamefieldHittable;
                 float acquire = DifficultyManager.IsStandard ? radius : radius * 1.1f;

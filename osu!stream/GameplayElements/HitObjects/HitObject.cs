@@ -239,6 +239,9 @@ namespace osum.GameplayElements.HitObjects
                     texture = OsuTexture.hit50;
                     break;
                 case ScoreChange.Miss:
+#if MODERN
+                    if (Director.CurrentMode is Player { Assisted: true, AssistHud: false }) return;
+#endif
                     texture = OsuTexture.hit0;
                     break;
             }

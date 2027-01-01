@@ -9,7 +9,7 @@ using osum.Helpers;
 
 namespace osum.GameplayElements.HitObjects.Osu
 {
-    internal sealed class HitCircle : HitObject
+    internal sealed partial class HitCircle : HitObject
     {
         #region General & Timing
 

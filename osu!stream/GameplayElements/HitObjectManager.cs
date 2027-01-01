@@ -452,7 +452,12 @@ namespace osum.GameplayElements
                     {
                         // A spinner needs to award the last rotation points
                         // before its final judgement, including in Autoplay.
-                        if (Player.Autoplay && !(h is Spinner) && !h.IsHit && hitObjectNow >= h.StartTime)
+                        if (!(h is Spinner) && !h.IsHit && hitObjectNow >= h.StartTime &&
+                            (Player.Autoplay
+#if MODERN
+                            || RelaxPress(h, hitObjectNow)
+#endif
+                            ))
                             TriggerScoreChange(h.Hit(), h, i);
                         // Drain all checkpoints crossed by this display frame.
                         // Each intermediate event advances its scoring cursor.
@@ -527,7 +532,11 @@ namespace osum.GameplayElements
             for (int i = ProcessFrom; i <= ProcessTo; i++)
             {
                 HitObject h = objects[i];
+#if MODERN
+                if (CanTap(h, tracking))
+#else
                 if (h.HitTestInitial(tracking))
+#endif
                 {
                     index = i;
                     return h;

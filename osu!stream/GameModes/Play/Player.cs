@@ -288,6 +288,9 @@ namespace osum.GameModes.Play
             playfieldBackground = new PlayfieldBackground();
             playfieldBackground.ChangeColour(Difficulty);
             spriteManager.Add(playfieldBackground);
+#if MODERN
+            if (Beatmap?.IsStandard == true) InitConditions();
+#endif
 
             Director.OnTransitionEnded += Director_OnTransitionEnded;
 
@@ -456,7 +459,7 @@ namespace osum.GameModes.Play
             if (beatmapClock != null)
             {
                 Clock.Update(true);
-                beatmapClock.Play();
+                if (!Recovering) beatmapClock.Play();
             }
             else
 #endif
@@ -476,6 +479,7 @@ namespace osum.GameModes.Play
 #endif
             if (GameBase.Instance != null) GameBase.Instance.DisableDimming = false;
 #if MODERN
+            flashlight?.Dispose();
             if (beatmapClock != null && Clock.AudioTimeSource == beatmapClock)
                 Clock.AudioTimeSource = AudioEngine.Music;
             DifficultyManager.Standard = null;
@@ -552,6 +556,7 @@ namespace osum.GameModes.Play
 #if MODERN
             // Sample the playback position at key/touch-down, independent of the
             // monitor refresh rate. Do not advance animation time between frames.
+            if (Recovering || (Mods & Osuld.PlayMods.RX) != 0) return;
             if (beatmapClock != null) Clock.Update(true);
 #endif
             if (Clock.AudioTimeSource?.IsElapsing == true)
@@ -606,6 +611,9 @@ namespace osum.GameModes.Play
         private void comboPain(bool harsh)
         {
             if (Failed) return;
+#if MODERN
+            if (Assisted || Cinema) return;
+#endif
 
             playfieldBackground.FlashColour(Color4.Red, 500).Offset(-250);
 
@@ -793,6 +801,7 @@ namespace osum.GameModes.Play
 
 #if MODERN
             v2?.Judge(CurrentScore, change);
+            CheckCondition(change, hitObject);
 #endif
             if (scoreDisplay != null)
             {
@@ -804,7 +813,7 @@ namespace osum.GameModes.Play
         private void PulseBackground(bool positive)
         {
 #if MODERN
-            if (Osuld.GameHost.Controls?.BackgroundPulse == false) return;
+            if (Cinema || Osuld.GameHost.Controls?.BackgroundPulse == false) return;
 #endif
             if (mapBackgroundImage == null || mapBackgroundImage.Transformations.Count < 2) return;
 
@@ -854,9 +863,25 @@ namespace osum.GameModes.Play
             streamSwitchDisplay?.Draw();
 
 #if MODERN
-            bool hud = this is Tutorial || Osuld.GameHost.Controls?.ShowHud != false;
+            if (Cinema)
+            {
+                if (menu?.MenuDisplayed == true) menu.Draw();
+                return true;
+            }
+            bool hud = this is Tutorial || (Assisted ? AssistHud : Osuld.GameHost.Controls?.ShowHud != false);
 #else
             const bool hud = true;
+#endif
+#if MODERN
+            bool fieldDrawn = flashlight != null;
+            if (fieldDrawn)
+            {
+                HitObjectManager.Draw();
+                if (!IsPaused && !Failed)
+                    flashlight.Draw(HitObjectManager.CursorAt(Clock.AudioTime));
+            }
+#else
+            const bool fieldDrawn = false;
 #endif
             if (hud)
             {
@@ -866,7 +891,11 @@ namespace osum.GameModes.Play
 
             countdown?.Draw();
 
-            if (!hud) HitObjectManager?.Draw();
+            if (fieldDrawn)
+            {
+                if (hud) scoreDisplay?.Draw();
+            }
+            else if (!hud) HitObjectManager?.Draw();
             else if (HitObjectManager != null)
             {
                 if (hitObjectManager.DrawBelowOverlay)
@@ -921,10 +950,15 @@ namespace osum.GameModes.Play
             if (HitObjectManager != null)
             {
                 //this needs to be run even when paused to draw sliders on resuming from resign.
+#if MODERN
+                UpdateConditions();
+                HitObjectManager.Update(!Failed && !Recovering);
+                UpdateAimEffects();
+                if (!FinishModFrame()) CheckForCompletion();
+#else
                 HitObjectManager.Update(!Failed);
-
-                //check whether the map is finished
                 CheckForCompletion();
+#endif
 
                 if (HitObjectManager.ActiveObject is Spinner s)
                     playfieldBackground.Alpha = 1 - s.SpriteBackground.Alpha;
@@ -960,6 +994,9 @@ namespace osum.GameModes.Play
 
         protected virtual bool CheckForCompletion()
         {
+#if MODERN
+            if (Cinema && (AudioEngine.Music.IsElapsing || IsPaused)) return false;
+#endif
             if (HitObjectManager.AllNotesHit && !Director.IsTransitioning && !Completed)
             {
                 Completed = true;
@@ -975,7 +1012,10 @@ namespace osum.GameModes.Play
                         Results.Results.RankableScore = CurrentScore;
                         Results.Results.RankableScore.UseAccuracyBonus = true;
 
-                        GameBase.Scheduler.Add(delegate { Director.ChangeMode(OsuMode.Results, new ResultTransition()); }, 500);
+                        GameBase.Scheduler.Add(delegate
+                        {
+                            if (Director.CurrentMode == this) Director.ChangeMode(OsuMode.Results, new ResultTransition());
+                        }, 500);
                     }
                 }
             }
@@ -986,6 +1026,9 @@ namespace osum.GameModes.Play
         protected virtual void UpdateStream()
         {
             if (Failed) return;
+#if MODERN
+            if (Recovering || Assisted || (Mods & (Osuld.PlayMods.NF | Osuld.PlayMods.TP)) != 0) return;
+#endif
 
             if (HitObjectManager != null && healthBar != null && !HitObjectManager.StreamChanging)
             {
@@ -996,6 +1039,9 @@ namespace osum.GameModes.Play
                     //we are on the lowest available stream difficulty and in failing territory.
                     if (healthBar.CurrentHp == 0 && !Autoplay)
                     {
+#if MODERN
+                        BeginFailure();
+#else
                         playfieldBackground.ChangeColour(PlayfieldBackground.COLOUR_INTRO);
 
                         if (!Completed)
@@ -1013,6 +1059,7 @@ namespace osum.GameModes.Play
                                 menu.ShowFailMenu();
                             }, 1500);
                         }
+#endif
                     }
                     else if (healthBar.CurrentHp < HealthBar.HP_BAR_MAXIMUM / 2)
                         playfieldBackground.ChangeColour(HitObjectManager.ActiveStream, 1 - (float)healthBar.CurrentHp / (HealthBar.HP_BAR_MAXIMUM / 2));

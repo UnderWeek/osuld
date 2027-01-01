@@ -165,6 +165,7 @@ internal sealed class GameView : GameSurface
     private int lastWheelTime, lastVolumeStep;
     private DesktopIndicators indicators;
     private PlayCursor gameCursor;
+    private Cursor hiddenCursor;
     private bool cursorUnavailable;
     private PointF pointer;
     private Point? aim;
@@ -199,6 +200,8 @@ internal sealed class GameView : GameSurface
             Cursor = null;
             gameCursor?.Dispose();
             gameCursor = null;
+            hiddenCursor?.Dispose();
+            hiddenCursor = null;
         };
         PointerPressed += (_, e) =>
         {
@@ -336,7 +339,10 @@ internal sealed class GameView : GameSurface
             game.Resize(Bounds.Width, Bounds.Height);
         // Absolute tablet drivers can move the system cursor without
         // delivering a move event. Keep held slider contacts at that cursor.
-        if (GameApp.CursorPosition != null && (game.Input.IsHeld(Hit1) || game.Input.IsHeld(Hit2)))
+        if (!GameHost.Mobile && Director.CurrentMode is Player { IsPaused: false } play &&
+            play.Mods.Has(PlayMods.RX | PlayMods.FL))
+            play.HitObjectManager.SetAim(SyncKeyboardAim() ? pointer : null);
+        else if (GameApp.CursorPosition != null && (game.Input.IsHeld(Hit1) || game.Input.IsHeld(Hit2)))
             SyncKeyboardAim();
         indicators?.Update(Meter.Rate);
         game.Update();
@@ -361,11 +367,18 @@ internal sealed class GameView : GameSurface
 
     private void UpdateCursor()
     {
+        if (!GameHost.Mobile && Director.CurrentMode is Player { IsPaused: false, Completed: false } player &&
+            player.Mods.Has(PlayMods.AP | PlayMods.CM))
+        {
+            hiddenCursor ??= new Cursor(StandardCursorType.None);
+            if (Cursor != hiddenCursor) Cursor = hiddenCursor;
+            return;
+        }
         bool show = Bindings.GameCursor && !cursorUnavailable && !GameHost.Mobile && !Player.Autoplay &&
             Director.CurrentOsuMode == OsuMode.Play && Director.CurrentMode is Player { IsPaused: false, Completed: false };
         if (!show)
         {
-            if (gameCursor != null && Cursor != null) Cursor = null;
+            if (Cursor != null) Cursor = null;
             return;
         }
         if (gameCursor?.Size != Bindings.CursorSize || gameCursor.Tint != Bindings.CursorColour)
@@ -612,7 +625,10 @@ internal sealed class GameView : GameSurface
             Director.ChangeMode(OsuMode.SongSelect);
         else if (e.PhysicalKey == PhysicalKey.Tab && e.KeyModifiers == KeyModifiers.Shift &&
                  Director.CurrentOsuMode == OsuMode.Play && !GameHost.Mobile)
-            Bindings.ToggleHud();
+        {
+            if (Director.CurrentMode is Player { Assisted: true } assist) assist.AssistHud = !assist.AssistHud;
+            else Bindings.ToggleHud();
+        }
         else if (Director.CurrentMode is OptionsScreen options)
         {
             e.Handled = options.Navigate(e.Key, (e.KeyModifiers & KeyModifiers.Shift) != 0);
@@ -661,9 +677,15 @@ internal sealed class GameView : GameSurface
             secondContact ??= pointer;
             contactOwner = (Player)Director.CurrentMode;
         }
-        else if (Director.CurrentMode is Player { IsPaused: false } && HitKey(e) != 0)
+        else if (Director.CurrentMode is Player { IsPaused: false } playing && HitKey(e) != 0)
         {
-            if (SyncKeyboardAim()) game.Input.Down(HitKey(e), HitKey(e) == Hit2 ? Secondary : pointer);
+            if (playing.Mods.Has(PlayMods.AP))
+            {
+                var target = playing.HitObjectManager.CursorAt(osum.Helpers.Clock.AudioTime);
+                var p = GameBase.GamefieldToStandard(target) * GameBase.BaseToNativeRatio;
+                game.Input.Down(HitKey(e), new PointF(p.X, p.Y));
+            }
+            else if (SyncKeyboardAim()) game.Input.Down(HitKey(e), HitKey(e) == Hit2 ? Secondary : pointer);
         }
         else return;
         e.Handled = true;
@@ -684,6 +706,7 @@ internal sealed class GameView : GameSurface
         else if (Store != null) Store.GoBack();
         else if (Director.CurrentMode is OptionsScreen options) options.GoBack();
         else if (Director.CurrentMode is Tutorial tutorial) tutorial.RequestExit();
+        else if (Director.CurrentMode is Player { Watching: true }) Director.ChangeMode(OsuMode.SongSelect);
         else if (Director.CurrentOsuMode == OsuMode.Play && Director.CurrentMode is Player player) player.menu?.Toggle();
         else if (Director.CurrentOsuMode == OsuMode.Credits) Director.ChangeMode(OsuMode.Options);
         else if (Director.CurrentMode is osum.GameModes.MainMenu.MainMenu menu) return menu.BackToLogo();

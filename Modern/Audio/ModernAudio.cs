@@ -81,7 +81,9 @@ internal sealed class ModernMusic : BackgroundAudioPlayer
     internal Prepared PrepareTrack(byte[] bytes, string id, PlayMods mods = PlayMods.None)
     {
         if (bytes == null || bytes.Length == 0) return null;
-        bool stretch = mods.Has(PlayMods.DT | PlayMods.HT);
+        // Mobile bundles core BASS only. Use its frequency control for
+        // speed mods there so the track still follows the beatmap clock.
+        bool stretch = !GameHost.Mobile && mods.Has(PlayMods.DT | PlayMods.HT);
         int handle = BASS_StreamCreateFile(FileMemoryCopy, bytes, 0, bytes.Length, Prescan | (stretch ? Decode : 0));
         if (handle == 0) return null;
         try
@@ -95,7 +97,7 @@ internal sealed class ModernMusic : BackgroundAudioPlayer
                 handle = output;
                 if (BASS_ChannelSetAttribute(handle, Tempo, (float)((mods.Rate() - 1) * 100)) == 0) return null;
             }
-            else if (mods.Has(PlayMods.NC))
+            else if (mods.Has(PlayMods.NC | PlayMods.DT | PlayMods.HT))
             {
                 if (BASS_ChannelGetAttribute(handle, Frequency, out float hz) == 0 ||
                     BASS_ChannelSetAttribute(handle, Frequency, hz * (float)mods.Rate()) == 0) return null;

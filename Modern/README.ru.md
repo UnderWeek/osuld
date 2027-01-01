@@ -177,6 +177,8 @@ dotnet build Modern/Desktop -c Release -r osx-arm64 --self-contained -o dist/mac
 Modern/scripts/macos-bundle.sh dist/mac-test dist/osuld.app
 ```
 
+На Android и iOS моды Double Time и Half Time меняют высоту звука вместе со скоростью. На ПК высота звука сохраняется.
+
 Для Android подготовьте JDK 21 и Android SDK со средствами сборки, укажите `JAVA_HOME` и `ANDROID_HOME`. При первой сборке MSBuild загрузит BASS с сайта производителя и проверит SHA-256 архива.
 
 ```sh

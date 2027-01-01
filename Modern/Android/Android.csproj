@@ -9,6 +9,10 @@
     <ApplicationVersion>1</ApplicationVersion>
     <ApplicationDisplayVersion>1.0</ApplicationDisplayVersion>
     <AndroidPackageFormats>apk</AndroidPackageFormats>
+    <!-- Scope the ABI list to the app. A global RuntimeIdentifiers property
+         would also be applied to Game and Library during restore. -->
+    <RuntimeIdentifiers Condition="'$(OsuldAndroidFamily)' == 'arm'">android-arm64;android-arm</RuntimeIdentifiers>
+    <RuntimeIdentifiers Condition="'$(OsuldAndroidFamily)' == 'x86'">android-x64;android-x86</RuntimeIdentifiers>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../Game/Game.csproj" />

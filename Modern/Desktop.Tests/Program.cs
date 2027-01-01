@@ -78,6 +78,17 @@ try
         Until(() => Picker()?.Browsing == true && !Director.IsTransitioning, "open picker");
         Settle(850);
         Capture("lazer-songs");
+        window.Width = 1470;
+        window.Height = 920;
+        Settle(320);
+        Capture("lazer-songs-mac");
+        window.Width = 800;
+        window.Height = 600;
+        Settle(320);
+        Capture("lazer-songs-narrow");
+        window.Width = 1136;
+        window.Height = 640;
+        Settle(230);
         window.KeyTextInput(args[inspect + 2]);
         Settle(250);
         KeyTap(PhysicalKey.Enter);

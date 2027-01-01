@@ -13,7 +13,7 @@ namespace osum.Graphics.Renderers;
 
 internal sealed class NativeTextRendererDesktop : NativeTextRenderer
 {
-    private static readonly SKTypeface medium = Face("Medium");
+    internal static readonly SKTypeface Medium = Face("Medium");
     private static readonly SKTypeface heavy = Face("CondensedExtraBold");
 
     private static SKTypeface MatchMissingGlyph(SKTypeface face, string text, bool bold)
@@ -63,7 +63,7 @@ internal sealed class NativeTextRendererDesktop : NativeTextRenderer
         text ??= "";
         using var paint = new SKPaint
         {
-            Typeface = bold ? heavy : medium, TextSize = Math.Clamp(size, 1, 512),
+            Typeface = bold ? heavy : Medium, TextSize = Math.Clamp(size, 1, 512),
             Color = GL.Tint(colour.R, colour.G, colour.B, colour.A), IsAntialias = true
         };
         // Original Futura files don't contain glyphs for every localisation.

@@ -2,6 +2,7 @@ using System;
 using OpenTK;
 using OpenTK.Graphics.OpenGL;
 using Osuld;
+using osum.Graphics.Renderers;
 using osum.Graphics.Sprites;
 using SkiaSharp;
 
@@ -12,9 +13,11 @@ namespace osum.GameModes.SongSelect;
 internal sealed class SongDifficultyStrip : pDrawable
 {
     private const float pitch = 12, right = 8, centreY = 46;
-    private const int perLine = 16;
+    private const int singleLine = 16, maxSlots = 40;
     private readonly Song song;
     private readonly SKPaint paint = new() { IsAntialias = true };
+    private readonly int columns, count;
+    private readonly string extra;
 
     internal SongDifficultyStrip(Song song, float depth)
     {
@@ -22,14 +25,26 @@ internal sealed class SongDifficultyStrip : pDrawable
         DrawDepth = depth;
         Field = FieldTypes.Standard;
         Origin = OriginTypes.TopLeft;
+        int slots = Math.Min(song.Count, maxSlots);
+        columns = slots <= singleLine ? slots : (slots + 1) / 2;
+        Scale = new Vector2(columns * pitch, slots <= singleLine ? 12 : 25);
+        count = song.Count > maxSlots ? maxSlots - 3 : slots;
+        if (count < song.Count)
+        {
+            extra = "+" + (song.Count - count);
+            paint.Typeface = NativeTextRendererDesktop.Medium;
+            paint.TextAlign = SKTextAlign.Center;
+            paint.TextSize = 12;
+            paint.TextSize *= Math.Min(1, (pitch * 3 - 2) / paint.MeasureText(extra));
+        }
         AlwaysDraw = true;
         Alpha = 1;
     }
 
-    internal override void UpdateFieldPosition()
+    internal void Layout(pText artist)
     {
-        Offset = new Vector2(GameBase.BaseSize.X - right - pitch * Math.Min(perLine, song.Count), centreY - pitch / 2);
-        base.UpdateFieldPosition();
+        Offset = new Vector2(GameBase.BaseSize.X - right - Scale.X, centreY - Scale.Y / 2);
+        artist.Fit(Offset.X - artist.Offset.X - 10, 40);
     }
 
     public override bool Draw()
@@ -41,18 +56,37 @@ internal sealed class SongDifficultyStrip : pDrawable
         canvas.Scale(GameBase.BaseToNativeRatioAligned);
         var colours = song.Colours;
         var alpha = AlphaAppliedColour.A;
-        int count = Math.Min(colours.Length, perLine * 2);
         for (int i = 0; i < count; i++)
         {
-            float x = pitch * (i % perLine + .5f);
-            float y = count <= perLine ? pitch / 2 : i < perLine ? -1 : pitch;
+            float x = pitch * (i % columns + .5f);
+            float y = pitch / 2;
+            if (i >= columns)
+            {
+                if (extra == null && count % 2 != 0) x += pitch;
+                y += 13;
+            }
             var colour = colours[i];
+            // Lift the gap behind dark rings so even a black rating is
+            // legible over the original black panel.
+            float light = (colour.Red + 2 * colour.Green + colour.Blue) / 4f;
+            float contrast = Math.Clamp((95 - light) / 75, 0, 1);
+            if (contrast > 0)
+            {
+                paint.Color = new SKColor(191, 212, 229, (byte)(190 * contrast * alpha));
+                paint.Style = SKPaintStyle.Fill;
+                canvas.DrawCircle(x, y, 4.9f, paint);
+            }
             paint.Color = colour.WithAlpha((byte)(255 * alpha));
             paint.Style = SKPaintStyle.Stroke;
             paint.StrokeWidth = 1.05f;
             canvas.DrawCircle(x, y, 4.2f, paint);
             paint.Style = SKPaintStyle.Fill;
             canvas.DrawCircle(x, y, 2.4f, paint);
+        }
+        if (extra != null)
+        {
+            paint.Color = new SKColor(208, 221, 231, (byte)(255 * alpha));
+            canvas.DrawText(extra, Scale.X - pitch * 1.5f, 23, paint);
         }
         canvas.Restore();
         return true;

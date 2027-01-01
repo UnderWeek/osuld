@@ -384,6 +384,11 @@ namespace osum.GameModes.Play
             }
 
             CurrentScore = new Score { UseAccuracyBonus = false };
+#if MODERN
+            CurrentScore.Mods = Mods;
+            if ((Mods & Osuld.PlayMods.V2) != 0)
+                v2 = new ScoreV2(HitObjectManager.ActiveStreamObjects);
+#endif
         }
 
         protected virtual void loadBeatmap()
@@ -478,7 +483,11 @@ namespace osum.GameModes.Play
 
             if (Beatmap != null)
             {
-                if (Clock.ModeTime > 5000 && !Autoplay && GameBase.Instance != null)
+                if (Clock.ModeTime > 5000 && !Autoplay && GameBase.Instance != null
+#if MODERN
+                    && CurrentScore?.Ranked == true
+#endif
+                    )
                 {
                     BeatmapDatabase.GetDifficultyInfo(Beatmap, Difficulty).Playcount++;
                     BeatmapDatabase.Write();
@@ -782,6 +791,9 @@ namespace osum.GameModes.Play
                     healthBar.IncreaseCurrentHp(healthChange * (Difficulty == Difficulty.Normal ? Beatmap.HpStreamAdjustmentMultiplier : 1));
             }
 
+#if MODERN
+            v2?.Judge(CurrentScore, change);
+#endif
             if (scoreDisplay != null)
             {
                 scoreDisplay.SetScore(CurrentScore.totalScore);

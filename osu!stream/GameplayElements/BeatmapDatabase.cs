@@ -14,7 +14,11 @@ namespace osum.GameplayElements
 {
     internal static class BeatmapDatabase
     {
+#if MODERN
+        internal const int DATABASE_VERSION = 13;
+#else
         internal const int DATABASE_VERSION = 12;
+#endif
         private const string FILENAME = "osu!.db";
 
         private static string databasePath => GameBase.Instance.PathConfig + FILENAME;
@@ -97,6 +101,12 @@ namespace osum.GameplayElements
         {
             Initialize();
 
+#if MODERN
+            // The first write with mod-aware personal bests keeps a copy
+            // of the previous profile for anyone running an older build.
+            if (Version >= 4 && Version < DATABASE_VERSION && File.Exists(databasePath) && !File.Exists(databasePath + ".pre-mods"))
+                File.Copy(databasePath, databasePath + ".pre-mods");
+#endif
             Version = DATABASE_VERSION;
 
             string filename = databasePath;
@@ -190,6 +200,14 @@ namespace osum.GameplayElements
             {
                 HighScore = new Score();
                 HighScore.ReadFromStream(sr);
+#if MODERN
+                if (BeatmapDatabase.Version >= 13)
+                {
+                    var mods = (Osuld.PlayMods)sr.ReadInt32();
+                    if (Osuld.ModRules.IsValid(mods) && (mods & Osuld.ModRules.Practice) == 0)
+                        HighScore.Mods = mods;
+                }
+#endif
             }
 
             Playcount = sr.ReadUInt16();
@@ -200,6 +218,9 @@ namespace osum.GameplayElements
             sw.Write(HighScore != null);
 
             HighScore?.WriteToStream(sw);
+#if MODERN
+            if (HighScore != null) sw.Write((int)HighScore.Mods);
+#endif
 
             sw.Write(Playcount);
         }

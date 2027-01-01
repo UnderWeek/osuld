@@ -1,11 +1,13 @@
 using Osuld;
 using osum.Audio;
+using osum.GameplayElements.Scoring;
 
 namespace osum.GameModes.Play;
 
 public partial class Player
 {
     internal PlayMods Mods => HitObjectManager?.Mods ?? PlayMods.None;
+    private ScoreV2 v2;
 
     private static bool PrepareAudio()
     {

@@ -62,6 +62,8 @@ namespace osum.GameModes.SongSelect
                 panel.s_Text.Text = score.date == default
                     ? LocalisationManager.GetString(OsuString.HighScore).TrimEnd(':')
                     : score.date.ToString("g", Osuld.GameHost.Language);
+                if (score.Mods != Osuld.PlayMods.None)
+                    panel.s_Text.Text = Osuld.ModRules.Codes(score.Mods) + "   " + panel.s_Text.Text;
                 panel.s_Text.TextBounds.X = 235;
                 panel.s_Text.TextAlignment = Graphics.Renderers.TextAlignment.LeftFixed;
                 panel.Sprites.ForEach(s => s.Position = new Vector2(0, 50 + (ScorePanel.PANEL_HEIGHT + 3) * index));

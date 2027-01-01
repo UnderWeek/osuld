@@ -89,6 +89,19 @@ namespace osum.GameModes.Results
             title.TextBounds.X = Math.Max(1, (GameBase.BaseSize.X - title.Position.X - 150) * GameBase.InputToFixedWidthAlign);
 #endif
             layer1.Add(title);
+#if MODERN
+            if (RankableScore.Mods != Osuld.PlayMods.None)
+            {
+                string suffix = RankableScore.Ranked
+                    ? Osuld.ModRules.Multiplier(RankableScore.Mods).ToString("0.00", GameBase.nfi) + "×"
+                    : Osuld.SongLibrary.T("Unranked", "Без рейтинга");
+                var modLine = new pText(Osuld.ModRules.Codes(RankableScore.Mods) + "   " + suffix, 18,
+                    new Vector2(18, 106), .95f, true, Color4.GreenYellow)
+                    { Field = FieldTypes.StandardSnapRight, Origin = OriginTypes.CentreRight, TextShadow = true };
+                modLine.Fit(GameBase.BaseSize.X - 490, 26);
+                layer1.Add(modLine);
+            }
+#endif
 
             pTexture modeTex;
             switch (Player.Difficulty)
@@ -308,25 +321,30 @@ namespace osum.GameModes.Results
                     RankableScore.accuracy == 1 && RankableScore.totalScore - RankableScore.spinnerBonusScore != Score.MAX_SCORE)
                     RankableScore.comboBonusScore = Score.MAX_SCORE - RankableScore.accuracyBonusScore - RankableScore.hitScore;
 
-                DifficultyScoreInfo bmi = BeatmapDatabase.GetDifficultyInfo(Player.Beatmap, Player.Difficulty);
 #if MODERN
-                Osuld.LocalScores.Record(Player.Beatmap, Player.Difficulty, RankableScore, bmi.HighScore);
+                if (RankableScore.Ranked)
 #endif
-                if (bmi.HighScore == null || RankableScore.totalScore > bmi.HighScore.totalScore)
                 {
-                    if (
+                    DifficultyScoreInfo bmi = BeatmapDatabase.GetDifficultyInfo(Player.Beatmap, Player.Difficulty);
 #if MODERN
-                    !Player.Beatmap.IsStandard &&
+                    Osuld.LocalScores.Record(Player.Beatmap, Player.Difficulty, RankableScore, bmi.HighScore);
 #endif
-                    bmi.difficulty == Difficulty.Normal && RankableScore.Ranking >= Rank.A && (bmi.HighScore == null || bmi.HighScore.Ranking < Rank.A))
-                        unlockedExpert = true;
+                    if (bmi.HighScore == null || RankableScore.totalScore > bmi.HighScore.totalScore)
+                    {
+                        if (
+#if MODERN
+                        !Player.Beatmap.IsStandard &&
+#endif
+                        bmi.difficulty == Difficulty.Normal && RankableScore.Ranking >= Rank.A && (bmi.HighScore == null || bmi.HighScore.Ranking < Rank.A))
+                            unlockedExpert = true;
 
-                    isPersonalBest = true;
-                    bmi.HighScore = RankableScore;
-                    BeatmapDatabase.Write();
+                        isPersonalBest = true;
+                        bmi.HighScore = RankableScore;
+                        BeatmapDatabase.Write();
+                    }
+                    else if (bmi.HighScore != null && RankableScore.Ranking > bmi.HighScore.Ranking)
+                        bmi.HighScore.Ranking = RankableScore.Ranking;
                 }
-                else if (bmi.HighScore != null && RankableScore.Ranking > bmi.HighScore.Ranking)
-                    bmi.HighScore.Ranking = RankableScore.Ranking;
 
                 //Average Timing
                 avg = (float)RankableScore.hitOffsetMilliseconds / Math.Max(1, RankableScore.hitOffsetCount);
@@ -528,10 +546,10 @@ namespace osum.GameModes.Results
             ScheduleResult(delegate
             {
                 AudioEngine.PlaySample(OsuSamples.RankingBam);
-                countScoreHit.ShowInt(RankableScore.hitScore, 6);
+                countScoreHit.ShowInt(RankableScore.AdjustedHits, 6);
                 countScoreHit.AdditiveFlash(500, 1);
 
-                addedScore += RankableScore.hitScore;
+                addedScore += RankableScore.AdjustedHits;
                 countTotalScore.ShowInt(addedScore, 6, true);
                 countTotalScore.FlashColour(Color4.White, 1000);
             }, time);
@@ -541,11 +559,11 @@ namespace osum.GameModes.Results
             ScheduleResult(delegate
             {
                 AudioEngine.PlaySample(OsuSamples.RankingBam);
-                countScoreCombo.ShowInt(RankableScore.comboBonusScore, 6);
+                countScoreCombo.ShowInt(RankableScore.AdjustedCombo, 6);
                 countScoreCombo.AdditiveFlash(500, 1);
 
 
-                addedScore += RankableScore.comboBonusScore;
+                addedScore += RankableScore.AdjustedCombo;
                 countTotalScore.ShowInt(addedScore, 6, true);
                 countTotalScore.FlashColour(Color4.White, 1000);
             }, time);
@@ -555,10 +573,10 @@ namespace osum.GameModes.Results
             ScheduleResult(delegate
             {
                 AudioEngine.PlaySample(OsuSamples.RankingBam);
-                countScoreAccuracy.ShowInt(RankableScore.accuracyBonusScore, 6);
+                countScoreAccuracy.ShowInt(RankableScore.AdjustedAccuracy, 6);
                 countScoreAccuracy.AdditiveFlash(500, 1);
 
-                addedScore += RankableScore.accuracyBonusScore;
+                addedScore += RankableScore.AdjustedAccuracy;
                 countTotalScore.ShowInt(addedScore, 6, true);
                 countTotalScore.FlashColour(Color4.White, 1000);
             }, time);
@@ -568,10 +586,10 @@ namespace osum.GameModes.Results
             ScheduleResult(delegate
             {
                 AudioEngine.PlaySample(OsuSamples.RankingBam);
-                countScoreSpin.ShowInt(RankableScore.spinnerBonusScore, 6);
+                countScoreSpin.ShowInt(RankableScore.AdjustedSpin, 6);
                 countScoreSpin.AdditiveFlash(500, 1);
 
-                addedScore += RankableScore.spinnerBonusScore;
+                addedScore += RankableScore.AdjustedSpin;
                 countTotalScore.ShowInt(addedScore, 6, true);
                 countTotalScore.FlashColour(Color4.White, 1000);
             }, time);

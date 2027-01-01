@@ -29,6 +29,7 @@ var root = Directory.CreateTempSubdirectory("osuld-desktop-").FullName;
 Environment.SetEnvironmentVariable("OSULD_HOME", root);
 bool devices = args.Contains("--input");
 bool mods = args.Contains("--mods");
+if (mods) ModResultTests.LegacyFile(root);
 string stable = LibraryFixture.Write(Path.Join(root, "cache", "fixtures"), includeSlider: devices || mods);
 bool menus = args.Contains("--menus");
 int inspect = Array.IndexOf(args, "--inspect-lazer");
@@ -458,6 +459,7 @@ void ModFlow()
     Until(() => Picker()?.VisibleCircles > 0, "select standard chart");
     Settle(950);
     Capture("mod-chart");
+    ModResultTests.Verify(root, Player.Beatmap);
     Click(260, 608);
     Check(Picker().ModsOpen, "open mods in the native footer");
     KeyTap(PhysicalKey.S, RawInputModifiers.Shift);

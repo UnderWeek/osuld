@@ -50,7 +50,7 @@ internal static class LocalScores
 
     internal static void Record(Beatmap map, Difficulty difficulty, Score score, Score previous)
     {
-        if (score.totalHits == 0) return;
+        if (!score.Ranked || score.totalHits == 0) return;
         try
         {
             string path = FileFor(map, difficulty);
@@ -77,13 +77,14 @@ internal static class LocalScores
 
 [method: JsonConstructor]
 internal sealed record ScoreRecord(DateTime? PlayedAt, ushort Great, ushort Ok, ushort Meh, ushort Misses,
-    ushort MaxCombo, int Hit, int Combo, int Spin, int Offset, int OffsetCount)
+    ushort MaxCombo, int Hit, int Combo, int Spin, int Offset, int OffsetCount, PlayMods Mods = PlayMods.None)
 {
     internal ScoreRecord(Score s, DateTime? playedAt) : this(playedAt, s.count300, s.count100, s.count50,
         s.countMiss, s.maxCombo, s.hitScore, s.comboBonusScore, s.spinnerBonusScore,
-        s.hitOffsetMilliseconds, s.hitOffsetCount) { }
+        s.hitOffsetMilliseconds, s.hitOffsetCount, s.Mods) { }
 
-    internal bool Valid => Great + Ok + Meh + Misses > 0 && Hit >= 0 && Combo >= 0 && Spin >= 0 &&
+    internal bool Valid => Mods.IsValid() && !Mods.Has(ModRules.Practice) &&
+                           Great + Ok + Meh + Misses > 0 && Hit >= 0 && Combo >= 0 && Spin >= 0 &&
                            (long)Hit + Combo + Spin + Score.ACCURACY_BONUS_AMOUNT < int.MaxValue;
     internal int Total => ToScore(0).totalScore;
 
@@ -93,7 +94,7 @@ internal sealed record ScoreRecord(DateTime? PlayedAt, ushort Great, ushort Ok, 
         count300 = Great, count100 = Ok, count50 = Meh, countMiss = Misses, maxCombo = MaxCombo,
         hitScore = Hit, comboBonusScore = Combo, spinnerBonusScore = Spin,
         hitOffsetMilliseconds = Offset, hitOffsetCount = OffsetCount,
-        OnlineRank = position, guest = true
+        OnlineRank = position, guest = true, Mods = Mods
     };
 }
 

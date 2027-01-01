@@ -4,7 +4,7 @@ using osum.Helpers;
 
 namespace osum.GameplayElements.Scoring
 {
-    public class Score : bSerializable
+    public partial class Score : bSerializable
     {
         public string Username;
         public int Id;
@@ -24,6 +24,9 @@ namespace osum.GameplayElements.Scoring
         {
             get
             {
+#if MODERN
+                if ((Mods & (Osuld.PlayMods.V2 | Osuld.PlayMods.TP)) != 0) return ModAccuracyBonus;
+#endif
                 if (!UseAccuracyBonus) return 0;
 
                 return (int)Math.Round(Math.Max(0, accuracy - 0.60) / 0.4 * ACCURACY_BONUS_AMOUNT);
@@ -33,7 +36,15 @@ namespace osum.GameplayElements.Scoring
         public int hitScore;
         public bool UseAccuracyBonus = true;
 
+#if MODERN
+        public int totalScore => Adjust((long)spinnerBonusScore + hitScore + comboBonusScore + accuracyBonusScore);
+#else
         public int totalScore => spinnerBonusScore + hitScore + comboBonusScore + accuracyBonusScore;
+        internal int AdjustedHits => hitScore;
+        internal int AdjustedCombo => comboBonusScore;
+        internal int AdjustedAccuracy => accuracyBonusScore;
+        internal int AdjustedSpin => spinnerBonusScore;
+#endif
 
         public const int ACCURACY_BONUS_AMOUNT = 400000;
         public const int HIT_PLUS_COMBO_BONUS_AMOUNT = MAX_SCORE - ACCURACY_BONUS_AMOUNT;
@@ -167,7 +178,11 @@ namespace osum.GameplayElements.Scoring
             }
         }
 
-        internal virtual float accuracy => totalHits > 0 ? (float)(count50 * 1 + count100 * 2 + count300 * 4) / (totalHits * 4) : 0;
+        internal virtual float accuracy =>
+#if MODERN
+            (Mods & (Osuld.PlayMods.V2 | Osuld.PlayMods.TP)) != 0 ? ModAccuracy :
+#endif
+            totalHits > 0 ? (float)(count50 * 1 + count100 * 2 + count300 * 4) / (totalHits * 4) : 0;
 
         internal virtual int totalHits => count50 + count100 + count300 + countMiss;
 

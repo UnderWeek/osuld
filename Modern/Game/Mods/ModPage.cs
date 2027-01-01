@@ -90,7 +90,7 @@ internal sealed class ModPage : SpriteManager
         multiplier = Label("", X(0), Y(4), 29, Color4.White, cell, true);
         summary = Label("", X(0), Y(5), 17, Color4.White, cell);
         hint = Label("", w / 2, Y(6) + pitch, 17, Color4.White, w - 80);
-        Button(X(1), h - 33, cell, 40, Reset);
+        Button(X(1), h - 33, cell, 40, ResetMods);
         Label(T("Reset", "Сбросить"), X(1), h - 33, 22, Color4.White, cell - 20);
         Button(X(2), h - 33, cell, 40, close);
         Label(T("Done", "Готово"), X(2), h - 33, 22, Color4.White, cell - 20);
@@ -170,7 +170,7 @@ internal sealed class ModPage : SpriteManager
         Refresh();
     }
 
-    private void Reset()
+    private void ResetMods()
     {
         SongSelectMode.SelectedMods = None;
         AudioEngine.PlaySample(OsuSamples.MenuBack);
@@ -180,7 +180,7 @@ internal sealed class ModPage : SpriteManager
     internal void KeyPress(PhysicalKey key, bool shift)
     {
         if (key is PhysicalKey.Enter or PhysicalKey.F1 or PhysicalKey.Digit2) { close(); return; }
-        if (key is PhysicalKey.Backspace or PhysicalKey.Digit1 or PhysicalKey.Delete) { Reset(); return; }
+        if (key is PhysicalKey.Backspace or PhysicalKey.Digit1 or PhysicalKey.Delete) { ResetMods(); return; }
         if (key == PhysicalKey.Space) { Select(focus); return; }
         if (key is PhysicalKey.Tab or PhysicalKey.ArrowUp or PhysicalKey.ArrowDown or PhysicalKey.ArrowLeft or PhysicalKey.ArrowRight)
         {

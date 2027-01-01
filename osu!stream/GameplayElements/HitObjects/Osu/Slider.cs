@@ -160,6 +160,9 @@ namespace osum.GameplayElements.HitObjects.Osu
         /// The points in progress that ticks are to be placed (based on decimal values 0 - 1).
         /// </summary>
         private readonly List<double> scoringPoints = new List<double>();
+#if MODERN
+        internal int TickCount => scoringPoints.Count * RepeatCount;
+#endif
 
         /// <summary>
         /// cuz snackin' iz chestin'
@@ -312,7 +315,7 @@ namespace osum.GameplayElements.HitObjects.Osu
             //tick calculations
             double tickCount = PathLength / TickDistance;
             int actualTickCount = DifficultyManager.IsStandard
-                ? (int)Math.Floor((PathLength - Velocity * 0.01) / TickDistance)
+                ? Math.Max(0, (int)Math.Ceiling((PathLength - Velocity * 0.01) / TickDistance) - 1)
                 : (int)Math.Ceiling(Math.Round(tickCount, 1)) - 1;
 
             double tickNumber = 0;
@@ -674,28 +677,30 @@ namespace osum.GameplayElements.HitObjects.Osu
 
             if (!Player.Autoplay)
             {
-                float radius = DifficultyManager.HitObjectRadiusSolidGamefieldHittable * 1.1f;
-
-                if (trackingPoint == null)
+                float radius = DifficultyManager.HitObjectRadiusSolidGamefieldHittable;
+                float acquire = DifficultyManager.IsStandard ? radius : radius * 1.1f;
+                float follow = DifficultyManager.IsStandard ? radius * 2.4f : acquire * 2;
+                acquire *= acquire;
+                follow *= follow;
+                // Changing buttons on the same frame as a tick must not
+                // interrupt an otherwise continuous hold.
+                if (trackingPoint != null)
                 {
-                    if (InputManager.IsPressed)
+                    if (!trackingPoint.Valid || pMathHelper.DistanceSquared(trackingPoint.GamefieldPosition, TrackingPosition) > follow)
                     {
-                        //todo: isPressed should *probably* be an attribute of a trackingPoint.
-                        //this is only required at the moment with  mouse, an will always WORK correctly even with multiple touches, but logically doesn't make much sense.
-
-                        //check each tracking point to find if any are usable
-                        foreach (TrackingPoint p in InputManager.TrackingPoints)
-                        {
-                            if (pMathHelper.DistanceSquared(p.GamefieldPosition, TrackingPosition) < radius * radius)
-                            {
-                                trackingPoint = p;
-                                break;
-                            }
-                        }
+                        if (DifficultyManager.IsStandard && !trackingPoint.Valid) acquire = follow;
+                        trackingPoint = null;
                     }
                 }
-                else if (!trackingPoint.Valid || pMathHelper.DistanceSquared(trackingPoint.GamefieldPosition, TrackingPosition) > radius * radius * 4)
-                    trackingPoint = null;
+                if (trackingPoint == null)
+                    foreach (TrackingPoint point in InputManager.TrackingPoints)
+                    {
+                        if (point.Valid && pMathHelper.DistanceSquared(point.GamefieldPosition, TrackingPosition) < acquire)
+                        {
+                            trackingPoint = point;
+                            break;
+                        }
+                    }
             }
 
             //Check is the state of tracking changed.
@@ -714,8 +719,24 @@ namespace osum.GameplayElements.HitObjects.Osu
                 }
             }
 
-            //Check if we've hit a new endpoint...
-            if ((int)progressCurrent != progressEndpointProcessed)
+            // Judge the earliest outstanding event, even when the frame
+            // crossed both a tick and a reversal. The span being judged can
+            // precede the one the ball is currently travelling along.
+            int span = progressEndpointProcessed;
+            bool reverse = (span & 1) != 0;
+            int next = lastJudgedScoringPoint + 1;
+            int tick = reverse ? scoringPoints.Count - 1 - next : next;
+            bool tickDue = next < scoringPoints.Count &&
+                progressCurrent >= span + (reverse ? 1 - scoringPoints[tick] : scoringPoints[tick]);
+
+            // Lazer allows the tail to be secured up to 36 ms early, but
+            // only after the head and all earlier ticks/reversals are judged.
+            // Keep the ball and end sound on the original timeline.
+            if (DifficultyManager.IsStandard && span + 1 == RepeatCount && next == scoringPoints.Count &&
+                HitCircleStart.IsHit && IsTracking && now >= EndTime - 36)
+                tailHeld = true;
+
+            if (progressCurrent >= span + 1 && (!DifficultyManager.IsStandard || !tickDue))
             {
                 lastJudgedEndpoint++;
                 progressEndpointProcessed++;
@@ -724,10 +745,10 @@ namespace osum.GameplayElements.HitObjects.Osu
 
                 bool finished = RepeatCount - lastJudgedEndpoint == 0;
 
-                if (IsTracking)
+                if (IsTracking || (finished && tailHeld))
                 {
                     playRebound();
-                    if (!finished)
+                    if (!finished && progressCurrent < lastJudgedEndpoint + 1)
                         burstEndpoint();
                     totalScoreValue++;
                 }
@@ -763,16 +784,7 @@ namespace osum.GameplayElements.HitObjects.Osu
 
                 return IsTracking ? ScoreChange.SliderRepeat : ScoreChange.MissMinor;
             }
-            //Check if we've hit a new scoringpoint...
-
-            int judgePointNormalized = isReversing ? scoringPoints.Count - 1 - (lastJudgedScoringPoint + 1) : lastJudgedScoringPoint + 1;
-
-            if (lastJudgedScoringPoint < scoringPoints.Count - 1 &&
-                (
-                    (isReversing && normalizeProgress(progressCurrent) < scoringPoints[judgePointNormalized]) ||
-                    (!isReversing && normalizeProgress(progressCurrent) > scoringPoints[judgePointNormalized])
-                )
-            )
+            if (tickDue)
             {
                 if (!HitCircleStart.IsHit)
                 {
@@ -782,39 +794,24 @@ namespace osum.GameplayElements.HitObjects.Osu
 
                 lastJudgedScoringPoint++;
 
-                if (IsTracking)
+                // A consumed or missed tick must not float behind the ball.
+                // Restore it for the next span, never a span already passed.
+                pDrawable point = spriteCollectionScoringPoints[tick];
+                point.Alpha = 0;
+                if (span + 1 < RepeatCount)
                 {
-                    totalScoreValue++;
-                    playTick();
-
-                    pDrawable point = spriteCollectionScoringPoints[judgePointNormalized];
-
-                    point.Alpha = 0;
-
-
-                    if (spriteFollowCircle.Transformations.Find(t => t.Type == TransformationType.Scale) == null)
-                        spriteFollowCircle.Transform(new TransformationF(TransformationType.Scale, 1.05f, 1, now, now + 100, EasingTypes.OutHalf));
-
-                    if (RepeatCount > progressCurrent + 1)
-                    {
-                        //we still have more repeats to go.
-                        int nextRepeatStartTime = (int)(StartTime + (EndTime - StartTime) * (((int)progressCurrent + 1) / (float)RepeatCount));
-
-                        spriteCollectionScoringPoints[judgePointNormalized].Transform(
-                            new TransformationF(TransformationType.Fade, 0, 1, nextRepeatStartTime - 100, nextRepeatStartTime));
-                        spriteCollectionScoringPoints[judgePointNormalized].Transform(
-                            new TransformationF(TransformationType.Scale, 0, 1, nextRepeatStartTime - 100, nextRepeatStartTime));
-                    }
-                    else
-                    {
-                        //done with the point for good.
-                        point.Transformations.Clear();
-                    }
-
-                    return ScoreChange.SliderTick;
+                    int nextStart = StartTime + (int)((EndTime - StartTime) * ((span + 1d) / RepeatCount));
+                    point.Transform(new TransformationF(TransformationType.Fade, 0, 1, nextStart - 100, nextStart));
+                    point.Transform(new TransformationF(TransformationType.Scale, 0, 1, nextStart - 100, nextStart));
                 }
+                else point.Transformations.Clear();
 
-                return ScoreChange.MissMinor;
+                if (!IsTracking) return ScoreChange.MissMinor;
+                totalScoreValue++;
+                playTick();
+                if (spriteFollowCircle.Transformations.Find(t => t.Type == TransformationType.Scale) == null)
+                    spriteFollowCircle.Transform(new TransformationF(TransformationType.Scale, 1.05f, 1, now, now + 100, EasingTypes.OutHalf));
+                return ScoreChange.SliderTick;
             }
 
             return ScoreChange.Ignore;
@@ -1109,6 +1106,7 @@ namespace osum.GameplayElements.HitObjects.Osu
         private int lastJudgedScoringPoint = -1;
 
         private bool IsEndHit;
+        private bool tailHeld;
         protected double TickDistance;
 
         /// <summary>

@@ -261,6 +261,7 @@ try
     Check(!manual.HandlePressAt(new TrackingPoint(new System.Drawing.PointF(291, 192))), "Outside CS radius");
     Check(manual.HandlePressAt(new TrackingPoint(new System.Drawing.PointF(290, 192))), "Inside CS radius");
     Check(manual.ActiveStreamObjects[0].hitValue == ScoreChange.Hit300, "OD 7.5 gives a 300 at +34 ms");
+    SliderJudgementTests.Run(entry, track);
     var assembly = typeof(Assets).Assembly;
     int bundles = 0;
     foreach (string resource in assembly.GetManifestResourceNames().Where(s => s.EndsWith(".osf2")))

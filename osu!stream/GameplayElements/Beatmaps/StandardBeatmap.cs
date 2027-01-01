@@ -293,7 +293,10 @@ namespace osum.GameplayElements.Beatmaps
             // Bound tick generation while preserving the original end time.
             if (length > 100_000) tickDistance *= length / 100_000;
             if (length / tickDistance > 10_000) throw new InvalidDataException("Slider has too many ticks.");
-            remainingSliderElements -= spans + points.Count + (int)(length / tickDistance);
+            // The score loop may consume several spans in a single frame.
+            // Bound the total number of tick events, including repetitions.
+            int tickCount = Math.Max(0, (int)Math.Ceiling((length - velocity * 0.01) / tickDistance) - 1);
+            remainingSliderElements -= spans + points.Count + tickCount * spans;
             if (remainingSliderElements < 0) throw new InvalidDataException("Too many slider elements.");
 
             var sounds = new List<HitObjectSoundType>();

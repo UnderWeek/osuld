@@ -54,6 +54,7 @@ internal static class LazerCheck
 
             int passed = 0, matched = 0, rendered = 0;
             long objects = 0, sliders = 0, steps = 0;
+            long ticks = 0, repeats = 0, heads = 0;
             foreach (var entry in entries)
             {
                 try
@@ -75,8 +76,16 @@ internal static class LazerCheck
                         throw new InvalidDataException($"Expected {saved.Count} objects, got {notes.Count}.");
 
                     int judged = 0, missed = 0;
-                    manager.OnScoreChanged += (value, _) =>
+                    int chartTicks = 0, chartRepeats = 0, chartHeads = 0, imperfect = 0;
+                    manager.OnScoreChanged += (value, obj) =>
                     {
+                        if (obj is Slider)
+                        {
+                            if (value == ScoreChange.SliderTick) chartTicks++;
+                            if (value == ScoreChange.SliderRepeat) chartRepeats++;
+                            if (value == ScoreChange.SliderEnd) chartHeads++;
+                            if (value == ScoreChange.MissMinor || (value & (ScoreChange.Hit50 | ScoreChange.Hit100)) != 0) imperfect++;
+                        }
                         if ((value & ScoreChange.HitValuesOnly) == 0) return;
                         judged++;
                         if ((value & ScoreChange.Miss) != 0) missed++;
@@ -98,8 +107,17 @@ internal static class LazerCheck
                     }
                     if (!manager.AllNotesHit || judged != notes.Count || missed != 0)
                         throw new InvalidDataException($"{judged}/{notes.Count} judgements, {missed} misses.");
+                    var paths = notes.OfType<Slider>().ToList();
+                    int expectedTicks = paths.Sum(s => s.TickCount);
+                    int expectedRepeats = paths.Sum(s => s.RepeatCount - 1);
+                    if (imperfect != 0 || chartHeads != paths.Count || chartTicks != expectedTicks || chartRepeats != expectedRepeats)
+                        throw new InvalidDataException($"Sliders: {imperfect} partial, {chartHeads}/{paths.Count} heads, " +
+                            $"{chartTicks}/{expectedTicks} ticks, {chartRepeats}/{expectedRepeats} repeats.");
+                    heads += chartHeads;
+                    ticks += chartTicks;
+                    repeats += chartRepeats;
                     objects += judged;
-                    sliders += notes.Count(note => note is Slider);
+                    sliders += paths.Count;
                     passed++;
                 }
                 catch (Exception ex)
@@ -111,6 +129,7 @@ internal static class LazerCheck
 
             Console.WriteLine($"Matched AR and stars {matched}/{expected.Count}. Completed {passed}/{expected.Count} charts.");
             Console.WriteLine($"{objects} objects, {sliders} sliders, {steps} simulated frames, {rendered} rendered.");
+            Console.WriteLine($"Verified {heads} heads, {ticks} slider ticks and {repeats} repeats.");
             if (before != File.GetLastWriteTimeUtc(database))
                 throw new IOException("The lazer database changed during this run. Close lazer and run the test again.");
             if (passed != expected.Count || passed != entries.Count)

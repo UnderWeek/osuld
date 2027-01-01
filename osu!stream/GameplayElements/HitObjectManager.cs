@@ -452,7 +452,16 @@ namespace osum.GameplayElements
                     {
                         if (Player.Autoplay && !h.IsHit && hitObjectNow >= h.StartTime)
                             TriggerScoreChange(h.Hit(), h, i);
-                        TriggerScoreChange(h.CheckScoring(), h, i);
+                        // One display frame can cross several slider checkpoints.
+                        // Each returned intermediate event advances the scoring
+                        // cursor; stop on no event or on the final judgement.
+                        ScoreChange change;
+                        do
+                        {
+                            change = h.CheckScoring();
+                            TriggerScoreChange(change, h, i);
+                        } while (DifficultyManager.IsStandard && h is Slider &&
+                            (change == ScoreChange.SliderTick || change == ScoreChange.SliderRepeat || change == ScoreChange.MissMinor));
                     }
 
                     if (lowestActiveObject < 0)

@@ -119,6 +119,8 @@ internal sealed class GameView : GameSurface
     private int retryTime;
     private bool suppressMouse;
     private float volumeDelta;
+    private PlayCursor gameCursor;
+    private bool cursorUnavailable;
     private PointF pointer;
     private PointF? secondContact;
     private Player contactOwner;
@@ -143,7 +145,13 @@ internal sealed class GameView : GameSurface
             top.RequestAnimationFrame(Frame);
             Focus();
         };
-        DetachedFromVisualTree += (_, _) => top = null;
+        DetachedFromVisualTree += (_, _) =>
+        {
+            top = null;
+            Cursor = null;
+            gameCursor?.Dispose();
+            gameCursor = null;
+        };
         PointerPressed += (_, e) =>
         {
             if (!initialized || !Target.Contains(e.GetPosition(this))) return;
@@ -223,6 +231,7 @@ internal sealed class GameView : GameSurface
             Director.CurrentOsuMode is OsuMode.MainMenu or OsuMode.SongSelect or OsuMode.Store or OsuMode.Options)
             game.Resize(Bounds.Width, Bounds.Height);
         game.Update();
+        UpdateCursor();
         if (retryOwner != null)
         {
             if (retryOwner != Director.CurrentMode || !CanNavigate || retryOwner.Completed || retryOwner.IsPaused) retryOwner = null;
@@ -239,6 +248,30 @@ internal sealed class GameView : GameSurface
         FrameProbe.End(start, "update");
         InvalidateVisual();
         top?.RequestAnimationFrame(Frame);
+    }
+
+    private void UpdateCursor()
+    {
+        bool show = Bindings.GameCursor && !cursorUnavailable && !GameHost.Mobile && !Player.Autoplay &&
+            Director.CurrentOsuMode == OsuMode.Play && Director.CurrentMode is Player { IsPaused: false, Completed: false };
+        if (!show)
+        {
+            if (gameCursor != null && Cursor != null) Cursor = null;
+            return;
+        }
+        if (gameCursor?.Size != Bindings.CursorSize)
+        {
+            Cursor = null;
+            gameCursor?.Dispose();
+            gameCursor = null;
+            try { gameCursor = new PlayCursor(Bindings.CursorSize); }
+            catch (Exception ex) when (ex is NotSupportedException or InvalidOperationException or ArgumentException)
+            {
+                cursorUnavailable = true;
+                return;
+            }
+        }
+        if (Cursor != gameCursor.Pointer) Cursor = gameCursor.Pointer;
     }
 
     private void Track(PointerEventArgs e, bool down)

@@ -16,6 +16,8 @@ internal sealed class DesktopSettings
 
     internal PhysicalKey this[PlayAction action] => keys[(int)action];
     internal bool MouseButtons { get; private set; }
+    internal bool GameCursor { get; private set; }
+    internal int CursorSize { get; private set; }
     internal bool PauseOnFocusLoss { get; private set; }
     internal bool WheelVolume { get; private set; }
     internal int MasterVolume { get; private set; }
@@ -36,6 +38,8 @@ internal sealed class DesktopSettings
                 Assign(action, key);
         }
         MouseButtons = config.GetOptional("MouseButtons", true);
+        GameCursor = config.GetOptional("GameCursor", false);
+        CursorSize = Math.Clamp(config.GetOptional("CursorSize", 100), 50, 200);
         PauseOnFocusLoss = config.GetOptional("PauseOnFocusLoss", true);
         WheelVolume = config.GetOptional("WheelVolume", false);
         MasterVolume = Math.Clamp(config.GetOptional("MasterVolume", 100), 0, 100);
@@ -102,6 +106,11 @@ internal sealed class DesktopSettings
     }
 
     internal void ToggleWheel() => config.SetValue("WheelVolume", WheelVolume = !WheelVolume);
+
+    internal void ToggleCursor() => config.SetValue("GameCursor", GameCursor = !GameCursor);
+
+    internal void SetCursorSize(int percent) =>
+        config.SetValue("CursorSize", CursorSize = Math.Clamp(percent, 50, 200));
 
     internal void ToggleHud() => config.SetValue("ShowHud", ShowHud = !ShowHud);
 

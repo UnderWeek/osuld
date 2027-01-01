@@ -161,6 +161,16 @@ public partial class Options
         });
         wheel.SetStatus(Controls.WheelVolume);
         y += 66;
+        pButton cursor = null;
+        cursor = Button(y, T("Game cursor", "Игровой курсор"), () =>
+        {
+            Controls.ToggleCursor();
+            cursor.SetStatus(Controls.GameCursor);
+        });
+        cursor.SetStatus(Controls.GameCursor);
+        y += 66;
+        Slider(y, T("Cursor size", "Размер курсора"), Controls.CursorSize, 50, 200, "%", Controls.SetCursorSize);
+        y += 66;
         pauseOnFocusLoss = Button(y, T("Pause on focus loss", "Пауза при потере фокуса"), () =>
         {
             Controls.ToggleFocusPause();

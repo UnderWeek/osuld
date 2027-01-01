@@ -417,6 +417,14 @@ void ControlsFlow()
     Click(568, 492);
     Check(!config.ShowHud && !config.BackgroundPulse && config.BackgroundDim == 50,
         "toggle HUD, pulse and background dim");
+    window.MouseWheel(new Point(230, 360), new Vector(0, 6));
+    Settle(820);
+    Capture("mouse-options");
+    Click(568, 438);
+    Click(568, 537);
+    Check(config.GameCursor && config.CursorSize == 125, $"native cursor controls {config.GameCursor}, {config.CursorSize}");
+    var playView = window.GetVisualDescendants().OfType<GameView>().Single();
+    var menuCursor = playView.Cursor;
     KeyTap(PhysicalKey.Escape);
     Until(() => Director.CurrentOsuMode == OsuMode.MainMenu && !Director.IsTransitioning, "leave key bindings");
     KeyTap(PhysicalKey.Enter);
@@ -427,6 +435,7 @@ void ControlsFlow()
     KeyTap(PhysicalKey.Enter);
     Until(() => Director.CurrentOsuMode == OsuMode.Play && !Director.IsTransitioning, "play with custom bindings");
     Settle(1600);
+    Check(playView.Cursor != menuCursor, "custom native cursor in play");
     Capture("no-hud");
     KeyTap(PhysicalKey.Tab, RawInputModifiers.Shift);
     Check(config.ShowHud, "Shift+Tab restores HUD");
@@ -455,6 +464,7 @@ void ControlsFlow()
     Click(1107, 26);
     Check(((Player)Director.CurrentMode).IsPaused, "mouse can still pause");
     Settle(510);
+    Check(playView.Cursor == menuCursor, "system cursor restored on pause");
     KeyTap(PhysicalKey.P);
     Settle(480);
     Check(!((Player)Director.CurrentMode).IsPaused, "custom pause key");

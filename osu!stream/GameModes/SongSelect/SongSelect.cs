@@ -442,7 +442,7 @@ namespace osum.GameModes.SongSelect
         public override bool Draw()
         {
 #if MODERN
-            if (ModsOpen) return modPage.Draw();
+            if (modPage?.CoversPicker == true) return modPage.Draw();
 #endif
             base.Draw();
 
@@ -454,6 +454,9 @@ namespace osum.GameModes.SongSelect
             libraryPanels.Draw();
 #endif
             topmostSpriteManager.Draw();
+#if MODERN
+            if (modPage?.Visible == true) modPage.Draw();
+#endif
             return true;
         }
 
@@ -462,12 +465,8 @@ namespace osum.GameModes.SongSelect
         public override void Update()
         {
 #if MODERN
-            if (ModsOpen) { modPage.Update(); return; }
-            if (modButton != null)
-            {
-                modButton.Bypass = State != SelectState.DifficultySelect || SelectedTrack?.IsStandard != true;
-                modButton.Alpha = s_Footer.Alpha;
-            }
+            UpdateMods();
+            if (ModsOpen) return;
 #endif
             base.Update();
 

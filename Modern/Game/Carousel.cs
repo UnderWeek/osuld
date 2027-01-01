@@ -135,6 +135,7 @@ public partial class SongSelectMode
         }
         else
         {
+            RefreshModButton();
             s_ModeButtonEasy.Colour = Color4.White;
             s_ModeButtonExpert.Colour = mapRequiresUnlock ? Color4.Gray : Color4.White;
             MoveCarousel(difficultySelectOffset, 200);

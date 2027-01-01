@@ -1,10 +1,7 @@
 using Avalonia.Input;
-using OpenTK;
-using OpenTK.Graphics;
 using Osuld;
 using osum.Audio;
 using osum.GameModes.Play;
-using osum.Graphics.Sprites;
 
 namespace osum.GameModes.SongSelect;
 
@@ -15,7 +12,8 @@ public partial class SongSelectMode
     internal static PlayMods SelectedMods { get; set; }
     internal bool ModsOpen { get; private set; }
     private ModPage modPage;
-    private pText modButton;
+    private ModRibbon modButton;
+    private ActiveMods activeMods;
     private PlayMods watchAfterPreview;
     private PlayMods watchOverride;
 
@@ -28,27 +26,32 @@ public partial class SongSelectMode
 
     private void RefreshModButton()
     {
-        if (modButton == null) return;
-        float width = GameBase.BaseSize.X - 428 - 84;
-        modButton.Position = new Vector2(84 + width / 2, 22);
-        string title = SongLibrary.T("Mods", "Моды");
-        modButton.Text = SelectedMods == PlayMods.None
-            ? title + (GameHost.Mobile ? "" : "   F1") : title + "   " + SelectedMods.Codes();
-        modButton.Colour = SelectedMods == PlayMods.None ? Color4.White : Color4.GreenYellow;
-        modButton.Fit(width - 28, 29);
+        if (activeMods == null) return;
+        activeMods.Bind(SelectedTrack?.IsStandard == true ? SelectedMods : PlayMods.None, circles.Pitch);
     }
 
     private void BindMods()
     {
         if (modButton == null)
         {
-            modButton = new pText("", 24, Vector2.Zero, .986f, true, Color4.White)
-            {
-                Field = FieldTypes.StandardSnapBottomLeft, Origin = OriginTypes.Centre, TextShadow = true
-            };
-            topmostSpriteManager.Add(modButton);
+            spriteManager.Add(modButton = new ModRibbon(ModRibbon.Action.Mods, s_Footer));
+            spriteManagerDifficultySelect.Add(activeMods = new ActiveMods(ShowMods));
         }
         RefreshModButton();
+    }
+
+    private void UpdateMods()
+    {
+        if (modPage?.Visible == true)
+        {
+            modPage.Update();
+            if (!modPage.Visible) SetPickerInput(false);
+        }
+        if (modButton != null)
+        {
+            modButton.Bypass = SelectedTrack?.IsStandard != true || s_Footer.Alpha <= 0;
+            modButton.Alpha = s_Footer.Alpha;
+        }
     }
 
     private void ShowMods()
@@ -65,17 +68,17 @@ public partial class SongSelectMode
         ModsOpen = true;
         modPage ??= new ModPage(HideMods);
         modPage.Layout();
-        modPage.InputSuspended = false;
         modPage.Refresh();
-        AudioEngine.PlaySample(OsuSamples.MenuHit);
+        modPage.Animate(true);
+        AudioEngine.PlaySample(OsuSamples.MenuWhoosh);
     }
 
     private void HideMods()
     {
         if (!ModsOpen) return;
         ModsOpen = false;
-        modPage.InputSuspended = true;
-        SetPickerInput(false);
+        modPage.Animate(false);
+        if (!modPage.Visible) SetPickerInput(false);
         if (State == SelectState.DifficultySelect) circles.Bind(SelectedTrack);
         RefreshModButton();
         AudioEngine.PlaySample(OsuSamples.MenuBack);

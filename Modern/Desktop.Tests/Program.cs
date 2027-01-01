@@ -75,6 +75,7 @@ if (devices || mods || modPlays)
     File.AppendAllText(Path.Join(root, "osum.cfg"), "MapSource = 1\nKeyHit1 = D\nKeyHit2 = F\nMouseButtons = 0\nGameCursor = 1\nFpsLimit = 0\n");
 if (inspect >= 0)
     File.AppendAllText(Path.Join(root, "osum.cfg"), $"MapSource = 2\nPathLazer = {Path.GetFullPath(args[inspect + 1])}\n");
+if (args.Contains("--mod-motion")) File.AppendAllText(Path.Join(root, "osum.cfg"), "ShowFps = 0\n");
 if (args.Contains("--missing"))
     File.AppendAllText(Path.Join(root, "osum.cfg"), $"MapSource = 2\nPathLazer = {Path.Join(root, "offline")}\n");
 string frames = Environment.GetEnvironmentVariable("OSULD_TEST_FRAMES");
@@ -172,6 +173,11 @@ try
             Settle(320);
             Capture("lazer-next");
             Console.WriteLine($"Next / {DifficultyCircles.Parameters(Player.Beatmap.Entry)} / stars {Player.Beatmap.Entry.StarRating:F2}");
+        }
+        if (args.Contains("--mod-motion"))
+        {
+            ModAnimation.Record(Picker(), frames ?? root);
+            return;
         }
         if (args.Contains("--mod-preview"))
         {
@@ -546,6 +552,7 @@ void ModFlow()
     ModResultTests.Verify(root, Player.Beatmap);
     Click(260, 608);
     Check(Picker().ModsOpen, "open mods in the native footer");
+    Settle(450);
     KeyTap(PhysicalKey.S, RawInputModifiers.Shift);
     Check(SongSelectMode.SelectedMods.Has(PlayMods.PF), "shift selects perfect");
     KeyTap(PhysicalKey.Digit1);
@@ -553,6 +560,7 @@ void ModFlow()
     Click(210, 166);
     Check(SongSelectMode.SelectedMods == PlayMods.EZ, "mouse selects Easy");
     Click(930, 590);
+    Settle(320);
     Capture("done");
     Check(!Picker().ModsOpen && Picker().VisibleCircles == 5, $"Done preserves the chart {Picker().ModsOpen} / {Picker().VisibleCircles}");
     KeyTap(PhysicalKey.F1);

@@ -237,6 +237,14 @@ namespace osum.GameModes.SongSelect
         private void footer_onClick(object sender, EventArgs e)
         {
             if (State != SelectState.DifficultySelect || InputManager.PrimaryTrackingPoint == null) return;
+#if MODERN
+            float fromRight = GameBase.BaseSize.X - InputManager.PrimaryTrackingPoint.BasePosition.X / GameBase.InputToFixedWidthAlign;
+            if (SelectedTrack?.IsStandard == true && fromRight >= ModRibbon.RankingEdge)
+            {
+                if (GameBase.BaseSize.X - fromRight > 77) ShowMods();
+                return;
+            }
+#endif
             if (InputManager.PrimaryTrackingPoint.BasePosition.X / GameBase.BaseSizeFixedWidth.X > (GameBase.BaseSize.X - 214) / GameBase.BaseSize.X)
             {
 #if MODERN
@@ -250,10 +258,7 @@ namespace osum.GameModes.SongSelect
             {
                 Ranking_Show();
             }
-#if MODERN
-            else if (SelectedTrack?.IsStandard == true && InputManager.PrimaryTrackingPoint.BasePosition.X > 84 * GameBase.InputToFixedWidthAlign)
-                ShowMods();
-#endif
+
 #if !DIST
             else if (GameBase.Mapper)
             {

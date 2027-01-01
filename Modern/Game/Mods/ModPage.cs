@@ -4,6 +4,8 @@ using System.Globalization;
 using Avalonia.Input;
 using OpenTK;
 using OpenTK.Graphics;
+using OpenTK.Graphics.OpenGL;
+using SkiaSharp;
 using Osuld;
 using osum.Audio;
 using osum.Graphics;
@@ -19,7 +21,7 @@ namespace osum.GameModes.SongSelect;
 internal sealed class ModPage : SpriteManager
 {
     private readonly Action close;
-    private readonly List<(PlayMods Mod, pSprite Plate, pSprite Toggle, pText Key)> buttons = new();
+    private readonly List<(PlayMods Mod, ModMedallion Button, pText Name)> buttons = new();
     private pText summary, multiplier, hint;
     private Vector2 layoutSize;
     private int focus;
@@ -52,8 +54,55 @@ internal sealed class ModPage : SpriteManager
     }
 
     private static Color4 Lime => new(184, 234, 0, 255);
-    private static Color4 Dim => new(85, 100, 113, 255);
     private static PlayMods Selected => SongSelectMode.SelectedMods;
+
+    private float from, progress;
+    private int started;
+    private bool entering;
+    internal bool Visible => entering || progress > 0;
+    internal bool CoversPicker => progress >= 1;
+
+    internal void Animate(bool open)
+    {
+        entering = open;
+        from = progress;
+        started = Clock.ModeTime;
+        InputSuspended = true;
+        if (open)
+        {
+            for (int i = 0; i < buttons.Count; i++)
+            {
+                int row = i < 3 ? 0 : i < 10 ? 1 : 2;
+                int col = i - (row == 0 ? 0 : row == 1 ? 3 : 10);
+                buttons[i].Button.EnterAt = started + 40 + row * 37 + col * 11;
+            }
+        }
+        Update();
+    }
+
+    public override void Update()
+    {
+        float t = Math.Clamp((Clock.ModeTime - started) / (entering ? 360f : 260f), 0, 1);
+        progress = entering ? 1 - (1 - from) * MathF.Pow(1 - t, 3) : from * (1 - t * t * t);
+        Position = new Vector2(0, GameBase.BaseSize.Y * (1 - progress));
+        InputSuspended = !entering || progress < .89f;
+        foreach (var item in buttons)
+            item.Name.Alpha = Math.Clamp((Clock.ModeTime - item.Button.EnterAt) / 140f, 0, 1);
+        base.Update();
+    }
+
+    public override bool Draw()
+    {
+        if (progress <= 0) return false;
+        if (progress >= 1) return base.Draw();
+        var canvas = GL.Canvas;
+        canvas.Save();
+        canvas.ClipRect(new SKRect(0, Position.Y * GameBase.BaseToNativeRatioAligned,
+            GameBase.NativeSize.Width, GameBase.NativeSize.Height));
+        bool result = base.Draw();
+        canvas.Restore();
+        return result;
+    }
 
     internal void Layout()
     {
@@ -62,84 +111,86 @@ internal sealed class ModPage : SpriteManager
         Clear();
         buttons.Clear();
         float w = GameBase.BaseSize.X, h = GameBase.BaseSize.Y;
-        float column = (w - 40) / 3, cell = column - 10;
-        float X(int index) => 20 + column * (index + .5f);
-        float pitch = Math.Min(44, (h - 184) / 7);
-        float Y(int row) => 111 + row * pitch;
-        float height = pitch - 5;
+        float pitch = (w - 134) / 7, rowHeight = (h - 155) / 3;
+        float size = Math.Min(63, Math.Min(pitch * .73f, rowHeight - 33));
+        float Y(int row) => 57 + rowHeight * (row + .5f) - 9;
+        float X(int column) => 119 + pitch * (column + .5f);
 
         Add(new pSprite(TextureManager.Load(OsuTexture.songselect_background), FieldTypes.StandardSnapCentre,
-            OriginTypes.Centre, ClockTypes.Mode, Vector2.Zero, 0, true, new Color4(49, 49, 49, 255)));
+            OriginTypes.Centre, ClockTypes.Mode, Vector2.Zero, 0, true, new Color4(65, 65, 65, 255)));
         Add(new pSprite(TextureManager.Load(OsuTexture.options_header), Vector2.Zero) { DrawDepth = .3f });
         Add(new BackButton((_, _) => close(), false));
-        Label(T("Easier", "Проще"), X(0), 76, 24, Lime, cell, true);
-        Label(T("Harder", "Сложнее"), X(1), 76, 24, Color4.Orange, cell, true);
-        Label(T("Special", "Особые"), X(2), 76, 24, Color4.SkyBlue, cell, true);
+
+        var headings = new[] { T("Easier", "Проще"), T("Harder", "Сложнее"), T("Special", "Особые") };
+        Color4[] colours = [new(64, 210, 255, 255), new(255, 65, 156, 255), new(255, 169, 60, 255)];
+        for (int row = 0; row < 3; row++)
+        {
+            var strip = new pSprite(TextureManager.Load(OsuTexture.songselect_panel), new Vector2(w / 2, Y(row) + 9))
+                { Origin = OriginTypes.Centre, DrawDepth = .1f, Alpha = .76f };
+            // Use just the glossy part of the track strip. The leftmost
+            // part is the song artwork frame, which has no place here.
+            strip.DrawWidth = Math.Min(strip.TextureWidth - 180, (int)Math.Round((w + 4) * strip.TextureHeight / rowHeight));
+            strip.DrawLeft += strip.TextureWidth - strip.DrawWidth;
+            strip.Scale = new Vector2((w + 4) / strip.DrawWidth, rowHeight / strip.TextureHeight) / GameBase.SpriteToBaseRatio;
+            Add(strip);
+            var heading = Label(headings[row], 59, Y(row) + 7, 24, colours[row], 105, true);
+            heading.Rotation = -.025f;
+        }
         for (int i = 0; i < choices.Length; i++)
         {
             int index = i;
             var option = choices[i];
-            int col = i < 3 ? 0 : i < 10 ? 1 : 2;
-            float x = X(col), y = Y(i - (col == 0 ? 0 : col == 1 ? 3 : 10));
-            var plate = Button(x, y, cell, height, () => Select(index));
-            plate.OnHover += delegate { Focus(index); };
-            var toggle = Image(OsuTexture.notification_button_toggle, x - cell / 2 + 19, y, 37, height, .51f);
-            var key = Label(option.Key, toggle.Position.X, y, 15, Color4.White, 31, true);
-            Label(option.Name, x + 17, y, 18, Color4.White, cell - 47);
-            buttons.Add((option.Mod, plate, toggle, key));
+            int row = i < 3 ? 0 : i < 10 ? 1 : 2;
+            float x = X(i - (row == 0 ? 0 : row == 1 ? 3 : 10)), y = Y(row);
+            var button = new ModMedallion(option.Mod, new Vector2(x, y), size,
+                new Vector2(pitch, rowHeight), option.Key);
+            button.OnClick += (_, _) => Select(index);
+            button.OnHover += (_, _) => Focus(index);
+            Add(button);
+            var name = Label(option.Name, x, y + size / 2 + 11, 15, Color4.White, pitch - 5);
+            buttons.Add((option.Mod, button, name));
         }
 
-        Label(T("Score", "Счёт"), X(0), Y(3), 18, Color4.White, cell);
-        multiplier = Label("", X(0), Y(4), 29, Color4.White, cell, true);
-        summary = Label("", X(0), Y(5), 17, Color4.White, cell);
-        hint = Label("", w / 2, Y(6) + pitch, 17, Color4.White, w - 80);
-        Button(X(1), h - 33, cell, 40, ResetMods);
-        Label(T("Reset", "Сбросить"), X(1), h - 33, 22, Color4.White, cell - 20);
-        Button(X(2), h - 33, cell, 40, close);
-        Label(T("Done", "Готово"), X(2), h - 33, 22, Color4.White, cell - 20);
+        float statusX = (X(3) + X(6)) / 2;
+        multiplier = Label("", statusX, Y(0) - 2, 28, Color4.White, 3.65f * pitch, true);
+        summary = Label("", statusX, Y(0) + 26, 17, Color4.White, 3.6f * pitch);
+        hint = Label("", w / 2, h - 78, 16, Color4.White, w - 86);
+        var reset = new ModRibbon(ModRibbon.Action.Reset);
+        var done = new ModRibbon(ModRibbon.Action.Done) { DrawDepth = .983f };
+        reset.OnClick += (_, _) => ResetMods();
+        done.OnClick += (_, _) => close();
+        Add(reset);
+        Add(done);
+        var resetLabel = Label(T("Reset", "Сбросить"), w - 345, h - 26, 29, Color4.White, 119);
+        var doneLabel = Label(T("Done", "Готово"), w - 127, h - 29, 30, Color4.White, 121);
+        resetLabel.Rotation = doneLabel.Rotation = -.0235f;
+        resetLabel.TextShadow = doneLabel.TextShadow = false;
         Refresh();
-    }
-
-    private pSprite Image(OsuTexture texture, float x, float y, float width, float height, float depth)
-    {
-        var image = new pSprite(TextureManager.Load(texture), new Vector2(x, y))
-            { Origin = OriginTypes.Centre, DrawDepth = depth };
-        image.Scale = new Vector2(width / image.TextureWidth, height / image.TextureHeight) / GameBase.SpriteToBaseRatio;
-        Add(image);
-        return image;
-    }
-
-    private pSprite Button(float x, float y, float width, float height, Action click)
-    {
-        var button = Image(OsuTexture.notification_button_ok, x, y, width, height, .5f);
-        button.HandleClickOnUp = true;
-        button.OnClick += (_, _) => click();
-        return button;
     }
 
     private pText Label(string text, float x, float y, float size, Color4 colour, float width, bool bold = false)
     {
-        var label = new pText(text, size, new Vector2(x, y), .52f, true, colour)
+        var label = new pText(text, size, new Vector2(x, y), .987f, true, colour)
             { Origin = OriginTypes.Centre, Bold = bold, TextShadow = true };
         label.Fit(width, size * 1.3f);
         Add(label);
         return label;
     }
 
-    internal void Refresh()
+    internal void Refresh(bool animate = false)
     {
         var selected = Selected;
         for (int i = 0; i < buttons.Count; i++)
         {
             var b = buttons[i];
             bool on = selected.Has(b.Mod);
-            b.Toggle.Colour = on ? Lime : Dim;
-            b.Key.Colour = on ? Color4.Black : Color4.White;
-            b.Plate.Colour = i == focus || on ? Color4.White : new Color4(176, 183, 199, 255);
+            b.Button.Focused = i == focus;
+            b.Button.SetActive(on, animate);
+            b.Name.Colour = on ? Lime : Color4.White;
         }
         double factor = selected.Multiplier();
         multiplier.Text = selected.Has(ModRules.Practice) ? T("Unranked", "Без рейтинга") :
-            factor.ToString("0.00", CultureInfo.InvariantCulture) + "×";
+            T("Score   ", "Счёт   ") + factor.ToString("0.00", CultureInfo.InvariantCulture) + "×";
         multiplier.Colour = selected.Has(ModRules.Practice) ? Color4.SkyBlue : factor < 1 ? Color4.Orange : Lime;
         summary.Text = selected == None ? T("No mods", "Без модов") : selected.Codes();
         hint.Text = choices[focus].Help;
@@ -154,12 +205,11 @@ internal sealed class ModPage : SpriteManager
 
     internal void PointAt(float x, float y)
     {
-        x /= GameBase.BaseToNativeRatio;
-        y /= GameBase.BaseToNativeRatio;
+        if (InputSuspended) return;
+        var point = new Vector2(x, y) / GameBase.BaseToNativeRatio - Position * GameBase.InputToFixedWidthAlign;
         for (int i = 0; i < buttons.Count; i++)
         {
-            var rect = buttons[i].Plate.DisplayRectangle;
-            if (x < rect.Left || x > rect.Right || y < rect.Top || y > rect.Bottom) continue;
+            if (!buttons[i].Button.Contains(point)) continue;
             Focus(i);
             return;
         }
@@ -170,14 +220,14 @@ internal sealed class ModPage : SpriteManager
         focus = index;
         SongSelectMode.SelectedMods = Selected.Toggle(choices[index].Mod);
         AudioEngine.PlaySample(OsuSamples.ButtonTap);
-        Refresh();
+        Refresh(true);
     }
 
     private void ResetMods()
     {
         SongSelectMode.SelectedMods = None;
         AudioEngine.PlaySample(OsuSamples.MenuBack);
-        Refresh();
+        Refresh(true);
     }
 
     internal void KeyPress(PhysicalKey key, bool shift)
@@ -187,19 +237,19 @@ internal sealed class ModPage : SpriteManager
         if (key == PhysicalKey.Space) { Select(focus); return; }
         if (key is PhysicalKey.Tab or PhysicalKey.ArrowUp or PhysicalKey.ArrowDown or PhysicalKey.ArrowLeft or PhysicalKey.ArrowRight)
         {
-            int col = focus < 3 ? 0 : focus < 10 ? 1 : 2;
+            int row = focus < 3 ? 0 : focus < 10 ? 1 : 2;
             int[] starts = [0, 3, 10, 17];
-            int row = focus - starts[col];
+            int col = focus - starts[row];
             if (key == PhysicalKey.Tab) Focus((focus + (shift ? 16 : 1)) % 17);
-            else if (key is PhysicalKey.ArrowUp or PhysicalKey.ArrowDown)
+            else if (key is PhysicalKey.ArrowLeft or PhysicalKey.ArrowRight)
             {
-                int count = starts[col + 1] - starts[col];
-                Focus(starts[col] + (row + (key == PhysicalKey.ArrowUp ? -1 : 1) + count) % count);
+                int count = starts[row + 1] - starts[row];
+                Focus(starts[row] + (col + (key == PhysicalKey.ArrowLeft ? -1 : 1) + count) % count);
             }
             else
             {
-                col = (col + (key == PhysicalKey.ArrowLeft ? 2 : 1)) % 3;
-                Focus(Math.Min(starts[col] + row, starts[col + 1] - 1));
+                row = (row + (key == PhysicalKey.ArrowUp ? 2 : 1)) % 3;
+                Focus(Math.Min(starts[row] + col, starts[row + 1] - 1));
             }
             return;
         }

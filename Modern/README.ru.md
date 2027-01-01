@@ -182,6 +182,7 @@ dotnet run --project Modern/Desktop.Tests -c Release -- --circles --ru
 dotnet run --project Modern/Desktop.Tests -c Release -- --controls --ru
 dotnet run --project Modern/Desktop.Tests -c Release -- --input --en
 dotnet run --project Modern/Desktop.Tests -c Release -- --mods --ru
+dotnet run --project Modern/Desktop.Tests -c Release -- --footer --en
 dotnet run --project Modern/Desktop.Tests -c Release -- --mod-plays --en
 dotnet run --project Modern/Desktop.Tests -c Release -- --mod-audio
 dotnet run --project Modern/Desktop.Tests -c Release -- --cinema-fixture
@@ -191,6 +192,8 @@ dotnet run --project Modern/Desktop.Tests -c Release -- --language --ru
 ```
 
 `Library.Tests` создаёт временную базу Realm и проверяет источники, архивы, кэш и границы путей. `Gameplay.Tests` проверяет тайминги, попадания, отрисовку, паузу и загрузку исходных карт. Нагрузочный тест использует синтетическую карту из 1500 объектов при программной отрисовке в 1080p.
+
+Тест `--footer` измеряет общую верхнюю кромку Mods, Ranking и Autoplay на 12 размерах окна, в том числе 800×600, 1470×920, 2560×1080 и 2940×1840. Он проверяет оба стыка, положение круглых значков и нажатия с каждой стороны цветовых границ.
 
 `Desktop.Tests` запускает игровой интерфейс с временным профилем, тестовыми картами и выключенным звуком. Проверяет обучение, настройки, Store, прокрутку 250 песен, импорт, выбор сложности, попадания, рейтинг и Autoplay на встроенной карте. Набор `--circles` проверяет индикаторы в списке песен и отдельный экран выбора на наборах с 1, 2, 15, 40 и 57 сложностями. Набор `--remapped` проверяет попадания D/F с отключёнными кликами мыши. Набор `--input` проверяет наведение пером и мышью, переключение F10, удары в трёх точках и удержание слайдера. Переменная `OSULD_TEST_FRAMES` задаёт папку для сохранения снимков экранов.
 

@@ -1,0 +1,91 @@
+using Avalonia;
+using SkiaSharp;
+
+internal static class FooterLayoutTests
+{
+    // Measure the rendered top edge, including texture filtering. Use the
+    // colour change from the background to each segment to estimate fractional
+    // coverage instead of assuming all three materials have equal brightness.
+    internal static void Verify(SKBitmap frame, Rect area, double density)
+    {
+        int bottom = (int)Math.Round(area.Bottom);
+        int start = (int)Math.Ceiling(area.Left + 102 * density);
+        int end = (int)Math.Floor(area.Right) - 3;
+        int sampleY = bottom - Math.Max(2, (int)Math.Round(2 * density));
+        int ranking = Enumerable.Range(start, end - start).First(x =>
+            frame.GetPixel(x, sampleY) is { Red: > 206, Green: > 95, Blue: < 88 });
+        int autoplay = Enumerable.Range(ranking, end - ranking).First(x =>
+            frame.GetPixel(x, sampleY) is { Red: < 100, Blue: > 215 });
+        if (ranking - start < 80 * density || autoplay - ranking < 185 * density ||
+            end - autoplay < 185 * density || frame.GetPixel(ranking - 15, sampleY).Green < 135)
+            throw new InvalidOperationException("The three footer segments are not visible.");
+
+        double Edge(int x)
+        {
+            int y = bottom - (int)Math.Ceiling(64 * density);
+            while (y < bottom)
+            {
+                var pixel = frame.GetPixel(x, y);
+                if (Math.Max(pixel.Red, Math.Max(pixel.Green, pixel.Blue)) > 120) break;
+                y++;
+            }
+            if (y + 3 >= bottom) throw new InvalidOperationException($"Missing footer edge at {x}.");
+            var above = frame.GetPixel(x, y - 3);
+            var below = frame.GetPixel(x, y + 3);
+            double r = below.Red - above.Red, g = below.Green - above.Green, b = below.Blue - above.Blue;
+            double norm = Math.Max(1, r * r + g * g + b * b);
+            double edge = y + 3;
+            for (int j = y - 2; j <= y + 2; j++)
+            {
+                var pixel = frame.GetPixel(x, j);
+                double coverage = ((pixel.Red - above.Red) * r + (pixel.Green - above.Green) * g +
+                    (pixel.Blue - above.Blue) * b) / norm;
+                edge -= Math.Clamp(coverage, 0, 1);
+            }
+            return edge;
+        }
+
+        // Fit a single line across all segments, then compare both sides
+        // of each joint with the expected slope removed.
+        double middle = (start + end - 1) * .5, sum = 0, xy = 0, xx = 0;
+        var samples = new double[end - start];
+        for (int x = start; x < end; x++)
+        {
+            var edge = samples[x - start] = Edge(x);
+            sum += edge;
+            xy += (x - middle) * edge;
+            xx += (x - middle) * (x - middle);
+        }
+        double slope = xy / xx;
+        double Error(int x) => samples[x - start] - sum / samples.Length - (x - middle) * slope;
+        double Step(int x)
+        {
+            int gap = (int)Math.Ceiling(3 * density);
+            return Math.Abs(Enumerable.Range(x - gap - 5, 6).Average(Error) - Enumerable.Range(x + gap, 6).Average(Error));
+        }
+        double left = Step(ranking), right = Step(autoplay);
+        double worst = Enumerable.Range(start, end - start).Max(x => Math.Abs(Error(x)));
+        double IconCentre(double cx)
+        {
+            int x = (int)Math.Round(cx), radius = (int)(11 * density);
+            int top = bottom, low = 0;
+            for (int j = (int)(bottom - 58 * density); j < bottom; j++)
+                for (int i = x - radius; i <= x + radius; i++)
+                    if (frame.GetPixel(i, j) is { Red: > 225, Green: > 225, Blue: > 225 })
+                    {
+                        top = Math.Min(top, j);
+                        low = Math.Max(low, j);
+                    }
+            if (top >= low) throw new InvalidOperationException("Missing circular footer icon.");
+            return ((top + low + 1) * .5 - Edge(x)) / density;
+        }
+        double modsY = IconCentre((ranking + area.Left + 77 * density) * .5 + 52 * density);
+        double rankingY = IconCentre(area.Right - 258 * density);
+        double autoY = IconCentre(area.Right - 34 * density);
+        if (Math.Abs(modsY - (rankingY + autoY) / 2) > 1)
+            throw new InvalidOperationException($"Misaligned icons: {modsY:F2}, {rankingY:F2}, {autoY:F2}");
+        Console.WriteLine($"Footer {frame.Width}x{frame.Height} slope {slope:F5} steps {left:F3} / {right:F3} px max {worst:F3} px");
+        if (Math.Abs(slope + .0237) > .001 || Math.Max(left, right) > .65 || worst > 1)
+            throw new InvalidOperationException("The footer has a visible seam.");
+    }
+}

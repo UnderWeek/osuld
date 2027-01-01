@@ -68,12 +68,8 @@ public partial class SongSelectMode
     {
         if (ModsOpen) { modPage.PointAt(x, y); return; }
         if (modButton != null)
-        {
-            float left = x / GameBase.BaseToNativeRatioAligned;
-            float bottom = GameBase.BaseSize.Y - y / GameBase.BaseToNativeRatioAligned;
-            modButton.Pointed = State == SelectState.DifficultySelect && left > 77 &&
-                left < GameBase.BaseSize.X - ModRibbon.RankingEdge && bottom is >= 0 and <= 48;
-        }
+            modButton.Pointed = State == SelectState.DifficultySelect &&
+                modButton.HitSegment(new Vector2(x, y) / GameBase.BaseToNativeRatio) == ModRibbon.Segment.Mods;
         if (State == SelectState.DifficultySelect)
             circles?.Hover(new Vector2(x, y) / GameBase.BaseToNativeRatio);
     }

@@ -238,10 +238,14 @@ namespace osum.GameModes.SongSelect
         {
             if (State != SelectState.DifficultySelect || InputManager.PrimaryTrackingPoint == null) return;
 #if MODERN
-            float fromRight = GameBase.BaseSize.X - InputManager.PrimaryTrackingPoint.BasePosition.X / GameBase.InputToFixedWidthAlign;
-            if (SelectedTrack?.IsStandard == true && fromRight >= ModRibbon.RankingEdge)
+            if (SelectedTrack?.IsStandard == true && modButton != null)
             {
-                if (GameBase.BaseSize.X - fromRight > 77) ShowMods();
+                switch (modButton.HitSegment(InputManager.PrimaryTrackingPoint.BasePosition))
+                {
+                    case ModRibbon.Segment.Mods: ShowMods(); break;
+                    case ModRibbon.Segment.Ranking: Ranking_Show(); break;
+                    case ModRibbon.Segment.Autoplay: Watch(false); break;
+                }
                 return;
             }
 #endif

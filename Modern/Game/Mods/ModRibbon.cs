@@ -2,19 +2,26 @@ using System;
 using OpenTK;
 using OpenTK.Graphics.OpenGL;
 using Osuld;
+using osum.Graphics;
 using osum.Graphics.Sprites;
 using osum.Helpers;
 using SkiaSharp;
 
 namespace osum.GameModes.SongSelect;
 
-// Draw in the existing footer's coordinate system so all three segments
-// enter and leave at exactly the same angle and velocity.
+// The game skin supplies one sloping silhouette for the whole song footer.
+// Recolour its blank segment once, retaining the original alpha at every
+// pixel. There is no separate edge to round as the window changes size.
 internal sealed class ModRibbon : pDrawable
 {
     internal enum Action { Mods, Reset, Done }
+    internal enum Segment { None, Mods, Ranking, Autoplay }
     internal const float RankingEdge = 435;
+    // Position of the first orange texel in the skin's 960-unit atlas.
+    private const float joinX = 730.5f, joinY = 16.75f, autoplayX = 1054.25f, angle = -.0237f;
+    private const float iconY = 27.3f;
     private readonly pSprite footer;
+    private readonly pTexture original, coloured;
     private readonly Action kind;
     private readonly SKPaint ink = ModGlyph.Ink();
     private readonly SKPaint fill = new() { IsAntialias = true };
@@ -45,6 +52,64 @@ internal sealed class ModRibbon : pDrawable
         using var halo = SKShader.CreateRadialGradient(SKPoint.Empty, 77,
             [new SKColor(glow), new SKColor(glow & 0x00ffffff)], null, SKShaderTileMode.Clamp);
         light.Shader = halo;
+        if (footer != null)
+        {
+            original = footer.Texture;
+            coloured = ColourFooter(original);
+        }
+    }
+
+    private pTexture ColourFooter(pTexture skin)
+    {
+        var atlas = skin.TextureGl;
+        float sx = (float)atlas.Image.Width / atlas.TextureWidth;
+        float sy = (float)atlas.Image.Height / atlas.TextureHeight;
+        var source = SKRect.Create(skin.X * sx, skin.Y * sy, skin.Width * sx, skin.Height * sy);
+        using var surface = SKSurface.Create(new SKImageInfo(skin.Width * 2, skin.Height * 2));
+        var canvas = surface.Canvas;
+        canvas.Clear(SKColors.Transparent);
+        canvas.DrawImage(atlas.Image, source, SKRect.Create(skin.Width * 2, skin.Height * 2));
+        canvas.Scale(2);
+        canvas.Translate(joinX, joinY);
+        canvas.RotateRadians(angle);
+        canvas.Scale(1 / GameBase.SpriteToBaseRatio);
+        // SrcATop preserves the destination's antialiasing and the gaps
+        // above the edge. Ranking and Autoplay retain their original pixels.
+        fill.BlendMode = light.BlendMode = ink.BlendMode = SKBlendMode.SrcATop;
+        canvas.ClipRect(SKRect.Create(-520, -10, 520, 90), SKClipOperation.Intersect, true);
+        canvas.DrawRect(-520, -10, 521, 90, fill);
+        canvas.Save();
+        canvas.Translate(-55, iconY);
+        canvas.DrawRect(-80, -80, 160, 160, light);
+        canvas.Restore();
+        ink.Color = SKColors.White.WithAlpha(36);
+        canvas.DrawPath(glint, ink);
+        ink.BlendMode = SKBlendMode.SrcOver;
+        return pTexture.FromImage(surface.Snapshot(), .5f);
+    }
+
+    internal void UseMods(bool show)
+    {
+        var skin = show ? coloured : original;
+        if (footer.Texture != skin) footer.Texture = skin;
+        Bypass = !show;
+        Pointed = false;
+    }
+
+    internal Segment HitSegment(Vector2 point)
+    {
+        if (Bypass || footer.Alpha <= 0 || footer.FieldScale.X <= 0 || footer.FieldScale.Y <= 0 ||
+            point.X < 77 * GameBase.InputToFixedWidthAlign) return Segment.None;
+        // Invert the sprite's real transform, including the animated entrance.
+        var delta = point * GameBase.BaseToNativeRatio - footer.FieldPosition;
+        float c = MathF.Cos(footer.Rotation), s = MathF.Sin(footer.Rotation);
+        float x = footer.OriginVector.X + (c * delta.X + s * delta.Y) / footer.FieldScale.X;
+        float y = footer.OriginVector.Y + (c * delta.Y - s * delta.X) / footer.FieldScale.Y;
+        float slope = MathF.Tan(angle);
+        if (y < joinY + (x - joinX) * slope || y > original.Height || x < 0 || x > original.Width)
+            return Segment.None;
+        float along = x + (y - joinY) * slope;
+        return along < joinX ? Segment.Mods : along < autoplayX ? Segment.Ranking : Segment.Autoplay;
     }
 
     protected override bool checkHover(Vector2 point)
@@ -66,35 +131,34 @@ internal sealed class ModRibbon : pDrawable
     {
         if (!base.Draw()) return false;
         var canvas = GL.Canvas;
-        float w = GameBase.BaseSize.X;
         var origin = footer?.FieldPosition ?? FieldPosition;
         canvas.Save();
         canvas.Translate(origin.X, origin.Y);
-        canvas.RotateRadians((footer?.Rotation ?? 0) - .0235f);
-        canvas.Scale(GameBase.BaseToNativeRatioAligned);
-        canvas.Translate(0, -61.5f);
-        float right = kind == Action.Mods ? -434.7f : kind == Action.Reset ? -218.8f : 2;
-        float width = kind == Action.Mods ? w - 415 : kind == Action.Reset ? 216.5f : 222;
-        canvas.Translate(right, 0);
-        if (kind == Action.Reset)
+        float x = kind == Action.Mods ? -(GameBase.BaseSize.X - RankingEdge - 77) / 2 + 52 : -42;
+        float y = kind == Action.Mods ? iconY : kind == Action.Reset ? 26 : 28;
+        if (kind == Action.Mods)
         {
-            ink.Style = SKPaintStyle.Fill;
-            ink.Color = new SKColor(0xff363636);
-            canvas.DrawRect(-w, 0, w, 75, ink);
+            // The original sprite rounds odd-size origins to an even texel.
+            // Use its real transform for the lettering and animated icon.
+            canvas.RotateRadians(footer.Rotation);
+            canvas.Scale(footer.FieldScale.X, footer.FieldScale.Y);
+            canvas.Translate(joinX - footer.OriginVector.X, joinY - footer.OriginVector.Y);
+            canvas.RotateRadians(angle);
+            canvas.Scale(1 / GameBase.SpriteToBaseRatio);
+            if (hover > .01f)
+            {
+                ink.Style = SKPaintStyle.Fill;
+                ink.Color = SKColors.White.WithAlpha((byte)(hover * 52));
+                canvas.DrawCircle(x, y, 20, ink);
+            }
         }
-        canvas.ClipRect(SKRect.Create(-width, 0, width + .25f, 76), SKClipOperation.Intersect, true);
-        canvas.DrawRect(-width, 0, width + .5f, 76, fill);
-        float x = kind == Action.Mods ? -(w - RankingEdge - 77) / 2 + 52 : -42;
-        float y = kind == Action.Mods ? 24 : kind == Action.Reset ? 26 : 28;
-        canvas.Save();
-        canvas.Translate(x, y);
-        canvas.DrawRect(-80, -80, 160, 160, light);
-        canvas.Restore();
-        ink.Style = SKPaintStyle.Fill;
-        ink.Color = SKColors.White.WithAlpha(36);
-        canvas.DrawPath(glint, ink);
-        ink.Color = SKColors.White.WithAlpha((byte)(hover * 52));
-        if (hover > .01f) canvas.DrawRect(-width, 0, width, 76, ink);
+        else
+        {
+            canvas.RotateRadians(angle);
+            canvas.Scale(GameBase.BaseToNativeRatioAligned);
+            canvas.Translate(kind == Action.Reset ? -218.8f : 2, -61.5f);
+            DrawActionBand(canvas);
+        }
         ink.Style = SKPaintStyle.Stroke;
         ink.Color = SKColors.White;
         ink.StrokeWidth = 2.25f;
@@ -103,7 +167,8 @@ internal sealed class ModRibbon : pDrawable
         {
             ink.StrokeWidth = 3.1f;
             canvas.Save();
-            canvas.Translate(x - 109, y - 14);
+            canvas.Translate(x - 109, y - 12.8f);
+            canvas.Scale(1, .91f);
             canvas.DrawPath(ModGlyph.Wordmark, ink);
             canvas.Restore();
         }
@@ -117,8 +182,31 @@ internal sealed class ModRibbon : pDrawable
         return true;
     }
 
+    private void DrawActionBand(SKCanvas canvas)
+    {
+        float width = kind == Action.Reset ? 216.5f : 222;
+        if (kind == Action.Reset)
+        {
+            ink.Style = SKPaintStyle.Fill;
+            ink.Color = new SKColor(0xff363636);
+            canvas.DrawRect(-GameBase.BaseSize.X, 0, GameBase.BaseSize.X, 75, ink);
+        }
+        canvas.ClipRect(SKRect.Create(-width, 0, width + .25f, 76), SKClipOperation.Intersect, true);
+        canvas.DrawRect(-width, 0, width + .5f, 76, fill);
+        canvas.Save();
+        canvas.Translate(-42, kind == Action.Reset ? 26 : 28);
+        canvas.DrawRect(-80, -80, 160, 160, light);
+        canvas.Restore();
+        ink.Style = SKPaintStyle.Fill;
+        ink.Color = SKColors.White.WithAlpha(36);
+        canvas.DrawPath(glint, ink);
+        ink.Color = SKColors.White.WithAlpha((byte)(hover * 52));
+        if (hover > .01f) canvas.DrawRect(-width, 0, width, 76, ink);
+    }
+
     public override void Dispose()
     {
+        coloured?.Dispose();
         ink.Dispose();
         fill.Dispose();
         light.Dispose();

@@ -59,6 +59,7 @@ Environment.SetEnvironmentVariable("OSULD_HOME", root);
 bool devices = args.Contains("--input");
 bool mods = args.Contains("--mods");
 bool modPlays = args.Contains("--mod-plays");
+bool footerLayout = args.Contains("--footer");
 if (mods) ModResultTests.LegacyFile(root);
 string stable = LibraryFixture.Write(Path.Join(root, "cache", "fixtures"), includeSlider: devices || mods || modPlays);
 if (modPlays) CinemaTests.WriteScene(stable);
@@ -71,7 +72,7 @@ PhysicalKey pin = remapped ? PhysicalKey.G : PhysicalKey.Space;
 File.WriteAllText(Path.Join(root, "osum.cfg"), $"firstrun = {(menus ? 1 : 0)}\nVolumeEffect = 0\nVolumeMusic = 0\nPathStable = {stable}\n");
 if (remapped)
     File.AppendAllText(Path.Join(root, "osum.cfg"), "KeyHit1 = D\nKeyHit2 = F\nKeyAnchor = G\nMouseButtons = 0\n");
-if (devices || mods || modPlays)
+if (devices || mods || modPlays || footerLayout)
     File.AppendAllText(Path.Join(root, "osum.cfg"), "MapSource = 1\nKeyHit1 = D\nKeyHit2 = F\nMouseButtons = 0\nGameCursor = 1\nFpsLimit = 0\n");
 if (inspect >= 0)
     File.AppendAllText(Path.Join(root, "osum.cfg"), $"MapSource = 2\nPathLazer = {Path.GetFullPath(args[inspect + 1])}\n");
@@ -105,6 +106,19 @@ try
     window.Show();
     Until(() => Director.CurrentOsuMode == OsuMode.MainMenu && SongLibrary.Songs.Count > 0, "initial load", inspect >= 0 ? 60000 : 7000);
     Check(window.GetVisualDescendants().OfType<Control>().All(c => c is GameView), "only the game draws UI");
+    if (footerLayout && inspect < 0)
+    {
+        Until(() => !Director.IsTransitioning, "initial load");
+        KeyTap(PhysicalKey.Enter);
+        Until(() => Picker()?.Browsing == true && !Director.IsTransitioning, "open picker");
+        window.KeyTextInput("shoreline");
+        Settle(300);
+        KeyTap(PhysicalKey.Enter);
+        Until(() => Picker()?.VisibleCircles > 0, "standard chart");
+        Settle(950);
+        VerifyFooter();
+        return;
+    }
     if (modPlays)
     {
         ModPlayTests.Run(window, Tick, Capture);
@@ -174,6 +188,7 @@ try
             Capture("lazer-next");
             Console.WriteLine($"Next / {DifficultyCircles.Parameters(Player.Beatmap.Entry)} / stars {Player.Beatmap.Entry.StarRating:F2}");
         }
+        if (footerLayout) { VerifyFooter(); return; }
         if (args.Contains("--mod-motion"))
         {
             ModAnimation.Record(Picker(), frames ?? root);
@@ -515,6 +530,51 @@ void Click(double x, double y)
     Tick();
     window.MouseUp(point, MouseButton.Left);
     Tick();
+}
+
+void VerifyFooter()
+{
+    foreach (var (w, h) in new[] { (1136, 640), (800, 600), (960, 540), (1120, 630), (1280, 720),
+        (1440, 900), (1470, 920), (1920, 1080), (2240, 1260), (2560, 1080), (2940, 1840), (1024, 840) })
+    {
+        window.Width = w;
+        window.Height = h;
+        Settle(220);
+        using var frame = ReadFrame();
+        if (frame.Width != w || frame.Height != h) throw new InvalidOperationException($"Unexpected client size {frame.Width}x{frame.Height}");
+        Capture($"footer-{w}x{h}");
+        var area = Surface().Target;
+        FooterLayoutTests.Verify(frame, area, area.Width / GameBase.BaseSize.X);
+    }
+    if (inspect < 0)
+    {
+        // Check the neighbours on both sides of each angled boundary
+        // while the viewport is letterboxed.
+        var area = Surface().Target;
+        double unit = area.Width / GameBase.BaseSize.X;
+        void FooterClick(double right, double up = 26) => Click(area.Right - right * unit, area.Bottom - up * unit);
+        FooterClick(448, 55);
+        Check(!Picker().ModsOpen && Picker().VisibleCircles == 5, "a click above the slope is ignored");
+        FooterClick(439);
+        Check(Picker().ModsOpen, "green side of the Mods/Ranking joint");
+        Settle(400);
+        KeyTap(PhysicalKey.Escape);
+        Settle(320);
+        foreach (var right in new[] { 431, 223 })
+        {
+            FooterClick(right);
+            Check(Picker() is { ModsOpen: false, VisibleCircles: 0 } && !Player.Autoplay,
+                "gold side of each Ranking joint");
+            Settle(550);
+            KeyTap(PhysicalKey.Escape);
+            Until(() => Picker()?.VisibleCircles == 5, "return from ranking");
+            Settle(760);
+        }
+        FooterClick(216);
+        Until(() => Director.CurrentMode is Player { Watching: true } && !Director.IsTransitioning,
+            "blue side of the Ranking/Autoplay joint");
+    }
+    Console.WriteLine("Desktop footer alignment passed.");
 }
 
 void ModFlow()

@@ -27,7 +27,9 @@ public partial class SongSelectMode
     private void RefreshModButton()
     {
         if (activeMods == null) return;
-        activeMods.Bind(SelectedTrack?.IsStandard == true ? SelectedMods : PlayMods.None, circles.Pitch);
+        bool standard = SelectedTrack?.IsStandard == true;
+        modButton.UseMods(standard);
+        activeMods.Bind(standard ? SelectedMods : PlayMods.None, circles.Pitch);
     }
 
     private void BindMods()

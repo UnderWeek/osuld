@@ -112,13 +112,6 @@ namespace osum.Graphics.Sprites
 #if MODERN
         private Vector2 fitBounds;
 
-        internal void SetLineWidth(float width)
-        {
-            if (TextBounds.X == width) return;
-            TextBounds.X = width;
-            textChanged = true;
-        }
-
         // A scrolled-off button should not rasterise a label until the first
         // draw. Explicit MeasureText calls still lay out the texture immediately.
         internal void Fit(float width, float height)

@@ -66,9 +66,8 @@ public partial class SongSelectMode
 
     internal void HoverChart(float x, float y)
     {
-        rowPointer = new Vector2(x, y) / GameBase.BaseToNativeRatio;
         if (State == SelectState.DifficultySelect)
-            circles?.Hover(rowPointer);
+            circles?.Hover(new Vector2(x, y) / GameBase.BaseToNativeRatio);
     }
 
     private void ScrollVariants(float delta)
@@ -111,8 +110,9 @@ public partial class SongSelectMode
     {
         var song = SelectedTrack;
         if (song?.IsStandard != true || target < 0 || target >= song.Count || target == song.Index) return;
-        SelectedPanel.Choose(target);
-        Player.Beatmap = SelectedPanel.Beatmap;
+        song.Choose(target);
+        SelectedPanel.Beatmap = Player.Beatmap = song.Current;
+        if (SelectedPanel.s_Thumbnail is Cover cover) cover.Select(song.Current);
         AudioEngine.PlaySample(OsuSamples.ButtonTap);
         bmi = null;
         updateModeSelectionArrows(true);

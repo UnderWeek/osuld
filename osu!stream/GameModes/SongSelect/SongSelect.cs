@@ -315,8 +315,7 @@ namespace osum.GameModes.SongSelect
         {
             if (!(((pDrawable)sender).Tag is BeatmapPanel panel) || State != SelectState.SongSelect) return;
 #if MODERN
-            if (filterChanged || revision != Osuld.SongLibrary.Revision || Clock.ModeTime - lastDownTime > time_to_hover) return;
-            if (!ChooseFromRow(panel)) return;
+            if (filterChanged || revision != Osuld.SongLibrary.Revision) return;
 #endif
 
             showDifficultySelection(panel);
@@ -381,7 +380,6 @@ namespace osum.GameModes.SongSelect
 #if MODERN
             if (Browsing)
             {
-                rowDown = trackingPoint.BasePosition;
                 velocity = 0;
                 Highlight(-1);
             }

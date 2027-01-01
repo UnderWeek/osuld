@@ -7,24 +7,18 @@ using SkiaSharp;
 
 namespace osum.GameModes.SongSelect;
 
-// One drawable per visible song. It moves and fades with the original panel.
+// Passive indicators. The original backing plate owns all input, including
+// the press-and-hold preview. Selection only happens on the next screen.
 internal sealed class SongDifficultyStrip : pDrawable
 {
-    private const int maxVisible = 40;
-    private const float right = 7, centreY = 45;
+    private const float pitch = 12, right = 8, centreY = 46;
+    private const int perLine = 16;
     private readonly Song song;
     private readonly SKPaint paint = new() { IsAntialias = true };
-    private readonly int count, rows, columns;
-    private float pitch;
-    private int hovered = -1;
-    private int First => Math.Clamp(song.Index - count / 2, 0, song.Count - count);
 
     internal SongDifficultyStrip(Song song, float depth)
     {
         this.song = song;
-        count = Math.Min(song.Count, maxVisible);
-        rows = count <= 16 ? 1 : 2;
-        columns = (count + rows - 1) / rows;
         DrawDepth = depth;
         Field = FieldTypes.Standard;
         Origin = OriginTypes.TopLeft;
@@ -32,28 +26,11 @@ internal sealed class SongDifficultyStrip : pDrawable
         Alpha = 1;
     }
 
-    internal void Layout(pText artist)
+    internal override void UpdateFieldPosition()
     {
-        float width = GameBase.BaseSize.X;
-        pitch = Math.Min(27f / rows, width * .375f / columns);
-        Scale = new Vector2(pitch * columns, pitch * rows);
-        Offset = new Vector2(width - right - Scale.X, centreY - Scale.Y / 2);
-        // Text bounds use the 640-wide input space, unlike sprite offsets.
-        float room = (Offset.X - artist.Offset.X - 10) * GameBase.InputToFixedWidthAlign;
-        artist.SetLineWidth(Math.Min(362, room));
-        hovered = -1;
+        Offset = new Vector2(GameBase.BaseSize.X - right - pitch * Math.Min(perLine, song.Count), centreY - pitch / 2);
+        base.UpdateFieldPosition();
     }
-
-    internal int IndexAt(Vector2 point)
-    {
-        if (Alpha <= 0 || Bypass) return -1;
-        var local = point / GameBase.InputToFixedWidthAlign - Position - Offset;
-        if (local.X < 0 || local.X >= Scale.X || local.Y < 0 || local.Y >= Scale.Y) return -1;
-        int index = (int)(local.Y / pitch) * columns + (int)(local.X / pitch);
-        return index < count ? First + index : -1;
-    }
-
-    internal void Hover(Vector2 point) => hovered = IndexAt(point);
 
     public override bool Draw()
     {
@@ -62,10 +39,21 @@ internal sealed class SongDifficultyStrip : pDrawable
         canvas.Save();
         canvas.Translate(FieldPosition.X, FieldPosition.Y);
         canvas.Scale(GameBase.BaseToNativeRatioAligned);
-        canvas.Translate(Scale.X / 2, Scale.Y / 2);
-        int first = First;
-        DifficultyStrip.Draw(canvas, paint, AlphaAppliedColour, song.Colours.AsSpan(first, count), columns, pitch,
-            song.Index - first, hovered - first, song.Index - first);
+        var colours = song.Colours;
+        var alpha = AlphaAppliedColour.A;
+        int count = Math.Min(colours.Length, perLine * 2);
+        for (int i = 0; i < count; i++)
+        {
+            float x = pitch * (i % perLine + .5f);
+            float y = count <= perLine ? pitch / 2 : i < perLine ? -1 : pitch;
+            var colour = colours[i];
+            paint.Color = colour.WithAlpha((byte)(255 * alpha));
+            paint.Style = SKPaintStyle.Stroke;
+            paint.StrokeWidth = 1.05f;
+            canvas.DrawCircle(x, y, 4.2f, paint);
+            paint.Style = SKPaintStyle.Fill;
+            canvas.DrawCircle(x, y, 2.4f, paint);
+        }
         canvas.Restore();
         return true;
     }

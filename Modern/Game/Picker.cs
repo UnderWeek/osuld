@@ -7,7 +7,6 @@ using osum.Audio;
 using osum.GameModes.Play;
 using osum.Graphics.Sprites;
 using osum.Helpers;
-using osum.Input;
 using osum.Localisation;
 using Osuld;
 
@@ -23,7 +22,6 @@ public partial class SongSelectMode
     private SpriteManager libraryPanels;
     private int keyboardIndex = -1;
     private float visibleOffset;
-    private Vector2 rowDown, rowPointer = new(-1, -1);
     private int revision = -1;
     private static int previousRevision = -1;
     private static string query;
@@ -144,17 +142,6 @@ public partial class SongSelectMode
         return panel;
     }
 
-    // Let the original panel own scrolling, long-press preview and clicks.
-    // A drag across two small targets must not accidentally open either.
-    private bool ChooseFromRow(BeatmapPanel panel)
-    {
-        if (panel.Difficulties == null) return true;
-        int index = panel.Difficulties.IndexAt(rowDown);
-        if (index != panel.Difficulties.IndexAt(InputManager.MainPointerPosition)) return false;
-        if (index >= 0) panel.Choose(index);
-        return true;
-    }
-
     private void RemovePanel(int i)
     {
         var panel = panels[i];
@@ -195,7 +182,6 @@ public partial class SongSelectMode
             // Direct movement on scroll. Ease back from the difficulty screen.
             pos.Y = panel == SelectedPanel && Math.Abs(y - pos.Y) > 1 ? pos.Y + (y - pos.Y) * lerp : y;
             if (panel.s_BackingPlate.Position != pos) panel.PositionAt(pos);
-            panel.Difficulties?.Hover(rowPointer);
         }
     }
 
@@ -249,8 +235,6 @@ public partial class SongSelectMode
     {
         songSelectOffset = visibleOffset = offsetBound;
         circles?.Layout();
-        foreach (var panel in panels)
-            panel.Difficulties?.Layout(panel.s_TextArtist);
         if (rankingSpriteManager != null && rankingScores != null)
             rankingSpriteManager.FitContent(50 + (ScorePanel.PANEL_HEIGHT + 3) * rankingScores.Count);
     }

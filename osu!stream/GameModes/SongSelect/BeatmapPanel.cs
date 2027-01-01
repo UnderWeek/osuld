@@ -258,15 +258,7 @@ namespace osum.GameModes.SongSelect
             Track = song;
             if (!song.IsStandard) return;
             Difficulties = new SongDifficultyStrip(song, base_depth + .07f);
-            Difficulties.Layout(s_TextArtist);
             Sprites.Add(Difficulties);
-        }
-
-        internal void Choose(int index)
-        {
-            Track.Choose(index);
-            Beatmap = Track.Current;
-            if (s_Thumbnail is Osuld.Cover cover) cover.Select(Beatmap);
         }
 
         internal int RowIndex;

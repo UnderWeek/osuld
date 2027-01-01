@@ -10,6 +10,8 @@ dotnet run --project Modern/Desktop -c Release
 
 On first launch, choose **English** or **Русский**, set your controls, pick a beatmap source and adjust audio. This runs once on upgrade as well and keeps your existing settings as the starting point. **Play** opens the song list. **Account** and **Multiplayer** are previews with no online functionality.
 
+Select **Options → Run setup again** below the language buttons to revisit all four steps with your current settings. Finish or press Esc on the language step to return to Options. Changes already applied are kept.
+
 Use **Options → Beatmaps**, the **Beatmap sources** row in the song list, or **Ctrl+O** (**⌘O** on Mac) to change sources. **Choose folder** opens the system picker. Stable reads from the installation directory or `Songs`. Lazer needs its data folder with `client.realm` and `files`. Local maps default to `~/.osuld` (Windows `%USERPROFILE%\.osuld`). You can choose a different folder or use **Import .osz** to copy archives into your default library.
 
 Type in the song list to search. Press **Enter** to select a track, **←/→** to choose a difficulty and **Enter** to play. Each osu!standard difficulty has a coloured circle, star rating and base AR. Click a circle to select it and click again to play. The original osu!stream packs retain Easy, Stream and Expert. Aim with the mouse and tap **Z/X**. Use **Ctrl+,** (**⌘,** on Mac) for key bindings, **F10** for mouse hits and **Shift+Tab** for the gameplay HUD. Press **Esc** to pause or go back, **F5** to rescan the song list and **Alt+Enter** or **F11** to toggle fullscreen.

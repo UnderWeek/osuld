@@ -866,8 +866,50 @@ void LanguageFlow()
         string guide = osum.Localisation.LocalisationManager.GetString(osum.Localisation.OsuString.HitCircle1);
         Check(guide.StartsWith(ru ? "Наведите" : "Aim") && guide.Contains("Z"), "reload desktop tutorial strings");
     }
+    RepeatSetup();
     KeyTap(PhysicalKey.Escape);
-    Until(() => Picker()?.Browsing == true && !Director.IsTransitioning, "return to picker after selecting language");
+    Until(() => Picker()?.Browsing == true && !Director.IsTransitioning, "return to picker after repeating setup");
+}
+
+void RepeatSetup()
+{
+    bool ru = GameHost.Language.Name == "ru";
+    var config = GameHost.Controls;
+    config.Bind(PlayAction.Hit1, PhysicalKey.D);
+    int revision = SongLibrary.Revision;
+    string rootBefore = SongLibrary.ActivePath;
+    void Open()
+    {
+        Click(568, 324);
+        Until(() => Director.CurrentMode is InitialSetup { Step: InitialSetup.Page.Language } &&
+            !Director.IsTransitioning, "repeat setup from language selection");
+        Check(!InitialSetup.Required, "optional setup does not reset first launch");
+    }
+
+    Open();
+    Capture("repeat-language");
+    if (ru) Click(40, 610);
+    else KeyTap(PhysicalKey.Escape);
+    Until(() => Director.CurrentMode is Options && !Director.IsTransitioning, "leave optional setup");
+    Check(SongLibrary.Revision == revision && !InitialSetup.Required, "back leaves the library and startup intact");
+    Settle(300);
+    Open();
+    KeyTap(PhysicalKey.Enter);
+    Until(() => Director.CurrentMode is InitialSetup { Step: InitialSetup.Page.Gameplay }, "repeat controls");
+    Check(config[PlayAction.Hit1] == PhysicalKey.D && GameHost.Language.Name == (ru ? "ru" : "en"),
+        "repeat starts with the current language and bindings");
+    Settle(240);
+    Click(568, 380);
+    KeyTap(PhysicalKey.Enter);
+    Until(() => Director.CurrentMode is InitialSetup { Step: InitialSetup.Page.Beatmaps }, "repeat library");
+    KeyTap(PhysicalKey.Enter);
+    Until(() => Director.CurrentMode is InitialSetup { Step: InitialSetup.Page.Audio }, "repeat audio");
+    KeyTap(PhysicalKey.Enter);
+    Until(() => Director.CurrentMode is Options && !Director.IsTransitioning, "finish optional setup in Options");
+    Check(SongLibrary.ActivePath == rootBefore && !InitialSetup.Required, "repeat keeps the current source");
+    using var saved = new pConfigManager(Path.Join(root, "osum.cfg"));
+    Check(saved.GetOptional("SetupComplete", false) && saved.GetOptional("KeyHit1", "") == "D" &&
+        saved.GetOptional("BackgroundDim", -1) == 50, "repeat saves changes and keeps existing bindings");
 }
 
 void DesktopShortcuts()
@@ -1117,7 +1159,7 @@ void ControlsFlow()
     Capture("remapped");
     KeyTap(PhysicalKey.Home);
     Settle(820);
-    window.MouseWheel(new Point(230, 360), new Vector(0, -15));
+    window.MouseWheel(new Point(230, 360), new Vector(0, -16));
     Settle(820);
     Capture("audio-levels");
     Click(568, 150);
@@ -1673,7 +1715,7 @@ void MenuFlow()
     Until(() => Director.CurrentOsuMode == OsuMode.Options && !Director.IsTransitioning, "Options");
     Settle(510);
     Capture("options");
-    window.MouseWheel(new Point(700, 395), new Vector(0, -16));
+    window.MouseWheel(new Point(700, 395), new Vector(0, -17));
     Settle(700);
     Capture("audio");
     KeyTap(PhysicalKey.Escape);

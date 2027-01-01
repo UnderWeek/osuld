@@ -23,6 +23,7 @@ internal sealed class InitialSetup : GameMode
 {
     internal enum Page { Language, Gameplay, Beatmaps, Audio }
     internal static bool Required => !GameBase.Config.GetOptional("SetupComplete", false);
+    private static bool FromOptions => Director.LastOsuMode == OsuMode.Options;
     internal Page Step { get; private set; }
     internal bool Capturing => listening.HasValue;
     internal bool Busy => operation != null;
@@ -97,7 +98,7 @@ internal sealed class InitialSetup : GameMode
             header = LocalisedSkin.Header(T("Initial setup", "Первый запуск"), $"{(int)Step + 1} / 4");
         }
         spriteManager.Add(new pSprite(header, Vector2.Zero));
-        if (Step != Page.Language) spriteManager.Add(new BackButton((_, _) => Back(), false));
+        if (FromOptions || Step != Page.Language) spriteManager.Add(new BackButton((_, _) => Back(), false));
 
         if (Busy)
         {
@@ -372,7 +373,7 @@ internal sealed class InitialSetup : GameMode
             case Page.Audio:
                 GameBase.Config.SetValue("SetupComplete", true);
                 GameBase.Config.SaveConfig();
-                Director.ChangeMode(OsuMode.MainMenu);
+                Director.ChangeMode(FromOptions ? OsuMode.Options : OsuMode.MainMenu);
                 break;
         }
     }
@@ -382,6 +383,7 @@ internal sealed class InitialSetup : GameMode
         if (Busy) { operation.Cancel(); return; }
         if (Capturing) { CancelBinding(); return; }
         if (Step != Page.Language) Go(Step - 1);
+        else if (FromOptions) Director.ChangeMode(OsuMode.Options);
     }
 
     private void Focus(int index)

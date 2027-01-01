@@ -133,8 +133,12 @@ public partial class Options
         }
         Language("English", "en", -85);
         Language("Русский", "ru", 85);
+        Button(y + 146, T("Run setup again", "Пройти настройку заново"), () =>
+        {
+            if (libraryRequest == null) Director.ChangeMode(OsuMode.InitialSetup);
+        });
 
-        y += 135;
+        y += 205;
         if (showLibrary)
         {
             ScrollPosition = 70 - y;

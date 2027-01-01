@@ -12,19 +12,28 @@ namespace Osuld;
 internal sealed class PlayCursor : IDisposable
 {
     internal int Size { get; }
+    internal CursorTint Tint { get; }
     internal Cursor Pointer { get; }
     private readonly Bitmap bitmap;
 
-    internal PlayCursor(int percent)
+    internal PlayCursor(int percent, CursorTint tint)
     {
         Size = percent;
+        Tint = tint;
         int n = (int)Math.Round(percent * .12);
         int size = 2 * n + 1;
         using var surface = SKSurface.Create(new SKImageInfo(size, size));
         surface.Canvas.Clear(SKColors.Transparent);
         using var paint = new SKPaint { IsAntialias = true, FilterQuality = SKFilterQuality.High };
         Layer(OsuTexture.finger_outer, new SKColor(0xff171828));
-        Layer(OsuTexture.finger_inner, new SKColor(0xffffeb55));
+        Layer(OsuTexture.finger_inner, new SKColor(tint switch
+        {
+            CursorTint.Pink => 0xffff459e,
+            CursorTint.Cyan => 0xff27ddff,
+            CursorTint.Lime => 0xffb8ea00,
+            CursorTint.White => 0xffffffff,
+            _ => 0xffffeb55
+        }));
         paint.ColorFilter = null;
         paint.Color = SKColors.White;
         surface.Canvas.DrawCircle(n + .5f, n + .5f, Math.Max(1f, n * .26f), paint);

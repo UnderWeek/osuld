@@ -522,6 +522,17 @@ void DesktopShortcuts()
     Click(568, 219);
     Click(568, 309);
     Check(config.ScrollSpeed == 125 && config.RetryDelay == 800, "scroll speed and retry hold time");
+    Section();
+    Capture("window-controls");
+    Click(568, 219);
+    Check(!config.RememberWindowSize, "disable window size restore");
+    Click(568, 219);
+    Click(568, 417);
+    Check(config.RememberWindowSize && !config.MouseBack, "remember size and disable mouse back");
+    Click(568, 417);
+    Click(568, 516);
+    Check(config.MouseBack && config.CursorColour == CursorTint.Pink, "select pink game cursor");
+    Section(true);
     Section(true);
     for (int i = 0; i < 4; i++) Click(568, 516);
     Check(config.CounterCorner == CounterPosition.Automatic, "all corners cycle back to Auto");
@@ -542,7 +553,8 @@ void DesktopShortcuts()
         var restored = new DesktopSettings(saved);
         Check(restored.ShowFps && restored.ShowFrameTime && restored.CounterSize == config.CounterSize &&
             restored.BackgroundVolume == 50 && restored.VolumeStep == 8 && restored.MasterVolume == 65 &&
-            restored.RetryDelay == 800 && restored.ScrollSpeed == 125, "desktop preferences persist");
+            restored.RetryDelay == 800 && restored.ScrollSpeed == 125 && restored.CursorColour == CursorTint.Pink &&
+            restored.MouseBack && restored.RememberWindowSize, "desktop preferences persist");
     }
     KeyTap(PhysicalKey.Enter);
     Until(() => Picker()?.Browsing == true && !Director.IsTransitioning, "open picker");
@@ -563,8 +575,10 @@ void DesktopShortcuts()
     Capture("difficulty-volume");
     Wheel(-1, RawInputModifiers.None);
     Check(Player.Beatmap.Entry.Id != id && config.MasterVolume == 57, "unmodified wheel still changes chart");
-    KeyTap(PhysicalKey.Escape);
+    window.MouseDown(centre, MouseButton.XButton1);
+    window.MouseUp(centre, MouseButton.XButton1);
     Settle(550);
+    Check(Picker().Browsing && !InputManager.IsPressed, "mouse back returns to the list without a click");
     KeyTap(PhysicalKey.Backspace, cmd);
     Settle(220);
     Check(Picker().Browsing && Picker().VisiblePanelCount > matches.Count + 2, "clear filter in place");
@@ -572,6 +586,17 @@ void DesktopShortcuts()
     window.Height = 600;
     Settle(450);
     Capture("narrow-counter");
+    GameBase.Config.SaveConfig();
+    using (var saved = new pConfigManager(Path.Join(root, "osum.cfg")))
+    {
+        var restored = new DesktopSettings(saved);
+        Check(restored.WindowSize(1920, 1000) == (800, 600), $"restore last window size: {restored.WindowSize(1920, 1000)}");
+        Check(restored.WindowSize(770, 520) == (770, 520), "fit a smaller working area");
+    }
+    KeyTap(PhysicalKey.Digit0, cmd);
+    Settle(300);
+    Check(window.Width == DesktopSettings.DefaultWidth && window.Height == DesktopSettings.DefaultHeight,
+        $"reset window dimensions: {window.Width} x {window.Height}");
 }
 
 void ControlsFlow()

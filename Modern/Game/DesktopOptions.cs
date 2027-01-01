@@ -202,7 +202,34 @@ public partial class Options
         Note(y, T($"{Command} + Backspace clears the song search.", $"{Command} + Backspace очищает поиск песен."));
         y += 34;
         Note(y, T("Tab / Shift+Tab move between settings sections.", "Tab и Shift+Tab переходят между разделами настроек."));
-        return y + 105;
+        y += 84;
+        Heading(y, T("Window and mouse", "Окно и мышь"));
+        y += 76;
+        Toggle(y, T("Remember window size", "Запоминать размер окна"), () => Controls.RememberWindowSize,
+            Controls.ToggleWindowMemory);
+        y += 66;
+        Button(y, T("Reset window size", "Исходный размер окна") + $" ({Command}+0)", GameApp.ResetWindowSize);
+        y += 66;
+        Toggle(y, T("Side button goes back", "Назад боковой кнопкой"), () => Controls.MouseBack,
+            Controls.ToggleMouseBack);
+        y += 66;
+        string CursorLabel() => T("Game cursor", "Цвет курсора") + "   " + (Controls.CursorColour switch
+        {
+            CursorTint.Pink => T("Pink", "Розовый"),
+            CursorTint.Cyan => T("Cyan", "Голубой"),
+            CursorTint.Lime => T("Lime", "Салатовый"),
+            CursorTint.White => T("White", "Белый"),
+            _ => T("Yellow", "Жёлтый")
+        });
+        pButton cursorColour = null;
+        cursorColour = Button(y, CursorLabel(), () =>
+        {
+            Controls.CycleCursorColour();
+            cursorColour.s_Text.Text = CursorLabel();
+        });
+        y += 52;
+        Note(y, T("Enable the game cursor below to use this colour.", "Чтобы видеть цвет, включите игровой курсор ниже."));
+        return y + 50;
     }
 
     private bool NudgeOffset(int step)
@@ -251,7 +278,7 @@ public partial class Options
         });
         y += 55;
         y = AddShortcuts(y);
-        Heading(y, T("Mouse and focus", "Мышь и фокус"));
+        Heading(y, T("Play controls", "Управление в игре"));
         y += 76;
         mouseButton = Button(y, T("Mouse buttons (F10)", "Кнопки мыши (F10)"), ToggleMouse);
         mouseButton.SetStatus(Controls.MouseButtons);

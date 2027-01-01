@@ -43,11 +43,17 @@ public sealed class GameApp : Application
             // The game surface is the entire client area. All menus are game sprites.
             var window = new Window
             {
-                Title = "osuld", Width = 1120, Height = 630, MinWidth = 720, MinHeight = 405,
+                Title = "osuld", MinWidth = DesktopSettings.MinWidth, MinHeight = DesktopSettings.MinHeight,
                 WindowStartupLocation = WindowStartupLocation.CenterScreen,
                 Template = new FuncControlTemplate<Window>((_, _) => view)
             };
+            ApplyWindowSize(window, false);
             if (GameHost.Controls.Fullscreen) window.WindowState = WindowState.FullScreen;
+            window.Resized += (_, args) =>
+            {
+                if (window.WindowState == WindowState.Normal && args.Reason != WindowResizeReason.DpiChange)
+                    GameHost.Controls.RememberSize((int)Math.Round(args.ClientSize.Width), (int)Math.Round(args.ClientSize.Height));
+            };
             window.PropertyChanged += (_, change) =>
             {
                 if (change.Property != Window.WindowStateProperty || window.WindowState == WindowState.Minimized) return;
@@ -98,6 +104,25 @@ public sealed class GameApp : Application
     }
 
     internal static void OpenLink(Uri uri) => TopLevel.GetTopLevel(view)?.Launcher.LaunchUriAsync(uri);
+    private static void ApplyWindowSize(Window window, bool reset)
+    {
+        var screen = (reset ? window.Screens.ScreenFromWindow(window) : null) ?? window.Screens.Primary;
+        // Store logical client units. Reserve space for the title bar on
+        // the current monitor, including after a change of display scale.
+        var size = screen is { Scaling: > 0, WorkingArea.Width: > 0, WorkingArea.Height: > 0 }
+            ? GameHost.Controls.WindowSize((int)(screen.WorkingArea.Width / screen.Scaling),
+                (int)(screen.WorkingArea.Height / screen.Scaling) - 36, reset)
+            : GameHost.Controls.WindowSize(DesktopSettings.DefaultWidth, DesktopSettings.DefaultHeight, reset);
+        window.Width = size.Width;
+        window.Height = size.Height;
+    }
+
+    internal static void ResetWindowSize()
+    {
+        if (TopLevel.GetTopLevel(view) is not Window window) return;
+        window.WindowState = WindowState.Normal;
+        ApplyWindowSize(window, true);
+    }
     public static void Suspend() => view?.Suspend();
     public static void Resume() => view?.Resume();
     internal static void ToggleFullscreen() => view?.ToggleFullscreen();
@@ -158,6 +183,14 @@ internal sealed class GameView : GameSurface
         PointerPressed += (_, e) =>
         {
             if (!initialized || !Target.Contains(e.GetPosition(this))) return;
+            if (!GameHost.Mobile && e.GetCurrentPoint(this).Properties.PointerUpdateKind == PointerUpdateKind.XButton1Pressed)
+            {
+                if (Bindings.MouseBack && Director.CurrentOsuMode is OsuMode.MainMenu or OsuMode.SongSelect
+                    or OsuMode.Options or OsuMode.Store or OsuMode.Results or OsuMode.Credits)
+                    Back();
+                e.Handled = true;
+                return;
+            }
             if (Director.CurrentMode is OptionsScreen settings) settings.CancelBinding();
             Focus();
             e.Pointer.Capture(this);
@@ -298,12 +331,12 @@ internal sealed class GameView : GameSurface
             if (gameCursor != null && Cursor != null) Cursor = null;
             return;
         }
-        if (gameCursor?.Size != Bindings.CursorSize)
+        if (gameCursor?.Size != Bindings.CursorSize || gameCursor.Tint != Bindings.CursorColour)
         {
             Cursor = null;
             gameCursor?.Dispose();
             gameCursor = null;
-            try { gameCursor = new PlayCursor(Bindings.CursorSize); }
+            try { gameCursor = new PlayCursor(Bindings.CursorSize, Bindings.CursorColour); }
             catch (Exception ex) when (ex is NotSupportedException or InvalidOperationException or ArgumentException)
             {
                 cursorUnavailable = true;
@@ -451,6 +484,8 @@ internal sealed class GameView : GameSurface
                 if (Director.CurrentMode is OptionsScreen screen) screen.SyncFps();
             }
             else if (e.Key == Key.Back && Picker?.Browsing == true) Picker.ClearSearch();
+            else if (e.PhysicalKey == PhysicalKey.Digit0 && top is Window && Director.CurrentMode is not Player)
+                GameApp.ResetWindowSize();
             else if (Shortcut(Key.V, PhysicalKey.V) && (Store != null || Picker?.Browsing == true)) Paste();
             else if (Shortcut(Key.F, PhysicalKey.F) && Picker?.Browsing == true) Picker.BeginSearch();
             else if (e.PhysicalKey == PhysicalKey.Comma && !GameHost.Mobile &&

@@ -7,6 +7,7 @@ namespace Osuld;
 
 internal enum PlayAction { Hit1, Hit2, Anchor, Retry, Pause }
 internal enum CounterPosition { Automatic, BottomRight, BottomLeft, TopLeft, TopRight }
+internal enum CursorTint { Yellow, Pink, Cyan, Lime, White }
 
 internal sealed class DesktopSettings
 {
@@ -19,6 +20,12 @@ internal sealed class DesktopSettings
     internal bool MouseButtons { get; private set; }
     internal bool GameCursor { get; private set; }
     internal int CursorSize { get; private set; }
+    internal CursorTint CursorColour { get; private set; }
+    internal bool MouseBack { get; private set; }
+    internal bool RememberWindowSize { get; private set; }
+    internal const int DefaultWidth = 1120, DefaultHeight = 630;
+    internal const int MinWidth = 720, MinHeight = 405;
+    private int windowWidth, windowHeight;
     internal bool PauseOnFocusLoss { get; private set; }
     internal bool WheelVolume { get; private set; }
     internal int MasterVolume { get; private set; }
@@ -53,6 +60,11 @@ internal sealed class DesktopSettings
         MouseButtons = config.GetOptional("MouseButtons", true);
         GameCursor = config.GetOptional("GameCursor", false);
         CursorSize = Math.Clamp(config.GetOptional("CursorSize", 100), 50, 200);
+        CursorColour = (CursorTint)Math.Clamp(config.GetOptional("CursorColour", 0), 0, (int)CursorTint.White);
+        MouseBack = config.GetOptional("MouseBack", true);
+        RememberWindowSize = config.GetOptional("RememberWindowSize", true);
+        windowWidth = config.GetOptional("WindowWidth", DefaultWidth);
+        windowHeight = config.GetOptional("WindowHeight", DefaultHeight);
         PauseOnFocusLoss = config.GetOptional("PauseOnFocusLoss", true);
         WheelVolume = config.GetOptional("WheelVolume", false);
         MasterVolume = Math.Clamp(config.GetOptional("MasterVolume", 100), 0, 100);
@@ -131,6 +143,31 @@ internal sealed class DesktopSettings
     internal void ToggleWheel() => config.SetValue("WheelVolume", WheelVolume = !WheelVolume);
 
     internal void ToggleCursor() => config.SetValue("GameCursor", GameCursor = !GameCursor);
+
+    internal void CycleCursorColour()
+    {
+        CursorColour = CursorColour == CursorTint.White ? CursorTint.Yellow : CursorColour + 1;
+        config.SetValue("CursorColour", (int)CursorColour);
+    }
+
+    internal void ToggleMouseBack() => config.SetValue("MouseBack", MouseBack = !MouseBack);
+
+    internal void ToggleWindowMemory() => config.SetValue("RememberWindowSize", RememberWindowSize = !RememberWindowSize);
+
+    internal (int Width, int Height) WindowSize(int availableWidth, int availableHeight, bool reset = false)
+    {
+        bool restore = RememberWindowSize && !reset;
+        return (Math.Clamp(restore ? windowWidth : DefaultWidth, MinWidth, Math.Max(MinWidth, availableWidth)),
+            Math.Clamp(restore ? windowHeight : DefaultHeight, MinHeight, Math.Max(MinHeight, availableHeight)));
+    }
+
+    internal void RememberSize(int width, int height)
+    {
+        if (!RememberWindowSize || width < MinWidth || height < MinHeight ||
+            width == windowWidth && height == windowHeight) return;
+        config.SetValue("WindowWidth", windowWidth = width);
+        config.SetValue("WindowHeight", windowHeight = height);
+    }
 
     internal void SetCursorSize(int percent) =>
         config.SetValue("CursorSize", CursorSize = Math.Clamp(percent, 50, 200));

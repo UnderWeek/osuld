@@ -401,7 +401,7 @@ namespace osum.GameplayElements.HitObjects.Osu
             if (sourceSpinning != null)
                 sourceSpinning.Pitch = 0.5f + 0.5f * (float)(currentRotationCount / rotationRequirement);
 
-            double blend = 1 - Math.Pow(0.9, Clock.ElapsedRatioToSixty);
+            double blend = Clock.BlendAt60(0.1);
             Rpm += (Math.Abs(velocityCurrent) * 60000 / (MathHelper.Pi * 2) - Rpm) * blend;
 
             SetScoreMeter((int)(currentRotationCount / rotationRequirement * 100));

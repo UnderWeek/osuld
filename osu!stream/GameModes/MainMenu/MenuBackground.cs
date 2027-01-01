@@ -328,7 +328,7 @@ namespace osum.GameModes.MainMenu
                 pink.p3 = rectangleLineLeft.PositionAt(0.825f + 0.03f * progress);
                 pink.p4 = rectangleLineRight.PositionAt(0.825f + 0.03f * progress);
 
-                Rotation *= 0.9f;
+                Rotation *= (float)(1 - Clock.BlendAt60(0.1));
 
                 if (awesomeTransformation != null && awesomeTransformation.Terminated)
                     awesomeTransformation = null;

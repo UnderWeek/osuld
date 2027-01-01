@@ -10,6 +10,7 @@ namespace osum.GameModes.Play.Components
         internal pSpriteText s_hitCombo;
         internal pSpriteText s_hitCombo_Incoming;
         internal int displayCombo;
+        private double decaySteps;
         internal int currentCombo;
 
         public override void Initialize()
@@ -59,6 +60,7 @@ namespace osum.GameModes.Play.Components
         {
             currentCombo = 0;
             displayCombo = 0;
+            decaySteps = 0;
         }
 
         public override void Update()
@@ -94,6 +96,7 @@ namespace osum.GameModes.Play.Components
 
         internal void SetCombo(int combo)
         {
+            if (combo != currentCombo) decaySteps = 0;
             currentCombo = combo;
         }
 
@@ -134,7 +137,12 @@ namespace osum.GameModes.Play.Components
         protected virtual void OnDecrease(int currentCombo)
         {
             if (currentCombo == 0)
-                displayCombo -= 1;
+            {
+                decaySteps += Clock.ElapsedMilliseconds / Clock.ELAPSED_AT_SIXTY_FRAMES;
+                int steps = (int)(decaySteps + 1e-8);
+                decaySteps -= steps;
+                displayCombo = System.Math.Max(0, displayCombo - steps);
+            }
             else
                 displayCombo = 0;
 

@@ -4,6 +4,7 @@ using Osuld.Library;
 using osum;
 using osum.Audio;
 using osum.GameModes.Play;
+using osum.GameModes.Play.Components;
 using osum.GameplayElements;
 using osum.GameplayElements.Beatmaps;
 using osum.GameplayElements.HitObjects.Osu;
@@ -271,6 +272,24 @@ try
         Check(spins == 15, $"spinner rotation points at {hz} Hz: {spins}");
     }
     Check(bonuses.All(value => value == 90), "spinner bonus by FPS: " + string.Join(", ", bonuses));
+    var hudSamples = new List<(int Score, string Accuracy, int Combo)>();
+    foreach (int hz in new[] { 60, 120, 144, 240, 1000 })
+    {
+        using var display = new ScoreDisplay();
+        using var counter = new ComboCounter { displayCombo = 100 };
+        display.SetAccuracy(98.5f);
+        display.SetScore(100000);
+        counter.SetCombo(0);
+        for (int i = 0; i < hz / 4; i++)
+        {
+            Clock.UpdateCustom(1d / hz);
+            display.Update();
+            counter.Update();
+        }
+        hudSamples.Add((display.s_Score.LastInt, new string(display.s_Accuracy.TextArray), counter.displayCombo));
+    }
+    Check(hudSamples[0].Combo == 85 && hudSamples[0].Score is > 90000 and < 99000 &&
+        hudSamples.Distinct().Count() == 1, "HUD after 250 ms: " + string.Join(", ", hudSamples));
     // The test spinner runs from 4 to 5 seconds. Frames crossing either
     // boundary may only contribute time inside that interval.
     foreach (bool sampleDuringSpin in new[] { false, true })

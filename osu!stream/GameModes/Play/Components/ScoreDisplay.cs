@@ -10,7 +10,7 @@ namespace osum.GameModes.Play.Components
     {
         internal readonly pSpriteText s_Score;
         internal readonly pSpriteText s_Accuracy;
-        private int displayScore;
+        private double displayScore;
         private double displayAccuracy;
         internal int currentScore;
         internal double currentAccuracy;
@@ -63,27 +63,20 @@ namespace osum.GameModes.Play.Components
 
         public override void Update()
         {
-            if (s_Accuracy != null && Math.Abs(displayAccuracy - currentAccuracy) > 0.005)
+            // Keep the fractional state between renders. Only round for
+            // the score sprites, otherwise fast frames can stall or snap.
+            if (s_Accuracy != null && displayAccuracy != currentAccuracy)
             {
-                if (displayAccuracy - currentAccuracy <= -0.005)
-                    displayAccuracy = Math.Round(displayAccuracy + Math.Max(0.01, (currentAccuracy - displayAccuracy) / 5), 2);
-                else if (displayAccuracy - currentAccuracy >= 0.005)
-                    displayAccuracy = Math.Round(displayAccuracy - Math.Max(0.01, (displayAccuracy - currentAccuracy) / 5), 2);
-                s_Accuracy.ShowDouble(displayAccuracy, 2, 2, '%');
+                displayAccuracy += (currentAccuracy - displayAccuracy) * Clock.BlendAt60(0.2);
+                if (Math.Abs(currentAccuracy - displayAccuracy) < 0.005) displayAccuracy = currentAccuracy;
+                s_Accuracy.ShowDouble(Math.Round(displayAccuracy, 2) + 0.00001, 2, 2, '%');
             }
 
-            if (s_Score != null)
+            if (s_Score != null && displayScore != currentScore)
             {
-                if (displayScore != currentScore)
-                {
-                    int change = (int)((currentScore - displayScore) / (6f / Clock.ElapsedRatioToSixty));
-
-                    //in case it gets rounded too close to zero.
-                    if (change == 0) change = currentScore - displayScore;
-
-                    displayScore += change;
-                    s_Score.ShowInt(displayScore, 6);
-                }
+                displayScore += (currentScore - displayScore) * Clock.BlendAt60(1d / 6);
+                if (Math.Abs(currentScore - displayScore) < 0.5) displayScore = currentScore;
+                s_Score.ShowInt((int)Math.Round(displayScore), 6);
             }
 
             base.Update();

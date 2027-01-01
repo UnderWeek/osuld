@@ -121,12 +121,12 @@ namespace osum.GameModes.Play.Components
                         }
                     }
                     else
-                        DisplayHp = Math.Min(HP_BAR_MAXIMUM, DisplayHp + Math.Abs(CurrentHp - DisplayHp) / 4 * Clock.ElapsedMilliseconds * 0.03);
+                        DisplayHp += (CurrentHp - DisplayHp) * Clock.BlendAt60(0.125);
                 }
                 else if (DisplayHp > CurrentHp)
                 {
                     InitialIncrease = false;
-                    DisplayHp = Math.Max(0, DisplayHp - Math.Abs(DisplayHp - CurrentHp) / 4 * Clock.ElapsedMilliseconds * 0.1);
+                    DisplayHp += (CurrentHp - DisplayHp) * Clock.BlendAt60(5d / 12);
                 }
 
                 s_barFill.DrawWidth = (int)Math.Min(s_barFill.TextureWidth, Math.Max(0, (s_barFill.TextureWidth * (DisplayHp / HP_BAR_MAXIMUM))));

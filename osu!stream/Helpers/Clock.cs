@@ -72,6 +72,11 @@ namespace osum.Helpers
         public static double ElapsedMilliseconds = ELAPSED_AT_SIXTY_FRAMES;
         public static float ElapsedRatioToSixty = 1;
 
+        // Convert a per-frame easing fraction at the original 60 Hz to
+        // the actual elapsed time. Two half frames give the same result.
+        internal static double BlendAt60(double fraction) =>
+            1 - Math.Pow(1 - fraction, ElapsedMilliseconds / ELAPSED_AT_SIXTY_FRAMES);
+
         private static double currentFrameAudioTime;
 
         /// <summary>
@@ -114,6 +119,7 @@ namespace osum.Helpers
         public static void UpdateCustom(double elapsed)
         {
             ElapsedMilliseconds = elapsed * 1000;
+            ElapsedRatioToSixty = (float)(ElapsedMilliseconds / ELAPSED_AT_SIXTY_FRAMES);
 
             time += elapsed;
             Time = (int)Math.Round(time * 1000);

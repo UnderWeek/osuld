@@ -174,6 +174,9 @@ try
     var objects = manager.ActiveStreamObjects;
     Check(objects.Count == 5 && objects[4] is Spinner { EndTime: 5000 }, "Object count and spinner");
     Check(objects[1] is Slider { EndTime: 1500 } and not HoldCircle, "Repeating slider");
+    var repeating = (Slider)objects[1];
+    Check(repeating.snakingBegin == -25 && repeating.snakingEnd == 150,
+        "standard slider reveals over the first third of approach time");
     var circle = (HitCircle)objects[0];
     var approach = circle.SpriteApproachCircle.Transformations.Single(t => t.Type == TransformationType.Scale);
     Check(approach.StartTime == -525 && approach.EndTime == 0, "Approach animation");
@@ -200,12 +203,29 @@ try
         track.Position = ms / 1000d;
         Clock.UpdateCustom(0.005);
         manager.Update();
-        if (ms is -100 or 750 or 2200 or 3200 or 4500)
+        if (ms is -100 or 50 or 750 or 1250 or 2200 or 3200 or 4500)
         {
             canvas.Clear(SKColors.Transparent);
             manager.Draw();
             if (ms == -100) Check(bitmap.GetPixel(256, 192).Alpha > 0, "Rendered hit circle");
-            if (ms == 750) Check(bitmap.GetPixel(300, 200).Alpha > 0, "Rendered slider path");
+            if (ms == 50)
+                Check(Math.Abs(repeating.SnakingEndPosition.X - 220) < .1 &&
+                      bitmap.GetPixel(160, 200).Alpha > 0 && bitmap.GetPixel(340, 200).Alpha == 0,
+                      "only the revealed portion of the path is visible on approach");
+            if (ms == 750) Check(bitmap.GetPixel(300, 200).Alpha > 0 && bitmap.GetPixel(130, 200).Alpha > 0,
+                "the full path remains until the final span");
+            if (ms == 1250)
+                Check(Math.Abs(repeating.TrackingPosition.X - 240) < .1 && bitmap.GetPixel(140, 200).Alpha > 0
+                    && bitmap.GetPixel(370, 200).Alpha == 0, "return consumes the track from the tail");
+            if (ms is 2200 or 3200)
+            {
+                var active = ms == 2200 ? (Slider)objects[2] : (Slider)objects[3];
+                canvas.Clear(SKColors.Transparent);
+                active.spriteSliderBody.Draw();
+                Check(bitmap.GetPixel(100, 200).Alpha == 0 &&
+                      bitmap.GetPixel((int)active.TrackingPosition.X, (int)active.TrackingPosition.Y).Alpha > 0,
+                      "forward path starts at the ball on curved sliders");
+            }
         }
     }
     Check(manager.AllNotesHit && judged == objects.Count, "Autoplay completes every object");

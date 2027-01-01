@@ -48,7 +48,7 @@ using OpenTK.Graphics.OpenGL;
 
 namespace osum.GameplayElements.HitObjects.Osu
 {
-    public class Slider : HitObjectSpannable
+    public partial class Slider : HitObjectSpannable
     {
         #region Sprites
 
@@ -238,13 +238,17 @@ namespace osum.GameplayElements.HitObjects.Osu
                 StartTime - DifficultyManager.PreEmpt, StartTime - DifficultyManager.PreEmpt + DifficultyManager.FadeIn);
             Transformation fadeOut = new TransformationF(TransformationType.Fade, 1, 0, EndTime, EndTime + DifficultyManager.FadeOut / 2);
             Transformation fadeOutInstant = new TransformationF(TransformationType.Fade, 1, 0, EndTime, EndTime);
-            Transformation fadeInTail = new TransformationF(TransformationType.Fade, 0, 1,
-                snakingBegin - DifficultyManager.FadeInReboundArrow,
-                snakingBegin);
+            Transformation fadeInTail = DifficultyManager.IsStandard ? fadeInHead :
+                new TransformationF(TransformationType.Fade, 0, 1,
+                    snakingBegin - DifficultyManager.FadeInReboundArrow, snakingBegin);
 
+#if MODERN
+            spriteSliderBody = new TrackSprite(this);
+#else
             spriteSliderBody = new pSprite(null, FieldTypes.NativeScaled, OriginTypes.TopLeft,
                 ClockTypes.Audio, Vector2.Zero, GameBase.IsSlowDevice ? 0.01f : SpriteManager.drawOrderBwd(EndTime + 14),
                 false, Color.White);
+#endif
 
             spriteSliderBody.Transform(fadeInHead);
             spriteSliderBody.Transform(fadeOut);
@@ -485,6 +489,14 @@ namespace osum.GameplayElements.HitObjects.Osu
 
         private void CalculateSnakingTimes()
         {
+#if MODERN
+            if (DifficultyManager.IsStandard)
+            {
+                snakingBegin = StartTime - DifficultyManager.PreEmpt;
+                snakingEnd = snakingBegin + DifficultyManager.PreEmpt / 3;
+                return;
+            }
+#endif
             // time this slider wants to snake at
             int DesiredTime = Math.Max(1, (int)(PathLength * DifficultyManager.SnakeSpeedInverse));
 
@@ -1115,6 +1127,9 @@ namespace osum.GameplayElements.HitObjects.Osu
         /// </summary>
         internal virtual void UpdatePathTexture()
         {
+#if MODERN
+            UpdateStroke();
+#else
             if (lengthDrawn >= PathLength || IsHit) return; //finished drawing already.
 
             // Snaking animation is IN PROGRESS
@@ -1134,13 +1149,11 @@ namespace osum.GameplayElements.HitObjects.Osu
                     return; //creation failed
             }
 
-#if !MODERN
             if (sliderBodyTexture.fboId < 0)
             {
                 lastDrawnSegmentIndex = -1;
                 FirstSegmentIndex = 0;
             }
-#endif
 
             // Length of the curve we're drawing up to.
             lengthDrawn = PathLength * drawProgress;
@@ -1161,10 +1174,6 @@ namespace osum.GameplayElements.HitObjects.Osu
             foreach (pDrawable p in spriteCollectionEnd)
                 p.Position = SnakingEndPosition;
 
-#if MODERN
-            m_HitObjectManager.sliderTrackRenderer.Draw(sliderBodyTexture.TextureGl, drawableSegments,
-                lastDrawnSegmentIndex, SnakingEndPosition, trackBounds, DifficultyManager.HitObjectRadiusGamefield, ColourIndex);
-#else
             Line prev = FirstSegmentIndex > 0 ? drawableSegments[FirstSegmentIndex - 1] : null;
             Line next = lastDrawnSegmentIndex + 1 < drawableSegments.Count ? drawableSegments[lastDrawnSegmentIndex + 1] : null;
 

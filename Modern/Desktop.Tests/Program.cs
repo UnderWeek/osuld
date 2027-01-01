@@ -19,6 +19,24 @@ using osum.Helpers;
 using osum.Input;
 using SkiaSharp;
 
+if (args is ["--video", var clip])
+{
+    using var input = File.OpenRead(clip);
+    using var decoder = VideoDecoder.Open(input, clip, CancellationToken.None);
+    int last = -1, count = 0;
+    while (true)
+    {
+        using var image = decoder.NextFrame(out int ms);
+        if (image == null) break;
+        if (image.Width <= 0 || image.Height <= 0 || ms < last) throw new Exception("Invalid video frame");
+        last = ms;
+        count++;
+    }
+    if (count < 2) throw new Exception("Video produced no animation");
+    Console.WriteLine($"Decoded {count} video frames through {last} ms.");
+    return;
+}
+
 if (args.Contains("--mod-audio"))
 {
     ModAudioTests.Run();
@@ -53,6 +71,7 @@ CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo(args.Contains("--ru") 
 using var lifetime = new ClassicDesktopStyleApplicationLifetime();
 GameApp.CalculateStars = DesktopRatings.Calculate;
 GameApp.CalculateModStars = DesktopRatings.Calculate;
+GameApp.OpenVideo = VideoDecoder.Open;
 var frameLimits = new FrameLimitTests();
 GameApp.FrameScheduler = frameLimits;
 if (args.Contains("--circles") || args.Contains("--desktop"))

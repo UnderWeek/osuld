@@ -12,4 +12,5 @@
   </ItemGroup>
   <Import Project="../Audio/Audio.props" />
   <Import Project="../Desktop/Ratings.props" />
+  <Import Project="../Desktop/Video.props" />
 </Project>

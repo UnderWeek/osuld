@@ -6,9 +6,15 @@ namespace Osuld.Library;
 internal abstract class MapFiles
 {
     internal const int MapSizeLimit = 16 * 1024 * 1024;
+    internal const int StoryboardSizeLimit = 48 * 1024 * 1024;
     internal const int MediaSizeLimit = 256 * 1024 * 1024;
 
     internal abstract Stream? Open(string relativePath, int limit);
+    internal abstract Stream? OpenStoryboard(string chart);
+
+    protected static bool IsStoryboard(string path, string chart) =>
+        path.EndsWith(".osb", StringComparison.OrdinalIgnoreCase) &&
+        string.Equals(Path.GetDirectoryName(path), Path.GetDirectoryName(chart), StringComparison.OrdinalIgnoreCase);
 
     internal static string? Normalize(string? name)
     {
@@ -75,10 +81,24 @@ internal abstract class DiskFiles : MapFiles
 internal sealed class FolderFiles(string root) : DiskFiles
 {
     internal override string? GetPath(string relativePath) => Resolve(root, relativePath, ignoreCase: true);
+
+    internal override Stream? OpenStoryboard(string chart)
+    {
+        if (GetPath(chart) is not { } path || Path.GetDirectoryName(path) is not { } dir) return null;
+        var file = Directory.EnumerateFiles(dir).Where(f => f.EndsWith(".osb", StringComparison.OrdinalIgnoreCase))
+            .Order(StringComparer.OrdinalIgnoreCase).FirstOrDefault();
+        return file == null ? null : Open(Path.GetRelativePath(root, file).Replace('\\', '/'), StoryboardSizeLimit);
+    }
 }
 
 internal sealed class LazerFiles(string root, Dictionary<string, string> hashes) : DiskFiles
 {
+    internal override Stream? OpenStoryboard(string chart)
+    {
+        string? path = hashes.Keys.Where(f => IsStoryboard(f, chart)).Order(StringComparer.OrdinalIgnoreCase).FirstOrDefault();
+        return path == null ? null : Open(path, StoryboardSizeLimit);
+    }
+
     internal override string? GetPath(string relativePath)
     {
         if (!hashes.TryGetValue(relativePath, out var hash))
@@ -90,6 +110,16 @@ internal sealed class LazerFiles(string root, Dictionary<string, string> hashes)
 
 internal sealed class ArchiveFiles(string root, string archive) : MapFiles
 {
+    internal override Stream? OpenStoryboard(string chart)
+    {
+        var path = Resolve(root, archive);
+        if (path == null) return null;
+        using var zip = ZipFile.OpenRead(path);
+        var item = zip.Entries.Where(i => Normalize(i.FullName) is { } n && IsStoryboard(n, chart))
+            .OrderBy(i => i.FullName, StringComparer.OrdinalIgnoreCase).FirstOrDefault();
+        return item == null ? null : ReadEntry(item, StoryboardSizeLimit);
+    }
+
     internal override Stream? Open(string relativePath, int limit)
     {
         var path = Resolve(root, archive);

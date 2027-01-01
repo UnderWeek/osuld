@@ -1,0 +1,12 @@
+<Project>
+  <!-- Bind to the FFmpeg 4.3 ABI already shipped by the desktop native package. -->
+  <PropertyGroup>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="FFmpeg.AutoGen" Version="4.3.2.1" GeneratePathProperty="true" />
+    <None Include="$(PkgFFmpeg_AutoGen)/LICENSE.txt" Link="LICENCE-FFmpeg.AutoGen.txt" CopyToOutputDirectory="PreserveNewest"
+          Condition="Exists('$(PkgFFmpeg_AutoGen)/LICENSE.txt')" />
+    <Compile Include="../Desktop/VideoDecoder.cs" Link="VideoDecoder.cs" Condition="'$(MSBuildProjectName)' == 'Desktop.Tests'" />
+  </ItemGroup>
+</Project>

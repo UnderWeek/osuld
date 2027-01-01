@@ -47,6 +47,9 @@ public sealed record MapEntry
     public Stream OpenMap() => files.Open(path, MapFiles.MapSizeLimit)
         ?? throw new FileNotFoundException("Map no longer available. Refresh the library.", Filename);
 
+    /// <summary>Open a shared .osb only from the chart's own directory.</summary>
+    public Stream? OpenStoryboard() => files.OpenStoryboard(path);
+
     public Stream? OpenFile(string name)
     {
         var relative = ResolveFile(name);

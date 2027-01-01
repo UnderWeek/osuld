@@ -15,4 +15,5 @@
   </ItemGroup>
   <Import Project="../Audio/Audio.props" Condition="Exists('../Audio/Audio.props')" />
   <Import Project="Ratings.props" />
+  <Import Project="Video.props" />
 </Project>

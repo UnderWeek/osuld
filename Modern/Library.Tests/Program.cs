@@ -41,7 +41,8 @@ try
 {
     var dbPath = Path.Join(root, "client.realm");
     var set = new BeatmapSet { ID = Guid.NewGuid() };
-    foreach (var (name, value) in new[] { ("Test.osu", sample), ("audio.ogg", "audio fixture"), ("BG, Wide.JPG", "image fixture") })
+    foreach (var (name, value) in new[] { ("Test.osu", sample), ("audio.ogg", "audio fixture"), ("BG, Wide.JPG", "image fixture"),
+                                            ("local.OSB", "storyboard"), ("other/other.osb", "unrelated") })
     {
         string hash = Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(value)));
         string dir = Path.Join(root, "files", hash[..1], hash[..2]);
@@ -95,6 +96,8 @@ try
     File.WriteAllText(Path.Join(setDir, "Malformed.osu"), "No map data");
     File.WriteAllText(Path.Join(setDir, "AUDIO.OGG"), "audio fixture");
     File.WriteAllText(Path.Join(setDir, "BG, WIDE.JPG"), "image fixture");
+    File.WriteAllText(Path.Join(setDir, "local.osb"), "storyboard");
+    File.WriteAllText(Path.Join(local, "other.osb"), "unrelated");
     File.WriteAllText(Path.Join(setDir, "Traversal.osu"), sample.Replace("audio.ogg", "../audio.ogg"));
     File.WriteAllText(Path.Join(local, "nested", "audio.ogg"), "inaccessible");
 
@@ -140,7 +143,9 @@ try
     File.WriteAllText(Path.Join(songs, "Broken.osz"), "unfinished download");
     using (var zip = System.IO.Compression.ZipFile.Open(Path.Join(songs, "packed.osz"), System.IO.Compression.ZipArchiveMode.Create))
     {
-        foreach (var (name, value) in new[] { ("Test.osu", sample), ("audio.ogg", "audio fixture"), ("BG, Wide.JPG", "image fixture"), ("../unsafe.osu", sample.Replace("Hard", "Unsafe")) })
+        foreach (var (name, value) in new[] { ("Test.osu", sample), ("audio.ogg", "audio fixture"), ("BG, Wide.JPG", "image fixture"),
+                                                ("local.osb", "storyboard"), ("elsewhere/other.osb", "unrelated"),
+                                                ("../unsafe.osu", sample.Replace("Hard", "Unsafe")) })
         {
             using var writer = new StreamWriter(zip.CreateEntry("nested/" + name).Open());
             writer.Write(value);
@@ -252,5 +257,7 @@ static void Verify(MapEntry map)
     using var audio = new StreamReader(map.OpenFile(map.AudioFilename)!);
     using var bg = new StreamReader(map.OpenFile(map.BackgroundFilename!)!);
     using var osu = new StreamReader(map.OpenMap());
+    using var board = new StreamReader(map.OpenStoryboard()!);
+    Check(board.ReadToEnd() == "storyboard", "resolve a storyboard in the selected set only");
     Check(audio.ReadToEnd() == "audio fixture" && bg.ReadToEnd() == "image fixture" && osu.ReadToEnd() == sample, "map resources");
 }

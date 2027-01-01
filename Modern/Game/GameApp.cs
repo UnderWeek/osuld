@@ -40,6 +40,7 @@ public sealed class GameApp : Application
 {
     public static Func<MapEntry, double?> CalculateStars { internal get; set; }
     public static Func<MapEntry, uint, double?> CalculateModStars { internal get; set; }
+    public static Func<System.IO.Stream, string, CancellationToken, IVideoDecoder> OpenVideo { internal get; set; }
     public static IDesktopFrameScheduler FrameScheduler { internal get; set; }
     public static Func<TopLevel, Point?> CursorPosition { internal get; set; }
     private static GameView view;

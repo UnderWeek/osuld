@@ -9,6 +9,7 @@ internal static class Program
     {
         GameApp.CalculateStars = DesktopRatings.Calculate;
         GameApp.CalculateModStars = DesktopRatings.Calculate;
+        GameApp.OpenVideo = VideoDecoder.Open;
         if (OperatingSystem.IsMacOS()) GameApp.CursorPosition = WindowCursor.Read;
         using var renderTimer = new DesktopRenderTimer();
         GameApp.FrameScheduler = renderTimer;

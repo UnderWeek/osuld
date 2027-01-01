@@ -356,6 +356,13 @@ namespace osum.GameplayElements.HitObjects.Osu
             {
                 case CurveTypes.Bezier:
                 default:
+#if MODERN
+                    if (DifficultyManager.IsStandard)
+                    {
+                        smoothPoints = StandardSliderPath.Bezier(controlPoints);
+                        break;
+                    }
+#endif
                     smoothPoints = new List<Vector2>();
 
                     int lastIndex = 0;
@@ -404,6 +411,13 @@ namespace osum.GameplayElements.HitObjects.Osu
                     Vector2 A = controlPoints[0];
                     Vector2 B = controlPoints[1];
                     Vector2 C = controlPoints[2];
+#if MODERN
+                    if (DifficultyManager.IsStandard)
+                    {
+                        smoothPoints = StandardSliderPath.Arc(A, B, C);
+                        break;
+                    }
+#endif
                     // all 3 points are on a straight line, avoid undefined behaviour:
                     // ReSharper disable once CompareOfFloatsByEqualityOperator
                     if ((B.X - A.X) * (C.Y - A.Y) - (C.X - A.X) * (B.Y - A.Y) == 0.0f)
@@ -426,8 +440,6 @@ namespace osum.GameplayElements.HitObjects.Osu
                         double t = t_final * progress + t_initial * (1 - progress);
                         smoothPoints.Add(pMathHelper.CirclePoint(centre, radius, t));
                     }
-                    if (DifficultyManager.IsStandard) smoothPoints.Add(C);
-
                     break;
             }
 
@@ -1014,7 +1026,9 @@ namespace osum.GameplayElements.HitObjects.Osu
 
         protected Vector2 positionAtProgress(double progress, int hint, out Line line)
         {
-            double aimLength = PathLength * normalizeProgress(progress);
+            // The declared duration still applies when a repeated endpoint
+            // prevents the final segment from extending to the full length.
+            double aimLength = cumulativeLengths[cumulativeLengths.Count - 1] * normalizeProgress(progress);
 
             //index is the index of the line segment that exceeds the required length (so we need to cut it back)
             int count = cumulativeLengths.Count;
@@ -1036,8 +1050,14 @@ namespace osum.GameplayElements.HitObjects.Osu
 
             line = drawableSegments[index];
 
-            //cut back the line to required exact length
-            return line.p1 + Vector2.Normalize(line.p2 - line.p1) * (float)(aimLength - (index > 0 ? cumulativeLengths[index - 1] : 0));
+            // Interpolate within the actual endpoints. A duplicate tail can
+            // shorten the usable path, and a tiny trimmed segment can round to
+            // a single point where normalizing its direction is undefined.
+            double from = index > 0 ? cumulativeLengths[index - 1] : 0;
+            double to = cumulativeLengths[index];
+            if (aimLength >= to) return line.p2;
+            if (aimLength <= from) return line.p1;
+            return Vector2.Lerp(line.p1, line.p2, (float)((aimLength - from) / (to - from)));
         }
 
         protected virtual Vector2 positionAtProgress(double progress, out Line line)

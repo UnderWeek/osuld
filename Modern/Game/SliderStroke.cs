@@ -27,7 +27,7 @@ public partial class Slider
         if (finalPass)
         {
             double at = normalizeProgress(progressCurrent);
-            int segment = SegmentAt(at * PathLength);
+            int segment = SegmentAt(at);
             if ((RepeatCount & 1) != 0)
             {
                 first = segment;
@@ -44,7 +44,7 @@ public partial class Slider
         else if (ClockingNow < snakingEnd)
         {
             double fraction = (ClockingNow - snakingBegin) / (double)(snakingEnd - snakingBegin);
-            last = SegmentAt(fraction * PathLength);
+            last = SegmentAt(fraction);
             end = positionAtProgress(fraction, last, out _);
         }
 
@@ -56,9 +56,9 @@ public partial class Slider
         ((TrackSprite)spriteSliderBody).SetRange(first, start, last, end);
     }
 
-    private int SegmentAt(double distance)
+    private int SegmentAt(double fraction)
     {
-        int i = cumulativeLengths.BinarySearch(distance);
+        int i = cumulativeLengths.BinarySearch(fraction * cumulativeLengths[^1]);
         return Math.Min(i >= 0 ? i : ~i, cumulativeLengths.Count - 1);
     }
 

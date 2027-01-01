@@ -225,6 +225,24 @@ public partial class SongSelectMode
             int.MaxValue => rows.Count - 1,
             _ => Math.Clamp(keyboardIndex < 0 && Math.Abs(step) == 1 ? start : start + step, firstTrack, rows.Count - 1)
         };
+        FocusRow(index);
+    }
+
+    internal void RandomSong()
+    {
+        if (!Browsing) return;
+        if (filterChanged) RebuildRows();
+        int first = query == null ? 0 : 1;
+        int count = rows.Count - first - 1; // Exclude the download row.
+        if (count < 1) return;
+        bool skipCurrent = count > 1 && keyboardIndex >= first && keyboardIndex < first + count;
+        int index = first + Random.Shared.Next(skipCurrent ? count - 1 : count);
+        if (skipCurrent && index >= keyboardIndex) index++;
+        FocusRow(index);
+    }
+
+    private void FocusRow(int index)
+    {
         velocity = 0;
         introStart = -1000;
         Reveal(index);
@@ -300,6 +318,11 @@ public partial class SongSelectMode
     {
         query = null;
         QueueFilter(0);
+    }
+
+    internal void ClearSearch()
+    {
+        if (Browsing && query != null) EndSearch();
     }
 
     internal void GoBack() => onBackPressed(null, EventArgs.Empty);

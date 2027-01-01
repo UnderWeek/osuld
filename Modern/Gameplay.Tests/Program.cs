@@ -39,6 +39,18 @@ static void Check(bool success, string name)
 
 CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo("ru-RU");
 
+foreach (int hz in new[] { 30, 59, 60, 120, 144, 240 })
+{
+    var meter = new FrameMeter();
+    long second = System.Diagnostics.Stopwatch.Frequency;
+    for (int i = 0; i <= hz * 2; i++) meter.Present(i * second / hz);
+    Check(Math.Abs(meter.Rate - hz) < .001, $"presentation rate at {hz} Hz");
+    meter.Present(10 * second);
+    Check(meter.Rate == 0, "discard samples after a long presentation gap");
+    for (int i = 1; i <= 30; i++) meter.Present(10 * second + i * second / 60);
+    Check(Math.Abs(meter.Rate - 60) < .001, "counter recovers at a different rate");
+}
+
 foreach (int hz in new[] { 10, 30, 60, 120, 144, 240 })
 {
     float position = 0, speed = -15, overscroll = 100;

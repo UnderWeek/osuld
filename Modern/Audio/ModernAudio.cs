@@ -23,7 +23,7 @@ public static class ModernAudio
         BASS_SetConfig(1, 10); // BASS_CONFIG_UPDATEPERIOD
         BASS_SetConfig(0, 100); // BASS_CONFIG_BUFFER
         initialized = true;
-        if (Osuld.GameHost.Controls is { } settings) SetMasterVolume(settings.MasterVolume);
+        if (Osuld.GameHost.Controls is { } settings) SetMasterVolume(settings.EffectiveVolume);
     }
 
     internal static void SetMasterVolume(int percent)

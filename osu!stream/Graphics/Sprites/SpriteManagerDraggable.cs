@@ -224,6 +224,8 @@ namespace osum.Graphics.Sprites
         }
 
 #if MODERN
+        internal float TargetScroll => aimOffset ?? verticalDragOffset;
+
         internal void JumpTo(float position)
         {
             velocity = 0;

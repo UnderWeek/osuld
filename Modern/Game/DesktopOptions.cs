@@ -24,6 +24,14 @@ public partial class Options
     private pButton fullscreen;
     private float offsetY;
     private SliderControl master;
+    private pButton muteButton, fpsButton;
+    private readonly List<float> sections = new();
+    internal void SyncVolume()
+    {
+        master?.Seek(Controls.MasterVolume / 100f);
+        muteButton?.SetStatus(Controls.MasterVolume == 0);
+    }
+    internal void SyncFps() => fpsButton?.SetStatus(Controls.ShowFps);
 
     internal static void OpenDesktop()
     {
@@ -50,6 +58,7 @@ public partial class Options
 
     private void Heading(float y, string title)
     {
+        sections.Add(y);
         smd.Add(new pText(title, 36, new Vector2(60, y), 1, true, Color4.White)
             { Bold = true, TextShadow = true });
     }
@@ -62,7 +71,7 @@ public partial class Options
         smd.Add(line);
     }
 
-    private SliderControl Slider(float y, string title, int value, int min, int max, string unit, Action<int> set)
+    private SliderControl Slider(float y, string title, int value, int min, int max, string unit, Action<int> set, int step = 1)
     {
         string Caption(int v) => $"{title}   {v}{unit}";
         SliderControl slider = null;
@@ -70,7 +79,7 @@ public partial class Options
             new Vector2(GameBase.BaseSize.X / 2, y), level =>
             {
                 if (slider == null) return; // constructing a slider must not play a sample or edit a setting
-                int next = (int)Math.Round(min + level * (max - min));
+                int next = min + step * (int)Math.Round(level * (max - min) / step);
                 if (value == next) return;
                 value = next;
                 set(next);
@@ -85,7 +94,11 @@ public partial class Options
     private int AddDesktopAudio(int y)
     {
         master = Slider(y, T("Master volume", "Общая громкость"), Controls.MasterVolume,
-            0, 100, "%", Controls.SetMasterVolume);
+            0, 100, "%", level =>
+            {
+                Controls.SetMasterVolume(level);
+                muteButton?.SetStatus(level == 0);
+            });
         y += 60;
         soundEffectSlider = Slider(y, LocalisationManager.GetString(OsuString.EffectVolume),
             (int)Math.Round(AudioEngine.Effect.Volume * 100), 0, 100, "%", v =>
@@ -109,6 +122,82 @@ public partial class Options
             Clock.USER_OFFSET, -range, range, T(" ms", " мс"),
             v => GameBase.Config.SetValue("offset", Clock.USER_OFFSET = v));
         return y;
+    }
+
+    private pButton Toggle(float y, string title, Func<bool> enabled, Action toggle)
+    {
+        pButton button = null;
+        button = Button(y, title, () =>
+        {
+            toggle();
+            button.SetStatus(enabled());
+        });
+        button.SetStatus(enabled());
+        return button;
+    }
+
+    private static string Command => OperatingSystem.IsMacOS() ? "Cmd" : "Ctrl";
+    private static string Alt => OperatingSystem.IsMacOS() ? "Option" : "Alt";
+
+    private float AddShortcuts(float y)
+    {
+        Heading(y, T("Desktop volume", "Громкость на ПК"));
+        y += 76;
+        muteButton = Button(y, T("Mute", "Без звука") + $" ({Command}+Shift+M)", () =>
+        {
+            Controls.ToggleMute();
+            SyncVolume();
+        });
+        muteButton.SetStatus(Controls.MasterVolume == 0);
+        y += 66;
+        Slider(y, T("Volume step", "Шаг громкости"), Controls.VolumeStep, 1, 10, "%", Controls.SetVolumeStep);
+        y += 60;
+        Slider(y, T("Background volume", "Громкость в фоне"), Controls.BackgroundVolume,
+            0, 100, "%", Controls.SetBackgroundVolume);
+        y += 66;
+        Toggle(y, T("Show volume changes", "Показывать громкость"), () => Controls.ShowVolume, Controls.ToggleVolumeDisplay);
+        y += 55;
+        Note(y, T($"{Alt} + wheel or arrows ↑/↓. Hold Shift for 1%.",
+                  $"{Alt} + колесо или ↑/↓. С Shift шаг 1%."));
+
+        y += 50;
+        Heading(y, T("Frame counter", "Счётчик кадров"));
+        y += 76;
+        fpsButton = Toggle(y, T("Show FPS", "Показывать FPS") + $" ({Command}+Shift+F)",
+            () => Controls.ShowFps, Controls.ToggleFps);
+        y += 66;
+        Toggle(y, T("Frame time (ms)", "Время кадра (мс)"), () => Controls.ShowFrameTime, Controls.ToggleFrameTime);
+        y += 66;
+        Slider(y, T("Counter size", "Размер счётчика"), Controls.CounterSize, 75, 150, "%", Controls.SetCounterSize);
+        y += 66;
+        string PositionLabel() => T("Position", "Положение") + "   " + (Controls.CounterCorner switch
+        {
+            CounterPosition.BottomRight => T("Bottom right", "Справа внизу"),
+            CounterPosition.BottomLeft => T("Bottom left", "Слева внизу"),
+            CounterPosition.TopLeft => T("Top left", "Слева вверху"),
+            CounterPosition.TopRight => T("Top right", "Справа вверху"),
+            _ => T("Auto", "Авто")
+        });
+        pButton corner = null;
+        corner = Button(y, PositionLabel(), () =>
+        {
+            Controls.CycleCorner();
+            corner.s_Text.Text = PositionLabel();
+        });
+
+        y += 55;
+        Heading(y, T("Desktop controls", "Управление на ПК"));
+        y += 76;
+        Slider(y, T("List scroll speed", "Скорость прокрутки"), Controls.ScrollSpeed,
+            50, 200, "%", Controls.SetScrollSpeed);
+        y += 60;
+        Slider(y, T("Hold to retry", "Удержание повтора"), Controls.RetryDelay,
+            100, 1500, T(" ms", " мс"), Controls.SetRetryDelay, 50);
+        y += 54;
+        Note(y, T("F2 picks a random song from the current list.", "F2 выбирает случайную песню из списка."));
+        y += 34;
+        Note(y, T("Tab / Shift+Tab move between settings sections.", "Tab и Shift+Tab переходят между разделами настроек."));
+        return y + 54;
     }
 
     private bool NudgeOffset(int step)
@@ -156,18 +245,14 @@ public partial class Options
             Director.ChangeMode(OsuMode.Options);
         });
         y += 55;
+        y = AddShortcuts(y);
         Heading(y, T("Mouse and focus", "Мышь и фокус"));
         y += 76;
         mouseButton = Button(y, T("Mouse buttons (F10)", "Кнопки мыши (F10)"), ToggleMouse);
         mouseButton.SetStatus(Controls.MouseButtons);
         y += 66;
-        pButton wheel = null;
-        wheel = Button(y, T("Wheel adjusts volume", "Громкость колёсиком"), () =>
-        {
-            Controls.ToggleWheel();
-            wheel.SetStatus(Controls.WheelVolume);
-        });
-        wheel.SetStatus(Controls.WheelVolume);
+        Toggle(y, T($"Wheel volume in play without {Alt}", $"Громкость в игре без {Alt}"),
+            () => Controls.WheelVolume, Controls.ToggleWheel);
         y += 66;
         pButton cursor = null;
         cursor = Button(y, T("Game cursor", "Игровой курсор"), () =>
@@ -258,12 +343,20 @@ public partial class Options
         RefreshKeys();
     }
 
-    internal bool Navigate(Key key)
+    internal bool Navigate(Key key, bool shift = false)
     {
         switch (key)
         {
-            case Key.Left: return NudgeOffset(-1);
-            case Key.Right: return NudgeOffset(1);
+            case Key.Tab when sections.Count > 0:
+                float current = 70 - smd.TargetScroll;
+                int nearest = 0;
+                for (int i = 1; i < sections.Count; i++)
+                    if (Math.Abs(sections[i] - current) < Math.Abs(sections[nearest] - current)) nearest = i;
+                int next = (nearest + (shift ? -1 : 1) + sections.Count) % sections.Count;
+                smd.ScrollTo(70 - sections[next]);
+                break;
+            case Key.Left: return NudgeOffset(shift ? -5 : -1);
+            case Key.Right: return NudgeOffset(shift ? 5 : 1);
             case Key.Up: Scroll(1); break;
             case Key.Down: Scroll(-1); break;
             case Key.Home: smd.ScrollTo(0); break;

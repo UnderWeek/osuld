@@ -55,6 +55,7 @@ public sealed class GameApp : Application
                 if (Director.CurrentMode is OptionsScreen options) options.UpdateFullscreen();
             };
             window.Deactivated += (_, _) => Suspend();
+            window.Activated += (_, _) => Resume();
             desktop.Exit += (_, _) => Shutdown();
             desktop.MainWindow = window;
         }
@@ -118,7 +119,9 @@ internal sealed class GameView : GameSurface
     private Player retryOwner;
     private int retryTime;
     private bool suppressMouse;
-    private float volumeDelta;
+    private double volumeDelta;
+    private int lastWheelTime, lastVolumeStep;
+    private DesktopIndicators indicators;
     private PlayCursor gameCursor;
     private bool cursorUnavailable;
     private PointF pointer;
@@ -176,17 +179,22 @@ internal sealed class GameView : GameSurface
         };
         PointerWheelChanged += (_, e) =>
         {
-            if (!CanNavigate || !Target.Contains(e.GetPosition(this))) return;
-            float amount = (float)e.Delta.Y;
-            if (Bindings.WheelVolume && Director.CurrentOsuMode == OsuMode.Play && !GameHost.Mobile)
+            if (!initialized) return;
+            bool alt = (e.KeyModifiers & KeyModifiers.Alt) != 0;
+            bool overField = Target.Contains(e.GetPosition(this));
+            if (!GameHost.Mobile && (alt || overField && Bindings.WheelVolume && Director.CurrentOsuMode == OsuMode.Play))
             {
-                volumeDelta += amount * 2;
-                int step = (int)volumeDelta;
-                volumeDelta -= step;
-                if (step != 0) Bindings.SetMasterVolume(Bindings.MasterVolume + step);
+                // Some platforms turn Shift+wheel into a horizontal wheel.
+                bool fine = (e.KeyModifiers & KeyModifiers.Shift) != 0;
+                double delta = fine && e.Delta.Y == 0 ? e.Delta.X : e.Delta.Y;
+                AdjustWheelVolume(delta, fine ? 1 : Bindings.VolumeStep);
                 e.Handled = true;
                 return;
             }
+            volumeDelta = 0;
+            if (!CanNavigate || !overField) return;
+            float amount = (float)e.Delta.Y;
+            if (!GameHost.Mobile && Picker?.Browsing != false) amount *= Bindings.ScrollSpeed / 100f;
             Picker?.Scroll(amount);
             Store?.Scroll(amount);
             if (Director.CurrentMode is osum.GameModes.Options.Options options) options.Scroll(amount);
@@ -208,6 +216,35 @@ internal sealed class GameView : GameSurface
         };
     }
 
+    private void AdjustWheelVolume(double delta, int step)
+    {
+        if (delta == 0 || !double.IsFinite(delta)) return;
+        int now = osum.Helpers.Clock.Time;
+        if (now - lastWheelTime > 250 || step != lastVolumeStep || volumeDelta * delta < 0)
+            volumeDelta = 0;
+        lastVolumeStep = step;
+        lastWheelTime = now;
+        // Accumulate partial notches from touchpads. Reversing direction
+        // should respond immediately, even at the ends of the volume range.
+        volumeDelta += Math.Clamp(delta, -100, 100) * step;
+        int amount = (int)Math.Truncate(volumeDelta + Math.Sign(volumeDelta) * 1e-7);
+        if (amount == 0) return;
+        volumeDelta -= amount;
+        AdjustVolume(amount);
+    }
+
+    private void AdjustVolume(int amount)
+    {
+        Bindings.SetMasterVolume(Bindings.MasterVolume + amount);
+        VolumeChanged();
+    }
+
+    private void VolumeChanged()
+    {
+        if (Director.CurrentMode is OptionsScreen options) options.SyncVolume();
+        indicators?.ShowVolume();
+    }
+
     private void Frame(TimeSpan now)
     {
         if (top == null) return;
@@ -220,6 +257,7 @@ internal sealed class GameView : GameSurface
             {
                 osum.Graphics.pTexture.PrepareSheet("notification");
                 osum.Graphics.pTexture.PrepareSheet("hit");
+                indicators = new DesktopIndicators();
             }
             initialized = true;
             SongLibrary.Initialize();
@@ -230,12 +268,13 @@ internal sealed class GameView : GameSurface
         if (CanNavigate && !osum.Input.InputManager.IsPressed &&
             Director.CurrentOsuMode is OsuMode.MainMenu or OsuMode.SongSelect or OsuMode.Store or OsuMode.Options)
             game.Resize(Bounds.Width, Bounds.Height);
+        indicators?.Update(Meter.Rate);
         game.Update();
         UpdateCursor();
         if (retryOwner != null)
         {
             if (retryOwner != Director.CurrentMode || !CanNavigate || retryOwner.Completed || retryOwner.IsPaused) retryOwner = null;
-            else if (osum.Helpers.Clock.Time - retryTime >= 500)
+            else if (osum.Helpers.Clock.Time - retryTime >= Bindings.RetryDelay)
             {
                 retryOwner = null;
                 game.Input.ReleaseAll();
@@ -361,13 +400,22 @@ internal sealed class GameView : GameSurface
             e.Handled = true;
             return;
         }
+        if (!GameHost.Mobile && e.Key is Key.Up or Key.Down &&
+            (e.KeyModifiers & ~KeyModifiers.Shift) == KeyModifiers.Alt)
+        {
+            volumeDelta = 0;
+            int step = (e.KeyModifiers & KeyModifiers.Shift) != 0 ? 1 : Bindings.VolumeStep;
+            AdjustVolume(e.Key == Key.Up ? step : -step);
+            e.Handled = true;
+            return;
+        }
         if (repeated && (Director.CurrentMode is Player || e.Key == Key.F10))
         {
             e.Handled = true;
             return;
         }
         bool command = (e.KeyModifiers & (KeyModifiers.Control | KeyModifiers.Meta)) != 0;
-        if ((command || e.Key is Key.Enter or Key.Escape or Key.F11 or Key.F5) && !pressedCommands.Add(e.Key))
+        if ((command || e.Key is Key.Enter or Key.Escape or Key.F11 or Key.F5 or Key.F2) && !pressedCommands.Add(e.Key))
         {
             e.Handled = true;
             return;
@@ -390,7 +438,20 @@ internal sealed class GameView : GameSurface
         {
             bool Shortcut(Key logical, PhysicalKey physical) =>
                 e.Key == logical || (e.Key is < Key.A or > Key.Z && e.PhysicalKey == physical);
-            if (Shortcut(Key.V, PhysicalKey.V) && (Store != null || Picker?.Browsing == true)) Paste();
+            bool shift = (e.KeyModifiers & KeyModifiers.Shift) != 0;
+            if (!GameHost.Mobile && shift && Shortcut(Key.M, PhysicalKey.M))
+            {
+                volumeDelta = 0;
+                Bindings.ToggleMute();
+                VolumeChanged();
+            }
+            else if (!GameHost.Mobile && shift && Shortcut(Key.F, PhysicalKey.F))
+            {
+                Bindings.ToggleFps();
+                if (Director.CurrentMode is OptionsScreen screen) screen.SyncFps();
+            }
+            else if (e.Key == Key.Back && Picker?.Browsing == true) Picker.ClearSearch();
+            else if (Shortcut(Key.V, PhysicalKey.V) && (Store != null || Picker?.Browsing == true)) Paste();
             else if (Shortcut(Key.F, PhysicalKey.F) && Picker?.Browsing == true) Picker.BeginSearch();
             else if (e.PhysicalKey == PhysicalKey.Comma && !GameHost.Mobile &&
                      (Picker?.Browsing == true || Director.CurrentOsuMode == OsuMode.MainMenu))
@@ -418,7 +479,7 @@ internal sealed class GameView : GameSurface
         }
         else if (Director.CurrentMode is OptionsScreen options)
         {
-            e.Handled = options.Navigate(e.Key);
+            e.Handled = options.Navigate(e.Key, (e.KeyModifiers & KeyModifiers.Shift) != 0);
             return;
         }
         else if (Picker is { } picker)
@@ -435,6 +496,7 @@ internal sealed class GameView : GameSurface
                 case Key.Left: picker.ChangeVariant(-1); break;
                 case Key.Right: picker.ChangeVariant(1); break;
                 case Key.Back: picker.Backspace(); break;
+                case Key.F2 when picker.Browsing: picker.RandomSong(); break;
                 case Key.F5 when picker.Browsing: _ = SongLibrary.Refresh(); break;
                 default: return;
             }
@@ -474,6 +536,7 @@ internal sealed class GameView : GameSurface
     private bool resumeMusic;
     public void Resume()
     {
+        if (!GameHost.Mobile) Bindings.SetInactive(false);
         if (resumeMusic) AudioEngine.Music?.Play();
         resumeMusic = false;
     }
@@ -494,6 +557,8 @@ internal sealed class GameView : GameSurface
 
     public void Suspend()
     {
+        volumeDelta = 0;
+        if (!GameHost.Mobile) Bindings.SetInactive(true);
         pressedCommands.Clear();
         heldKeys.Clear();
         retryOwner = null;
@@ -513,6 +578,7 @@ internal sealed class GameView : GameSurface
 
 internal class GameSurface : Control
 {
+    internal FrameMeter Meter { get; } = new();
     private double Ratio => Math.Min(Bounds.Width / GameBase.NativeSize.Width, Bounds.Height / GameBase.NativeSize.Height);
     internal Rect Target => new Rect(Bounds.Size).CenterRect(new Rect(0, 0,
         GameBase.NativeSize.Width * Ratio, GameBase.NativeSize.Height * Ratio));
@@ -527,13 +593,14 @@ internal class GameSurface : Control
         GL.Canvas = recorder.BeginRecording(SKRect.Create(GameBase.NativeSize.Width, GameBase.NativeSize.Height));
         GameBase.Instance.Draw();
         GL.Canvas = null;
-        context.Custom(new FramePicture(recorder.EndRecording(), Target, (float)Ratio));
+        context.Custom(new FramePicture(recorder.EndRecording(), Target, (float)Ratio, GameHost.Mobile ? null : Meter));
         FrameProbe.End(start, "record");
     }
 
     // Only immutable pictures cross onto Avalonia's compositor thread.
-    private sealed class FramePicture(SKPicture picture, Rect target, float ratio) : ICustomDrawOperation
+    private sealed class FramePicture(SKPicture picture, Rect target, float ratio, FrameMeter meter) : ICustomDrawOperation
     {
+        private bool presented;
         public Rect Bounds => target;
         public bool HitTest(Point p) => target.Contains(p);
         public bool Equals(ICustomDrawOperation other) => false;
@@ -552,6 +619,11 @@ internal class GameSurface : Control
             canvas.ClipRect(picture.CullRect);
             canvas.DrawPicture(picture);
             canvas.Restore();
+            if (!presented && meter != null)
+            {
+                presented = true;
+                meter.Present(System.Diagnostics.Stopwatch.GetTimestamp());
+            }
             FrameProbe.End(start, "draw");
         }
     }

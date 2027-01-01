@@ -6,6 +6,7 @@ using static Osuld.SongLibrary;
 namespace Osuld;
 
 internal enum PlayAction { Hit1, Hit2, Anchor, Retry, Pause }
+internal enum CounterPosition { Automatic, BottomRight, BottomLeft, TopLeft, TopRight }
 
 internal sealed class DesktopSettings
 {
@@ -21,6 +22,18 @@ internal sealed class DesktopSettings
     internal bool PauseOnFocusLoss { get; private set; }
     internal bool WheelVolume { get; private set; }
     internal int MasterVolume { get; private set; }
+    internal int VolumeStep { get; private set; }
+    internal int BackgroundVolume { get; private set; }
+    internal bool ShowVolume { get; private set; }
+    internal int ScrollSpeed { get; private set; }
+    internal int RetryDelay { get; private set; }
+    internal bool ShowFps { get; private set; }
+    internal bool ShowFrameTime { get; private set; }
+    internal int CounterSize { get; private set; }
+    internal CounterPosition CounterCorner { get; private set; }
+    private bool inactive;
+    private int restoreVolume;
+    internal int EffectiveVolume => inactive ? (MasterVolume * BackgroundVolume + 50) / 100 : MasterVolume;
     internal bool Fullscreen { get; private set; }
     internal bool ShowHud { get; private set; }
     internal bool BackgroundPulse { get; private set; }
@@ -43,6 +56,16 @@ internal sealed class DesktopSettings
         PauseOnFocusLoss = config.GetOptional("PauseOnFocusLoss", true);
         WheelVolume = config.GetOptional("WheelVolume", false);
         MasterVolume = Math.Clamp(config.GetOptional("MasterVolume", 100), 0, 100);
+        restoreVolume = Math.Clamp(config.GetOptional("RestoreVolume", 50), 1, 100);
+        VolumeStep = Math.Clamp(config.GetOptional("VolumeStep", 2), 1, 10);
+        BackgroundVolume = Math.Clamp(config.GetOptional("BackgroundVolume", 100), 0, 100);
+        ShowVolume = config.GetOptional("ShowVolume", true);
+        ScrollSpeed = Math.Clamp(config.GetOptional("ScrollSpeed", 100), 50, 200);
+        RetryDelay = Math.Clamp(config.GetOptional("RetryDelay", 500), 100, 1500);
+        ShowFps = config.GetOptional("ShowFps", true);
+        ShowFrameTime = config.GetOptional("ShowFrameTime", false);
+        CounterSize = Math.Clamp(config.GetOptional("CounterSize", 100), 75, 150);
+        CounterCorner = (CounterPosition)Math.Clamp(config.GetOptional("CounterCorner", 0), 0, (int)CounterPosition.TopRight);
         Fullscreen = config.GetOptional("Fullscreen", false);
         ShowHud = config.GetOptional("ShowHud", true);
         BackgroundPulse = config.GetOptional("BackgroundPulse", true);
@@ -126,9 +149,51 @@ internal sealed class DesktopSettings
 
     internal void SetMasterVolume(int percent)
     {
-        MasterVolume = Math.Clamp(percent, 0, 100);
-        osum.Audio.ModernAudio.SetMasterVolume(MasterVolume);
+        percent = Math.Clamp(percent, 0, 100);
+        if (percent == MasterVolume) return;
+        if (percent == 0) config.SetValue("RestoreVolume", restoreVolume = MasterVolume);
+        MasterVolume = percent;
+        osum.Audio.ModernAudio.SetMasterVolume(EffectiveVolume);
         config.SetValue("MasterVolume", MasterVolume);
+    }
+
+    internal void ToggleMute() => SetMasterVolume(MasterVolume == 0 ? restoreVolume : 0);
+
+    internal void SetInactive(bool value)
+    {
+        if (inactive == value) return;
+        inactive = value;
+        osum.Audio.ModernAudio.SetMasterVolume(EffectiveVolume);
+    }
+
+    internal void SetBackgroundVolume(int percent)
+    {
+        config.SetValue("BackgroundVolume", BackgroundVolume = Math.Clamp(percent, 0, 100));
+        if (inactive) osum.Audio.ModernAudio.SetMasterVolume(EffectiveVolume);
+    }
+
+    internal void SetVolumeStep(int percent) =>
+        config.SetValue("VolumeStep", VolumeStep = Math.Clamp(percent, 1, 10));
+
+    internal void ToggleVolumeDisplay() => config.SetValue("ShowVolume", ShowVolume = !ShowVolume);
+
+    internal void SetScrollSpeed(int percent) =>
+        config.SetValue("ScrollSpeed", ScrollSpeed = Math.Clamp(percent, 50, 200));
+
+    internal void SetRetryDelay(int milliseconds) =>
+        config.SetValue("RetryDelay", RetryDelay = Math.Clamp(milliseconds, 100, 1500));
+
+    internal void ToggleFps() => config.SetValue("ShowFps", ShowFps = !ShowFps);
+
+    internal void ToggleFrameTime() => config.SetValue("ShowFrameTime", ShowFrameTime = !ShowFrameTime);
+
+    internal void SetCounterSize(int percent) =>
+        config.SetValue("CounterSize", CounterSize = Math.Clamp(percent, 75, 150));
+
+    internal void CycleCorner()
+    {
+        CounterCorner = CounterCorner == CounterPosition.TopRight ? CounterPosition.Automatic : CounterCorner + 1;
+        config.SetValue("CounterCorner", (int)CounterCorner);
     }
 
     internal string Label(PlayAction action) => this[action] switch

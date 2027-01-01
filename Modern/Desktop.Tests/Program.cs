@@ -70,6 +70,12 @@ try
         Console.WriteLine("Desktop control tests passed.");
         return;
     }
+    if (args.Contains("--desktop"))
+    {
+        DesktopShortcuts();
+        Console.WriteLine("Desktop shortcut and indicator tests passed.");
+        return;
+    }
     if (inspect >= 0)
     {
         Check(SongLibrary.Active == MapSource.Lazer, "read the requested lazer folder");
@@ -411,6 +417,32 @@ void LanguageFlow()
     }
     KeyTap(PhysicalKey.Escape);
     Until(() => Picker()?.Browsing == true && !Director.IsTransitioning, "return to picker after selecting language");
+}
+
+void DesktopShortcuts()
+{
+    var config = GameHost.Controls;
+    var centre = new Point(568, 320);
+    void Wheel(double delta, RawInputModifiers modifiers = RawInputModifiers.Alt)
+    {
+        window.MouseWheel(centre, new Vector(0, delta), modifiers);
+        Tick();
+    }
+
+    Until(() => !Director.IsTransitioning, "initial load");
+    Settle(600);
+    Capture("menu-fps");
+    Wheel(-1);
+    Check(config.MasterVolume == 98, $"Alt+wheel in menu, got {config.MasterVolume}");
+    Settle(120);
+    Capture("menu-volume");
+    Wheel(-.25);
+    Wheel(-.25);
+    Check(config.MasterVolume == 97, "accumulate small touchpad deltas");
+    Wheel(1, RawInputModifiers.Shift | RawInputModifiers.Alt);
+    Check(config.MasterVolume == 98, "fine volume step");
+    Wheel(40);
+    Check(config.MasterVolume == 100, "volume upper bound");
 }
 
 void ControlsFlow()

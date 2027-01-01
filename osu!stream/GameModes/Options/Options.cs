@@ -66,6 +66,9 @@ namespace osum.GameModes.Options
             int vPos = 70;
 
             pText text = new pText(LocalisationManager.GetString(OsuString.About), 36, new Vector2(header_x_offset, vPos), 1, true, Color4.White) { Bold = true, TextShadow = true };
+#if MODERN
+            if (!Osuld.GameHost.Mobile) sections.Add(vPos);
+#endif
             smd.Add(text);
 
             vPos += 90;
@@ -82,6 +85,9 @@ namespace osum.GameModes.Options
             vPos += 60;
 
             text = new pText(LocalisationManager.GetString(OsuString.DifficultySettings), 36, new Vector2(header_x_offset, vPos), 1, true, Color4.White) { Bold = true, TextShadow = true };
+#if MODERN
+            if (!Osuld.GameHost.Mobile) sections.Add(vPos);
+#endif
             smd.Add(text);
 
             vPos += 90;
@@ -106,6 +112,9 @@ namespace osum.GameModes.Options
             vPos += 60;
 
             text = new pText(LocalisationManager.GetString(OsuString.Audio), 36, new Vector2(header_x_offset, vPos), 1, true, Color4.White) { Bold = true, TextShadow = true };
+#if MODERN
+            if (!Osuld.GameHost.Mobile) sections.Add(vPos);
+#endif
             smd.Add(text);
 
             vPos += 80;

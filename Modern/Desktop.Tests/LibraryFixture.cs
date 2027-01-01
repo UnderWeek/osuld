@@ -14,7 +14,8 @@ internal static class LibraryFixture
     internal static void WriteCircleSets(string root)
     {
         File.WriteAllBytes(Path.Join(root, "silence.wav"), Silence());
-        foreach (var (title, count) in new[] { ("Solstice", 1), ("Arches", 2), ("Spectrum", 15), ("Marathon", 40) })
+        foreach (var (title, count) in new[]
+                 { ("Solstice", 1), ("Arches", 2), ("Spectrum", 15), ("Marathon", 40), ("Parade", 57) })
             for (int i = 0; i < count; i++)
             {
                 string version = count switch

@@ -15,7 +15,7 @@ public partial class SongSelectMode
     private float dragDistance, wheel;
     private int descriptionGeneration, lastWheel;
 
-    internal int VisibleCircles => circles?.VisibleCount ?? 0;
+    internal int VisibleCircles => State == SelectState.DifficultySelect ? circles?.VisibleCount ?? 0 : 0;
     internal int FirstCircle => circles?.First ?? 0;
 
     private void DragCarousel(float dx)

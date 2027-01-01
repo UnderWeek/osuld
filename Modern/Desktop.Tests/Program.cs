@@ -330,13 +330,18 @@ void Capture(string name)
     Console.WriteLine($"{name} {image.PixelSize} {Director.CurrentOsuMode}");
 }
 
-SKColor Thumbnail()
+SKBitmap ReadFrame()
 {
     using var image = window.CaptureRenderedFrame();
     using var data = new MemoryStream();
     image.Save(data);
     data.Position = 0;
-    using var frame = SKBitmap.Decode(data);
+    return SKBitmap.Decode(data);
+}
+
+SKColor Thumbnail()
+{
+    using var frame = ReadFrame();
     return frame.GetPixel(70, 50);
 }
 
@@ -560,6 +565,36 @@ void CircleFlow()
         KeyTap(PhysicalKey.F, RawInputModifiers.Control);
         window.KeyTextInput(title);
         Settle(350);
+        Check(Picker() is { Browsing: true, VisibleCircles: 0 }, "list indicators are separate from the chart selector");
+    }
+
+    // On the first search result, sample dot centres and the gaps inside
+    // each ring. The same 12-unit spacing must work for every chart count.
+    void CheckIndicators(string title, int columns, int topCount, int bottomCount = 0)
+    {
+        var song = SongLibrary.Songs.Single(s => s.IsStandard && s.Current.Title == title);
+        Until(() => !song.NeedsRatings, "rate visible local charts", 1800);
+        Tick();
+        using var frame = ReadFrame();
+        float unit = frame.Width / GameBase.BaseSize.X;
+        int index = 0;
+        void CheckLine(int count, float y)
+        {
+            for (int i = 0; i < count; i++, index++)
+            {
+                var colour = DifficultyColours.Ring(song.Set.Difficulties[index].StarRating);
+                float x = frame.Width - (14 + 12 * (columns - 1 - i)) * unit;
+                var dot = frame.GetPixel((int)x, (int)(y * unit));
+                Check(Math.Abs(dot.Red - colour.Red) + Math.Abs(dot.Green - colour.Green) +
+                      Math.Abs(dot.Blue - colour.Blue) < 14, $"{title} indicator {index + 1}: {dot}, expected {colour}");
+                // High-star black rings also need a visible gap on a black row.
+                var gap = frame.GetPixel((int)(x + 3.1f * unit), (int)(y * unit));
+                Check(Math.Abs(dot.Red - gap.Red) + Math.Abs(dot.Green - gap.Green) + Math.Abs(dot.Blue - gap.Blue) > 40,
+                    $"{title} indicator {index + 1} has no visible gap: {dot}, {gap}");
+            }
+        }
+        CheckLine(topCount, bottomCount == 0 ? 189 : 182.5f);
+        if (bottomCount != 0) CheckLine(bottomCount, 195.5f);
     }
     void Open(string title)
     {
@@ -569,8 +604,7 @@ void CircleFlow()
         Settle(1150);
     }
     Filter("Arches");
-    var pair = SongLibrary.Songs.Single(s => s.Current.Title == "Arches");
-    Until(() => pair.Set.Difficulties.All(d => d.StarRating.HasValue), "rate visible local charts", 1800);
+    CheckIndicators("Arches", 2, 2);
     window.MouseMove(new Point(1114, 282));
     Settle(100);
     Capture("song-two");
@@ -578,7 +612,11 @@ void CircleFlow()
     Until(() => Picker()?.VisibleCircles == 2, "open a song over its difficulty indicators");
     Check(Player.Beatmap.Entry.Version == "Arles", "the list opens the song without changing difficulty");
     Settle(250);
-    Open("Solstice");
+    Filter("Solstice");
+    CheckIndicators("Solstice", 1, 1);
+    KeyTap(PhysicalKey.Enter);
+    Until(() => Picker()?.VisibleCircles == 1, "open one");
+    Settle(750);
     Check(Picker().VisibleCircles == 1 && Player.Beatmap.Entry.StarRating == null, "one chart with unknown rating");
     Capture("one");
     Open("Arches");
@@ -596,7 +634,15 @@ void CircleFlow()
     KeyTap(PhysicalKey.ArrowRight);
     Check(Player.Difficulty == Difficulty.Expert, "classic mode buttons still work");
     Filter("Spectrum");
+    CheckIndicators("Spectrum", 15, 15);
     Capture("song-fifteen");
+    window.Width = 800;
+    window.Height = 600;
+    Settle(300);
+    CheckIndicators("Spectrum", 15, 15);
+    window.Width = 1136;
+    window.Height = 640;
+    Settle(300);
     KeyTap(PhysicalKey.Enter);
     Until(() => Picker()?.VisibleCircles == 15, "open fifteen");
     Settle(750);
@@ -613,7 +659,18 @@ void CircleFlow()
     window.MouseUp(new Point(1123, 320), MouseButton.Left);
     Settle(420);
     Check(Player.Beatmap.Entry.Version == "Chart 13", $"drag skips two positions without playing, got {Player.Beatmap?.Entry?.Version}");
+    Filter("Parade");
+    CheckIndicators("Parade", 20, 20, 17);
+    Capture("song-overflow");
+    KeyTap(PhysicalKey.Enter);
+    Until(() => Picker()?.VisibleCircles > 0, "open large set");
+    KeyTap(PhysicalKey.End);
+    Settle(300);
+    Check(Picker().FirstCircle + Picker().VisibleCircles == 57 && Player.Beatmap.Entry.Version == "Chart 57",
+        "overflow must not limit the charts on the next screen");
+    Capture("overflow-last");
     Filter("Marathon");
+    CheckIndicators("Marathon", 20, 20, 20);
     Capture("song-forty");
     KeyTap(PhysicalKey.Enter);
     Until(() => Picker()?.VisibleCircles > 0, "open forty");

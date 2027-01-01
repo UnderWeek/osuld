@@ -30,6 +30,8 @@ internal sealed class CinemaVideo : IDisposable
         worker = Task.Run(() => Decode(map, file, stop.Token));
     }
 
+    internal ValueTask<bool> HasFramesAsync() => frames.Reader.WaitToReadAsync(stop.Token);
+
     private async Task Decode(MapEntry map, string file, CancellationToken token)
     {
         try

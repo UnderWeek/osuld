@@ -480,6 +480,7 @@ namespace osum.GameModes.Play
             if (GameBase.Instance != null) GameBase.Instance.DisableDimming = false;
 #if MODERN
             flashlight?.Dispose();
+            StopScene();
             if (beatmapClock != null && Clock.AudioTimeSource == beatmapClock)
                 Clock.AudioTimeSource = AudioEngine.Music;
             DifficultyManager.Standard = null;
@@ -874,6 +875,7 @@ namespace osum.GameModes.Play
 #if MODERN
             if (Cinema)
             {
+                DrawScene();
                 if (menu?.MenuDisplayed == true) menu.Draw();
                 return true;
             }

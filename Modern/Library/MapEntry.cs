@@ -50,10 +50,12 @@ public sealed record MapEntry
     /// <summary>Open a shared .osb only from the chart's own directory.</summary>
     public Stream? OpenStoryboard() => files.OpenStoryboard(path);
 
-    public Stream? OpenFile(string name)
+    public Stream? OpenFile(string name) => OpenAsset(name, MapFiles.MediaSizeLimit);
+
+    internal Stream? OpenAsset(string name, int limit)
     {
         var relative = ResolveFile(name);
-        return relative == null ? null : files.Open(relative, MapFiles.MediaSizeLimit);
+        return relative == null ? null : files.Open(relative, Math.Min(limit, MapFiles.MediaSizeLimit));
     }
 
     internal string? ResolveFile(string name)

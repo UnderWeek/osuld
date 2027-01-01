@@ -65,6 +65,7 @@ public partial class Player
             mapBackgroundImage.Colour = Color4.White;
             mapBackgroundImage.Additive = false;
             playfieldBackground.Bypass = true;
+            _ = LoadScene();
         }
     }
 
@@ -145,6 +146,7 @@ public partial class Player
     private void UpdateConditions()
     {
         if (Completed || Failed || IsPaused) return;
+        if (Cinema) scene?.Update(Clock.AudioTime);
         if (Recovering)
         {
             recovery = Math.Max(0, recovery - Clock.ElapsedMilliseconds);

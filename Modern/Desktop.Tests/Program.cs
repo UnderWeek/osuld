@@ -19,6 +19,17 @@ using osum.Helpers;
 using osum.Input;
 using SkiaSharp;
 
+GameApp.OpenVideo = VideoDecoder.Open;
+if (args is ["--verify-cinema", var directory])
+{
+    await CinemaTests.VerifyLibrary(directory);
+    return;
+}
+if (args.Contains("--cinema-fixture"))
+{
+    await CinemaTests.VerifyFixture(args.Length == 2 ? args[1] : null);
+    return;
+}
 if (args is ["--video", var clip])
 {
     using var input = File.OpenRead(clip);
@@ -50,6 +61,7 @@ bool mods = args.Contains("--mods");
 bool modPlays = args.Contains("--mod-plays");
 if (mods) ModResultTests.LegacyFile(root);
 string stable = LibraryFixture.Write(Path.Join(root, "cache", "fixtures"), includeSlider: devices || mods || modPlays);
+if (modPlays) CinemaTests.WriteScene(stable);
 bool menus = args.Contains("--menus");
 int inspect = Array.IndexOf(args, "--inspect-lazer");
 bool remapped = args.Contains("--remapped");
@@ -71,7 +83,6 @@ CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo(args.Contains("--ru") 
 using var lifetime = new ClassicDesktopStyleApplicationLifetime();
 GameApp.CalculateStars = DesktopRatings.Calculate;
 GameApp.CalculateModStars = DesktopRatings.Calculate;
-GameApp.OpenVideo = VideoDecoder.Open;
 var frameLimits = new FrameLimitTests();
 GameApp.FrameScheduler = frameLimits;
 if (args.Contains("--circles") || args.Contains("--desktop"))

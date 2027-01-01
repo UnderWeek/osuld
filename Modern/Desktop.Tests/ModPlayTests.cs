@@ -114,6 +114,15 @@ internal static class ModPlayTests
         play = Start(CM);
         Wait(() => Clock.AudioTime >= 1600, "Cinema");
         capture("cinema");
+        using (var picture = window.CaptureRenderedFrame())
+        using (var bytes = new MemoryStream())
+        {
+            picture.Save(bytes);
+            bytes.Position = 0;
+            using var frame = SkiaSharp.SKBitmap.Decode(bytes);
+            Check(frame.GetPixel(568, 320) is { Green: > 230, Blue: > 230, Red: < 20 }, "storyboard over the cover");
+            Check(frame.GetPixel(1090, 620) == SkiaSharp.SKColors.Red, "Cinema hides the FPS plate");
+        }
         Check(play.Watching && play.Cinema, "Cinema active");
         window.KeyPressQwerty(PhysicalKey.Escape, RawInputModifiers.None);
         window.KeyReleaseQwerty(PhysicalKey.Escape, RawInputModifiers.None);

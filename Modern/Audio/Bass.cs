@@ -30,6 +30,7 @@ internal static partial class Bass
     [LibraryImport("bass_fx")] internal static partial int BASS_FX_TempoCreate(int source, int flags);
     [LibraryImport(Library)] internal static partial int BASS_SampleLoad(int type, ReadOnlySpan<byte> data, long offset, int length, int max, int flags);
     [LibraryImport(Library)] internal static partial int BASS_SampleGetChannel(int sample, int flags);
+    [LibraryImport(Library)] internal static partial int BASS_SampleFree(int sample);
     [LibraryImport(Library)] internal static partial int BASS_ChannelIsActive(int channel);
     [LibraryImport(Library)] internal static partial int BASS_ChannelPlay(int channel, int restart);
     [LibraryImport(Library)] internal static partial int BASS_ChannelPause(int channel);

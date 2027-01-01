@@ -22,10 +22,12 @@ public partial class Options
     private PlayAction? listening;
     private pButton mouseButton, pauseOnFocusLoss;
     private pButton fullscreen;
-    private float offsetY;
+    private float masterY, offsetY;
     private SliderControl master;
     private pButton muteButton, fpsButton;
     private readonly List<float> sections = new();
+    internal bool MasterVisible => master != null && masterY + smd.ScrollPosition >= 60 &&
+        masterY + smd.ScrollPosition <= GameBase.BaseSize.Y - 22;
     internal void SyncVolume()
     {
         master?.Seek(Controls.MasterVolume / 100f);
@@ -93,6 +95,7 @@ public partial class Options
 
     private int AddDesktopAudio(int y)
     {
+        masterY = y;
         master = Slider(y, T("Master volume", "Общая громкость"), Controls.MasterVolume,
             0, 100, "%", level =>
             {
@@ -157,8 +160,8 @@ public partial class Options
         y += 66;
         Toggle(y, T("Show volume changes", "Показывать громкость"), () => Controls.ShowVolume, Controls.ToggleVolumeDisplay);
         y += 55;
-        Note(y, T($"{Alt} + wheel or arrows ↑/↓. Hold Shift for 1%.",
-                  $"{Alt} + колесо или ↑/↓. С Shift шаг 1%."));
+        Note(y, T($"{Alt} + wheel or Up/Down. Hold Shift for 1%.",
+                  $"{Alt} + колесо или вверх/вниз. С Shift шаг 1%."));
 
         y += 50;
         Heading(y, T("Frame counter", "Счётчик кадров"));
@@ -185,7 +188,7 @@ public partial class Options
             corner.s_Text.Text = PositionLabel();
         });
 
-        y += 55;
+        y += 90;
         Heading(y, T("Desktop controls", "Управление на ПК"));
         y += 76;
         Slider(y, T("List scroll speed", "Скорость прокрутки"), Controls.ScrollSpeed,
@@ -196,8 +199,10 @@ public partial class Options
         y += 54;
         Note(y, T("F2 picks a random song from the current list.", "F2 выбирает случайную песню из списка."));
         y += 34;
+        Note(y, T($"{Command} + Backspace clears the song search.", $"{Command} + Backspace очищает поиск песен."));
+        y += 34;
         Note(y, T("Tab / Shift+Tab move between settings sections.", "Tab и Shift+Tab переходят между разделами настроек."));
-        return y + 54;
+        return y + 105;
     }
 
     private bool NudgeOffset(int step)

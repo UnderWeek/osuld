@@ -121,7 +121,9 @@ namespace osum.Graphics.Sprites
 
             if (s_Status.Colour != col)
             {
-                s_Status.Colour = col;
+                // Cancel a previous toggle flash before choosing the new
+                // destination colour, even on a quick double toggle.
+                s_Status.FadeColour(col, 0, true);
                 s_Status.FlashColour(Color4.White, 400);
             }
         }

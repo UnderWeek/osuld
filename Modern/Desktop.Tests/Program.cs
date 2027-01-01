@@ -40,7 +40,7 @@ if (!string.IsNullOrEmpty(frames)) Directory.CreateDirectory(frames);
 CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo(args.Contains("--ru") ? "ru-RU" : "en-US");
 using var lifetime = new ClassicDesktopStyleApplicationLifetime();
 GameApp.CalculateStars = DesktopRatings.Calculate;
-if (args.Contains("--circles"))
+if (args.Contains("--circles") || args.Contains("--desktop"))
 {
     LibraryFixture.WriteCircleSets(root);
     GameApp.CalculateStars = LibraryFixture.Stars;
@@ -429,8 +429,19 @@ void DesktopShortcuts()
         Tick();
     }
 
+    const RawInputModifiers cmd = RawInputModifiers.Meta;
+    const RawInputModifiers ctrl = RawInputModifiers.Control;
+    const RawInputModifiers shift = RawInputModifiers.Shift;
+    const RawInputModifiers alt = RawInputModifiers.Alt;
+    static bool HasFps()
+    {
+        return GameBase.MainSpriteManager.Sprites.OfType<osum.Graphics.Sprites.pText>()
+            .Any(s => s.Text == "FPS" && s.Alpha > 0);
+    }
+
     Until(() => !Director.IsTransitioning, "initial load");
     Settle(600);
+    Until(HasFps, "compositor supplies the counter");
     Capture("menu-fps");
     Wheel(-1);
     Check(config.MasterVolume == 98, $"Alt+wheel in menu, got {config.MasterVolume}");
@@ -443,6 +454,124 @@ void DesktopShortcuts()
     Check(config.MasterVolume == 98, "fine volume step");
     Wheel(40);
     Check(config.MasterVolume == 100, "volume upper bound");
+    Wheel(-100);
+    Check(config.MasterVolume == 0, "volume lower bound");
+    KeyTap(PhysicalKey.M, cmd | shift);
+    Check(config.MasterVolume == 100, "restore last positive volume");
+    KeyTap(PhysicalKey.ArrowDown, alt);
+    KeyTap(PhysicalKey.ArrowDown, alt | shift);
+    Check(config.MasterVolume == 97, "volume shortcuts from keyboard");
+    KeyTap(PhysicalKey.M, ctrl | shift);
+    Check(config.MasterVolume == 0, "mute without changing the mix");
+    Capture("mute");
+    KeyTap(PhysicalKey.M, cmd | shift);
+    Check(config.MasterVolume == 97, "restore the mix");
+    KeyTap(PhysicalKey.F, cmd | shift);
+    Check(!config.ShowFps && !HasFps(), "hide counter");
+    KeyTap(PhysicalKey.F, ctrl | shift);
+    Check(config.ShowFps && HasFps(), "restore counter");
+
+    KeyTap(PhysicalKey.Comma, cmd);
+    Until(() => Director.CurrentOsuMode == OsuMode.Options && !Director.IsTransitioning, "open settings");
+    void Section(bool back = false)
+    {
+        KeyTap(PhysicalKey.Tab, back ? shift : RawInputModifiers.None);
+        Settle(720);
+    }
+    Section();
+    Capture("volume-options");
+    Click(725, 318);
+    Check(config.VolumeStep == 8, $"volume step slider ({config.VolumeStep})");
+    Click(568, 408);
+    Check(config.BackgroundVolume == 50, "inactive volume slider");
+    Click(568, 219);
+    Check(config.MasterVolume == 0, "mute button");
+    Click(568, 219);
+    Check(config.MasterVolume == 97, "unmute button");
+    Wheel(-2);
+    Check(config.MasterVolume == 81, "configured wheel step in options");
+    Click(568, 507);
+    Check(!config.ShowVolume, "wheel shortcuts keep options in place");
+    Click(568, 507);
+    Check(config.ShowVolume, "enable volume display");
+    GameApp.Suspend();
+    Check(config.EffectiveVolume == 41 && config.MasterVolume == 81, "inactive gain leaves master unchanged");
+    GameApp.Resume();
+    Check(config.EffectiveVolume == 81, "restore focus volume");
+
+    Section();
+    Capture("counter-options");
+    Click(568, 219);
+    Check(!config.ShowFps && !HasFps(), "native FPS toggle");
+    KeyTap(PhysicalKey.F, cmd | shift);
+    Click(568, 318);
+    Check(config.ShowFps && config.ShowFrameTime, "counter detail toggle");
+    Click(568, 417);
+    Check(config.CounterSize is >= 112 and <= 113, $"counter size slider ({config.CounterSize})");
+    Click(568, 516);
+    Check(config.CounterCorner == CounterPosition.BottomRight, "counter anchor button");
+    Settle(420);
+    Capture("counter-detail");
+    using (var frame = ReadFrame())
+    {
+        var status = frame.GetPixel(313, 219);
+        Check(status.Green > status.Red, $"quick FPS toggle left an incorrect status light: {status}");
+    }
+    Section();
+    Capture("shortcuts");
+    Click(568, 219);
+    Click(568, 309);
+    Check(config.ScrollSpeed == 125 && config.RetryDelay == 800, "scroll speed and retry hold time");
+    Section(true);
+    for (int i = 0; i < 4; i++) Click(568, 516);
+    Check(config.CounterCorner == CounterPosition.Automatic, "all corners cycle back to Auto");
+    Section(true);
+    Section(true);
+    Section(true);
+    Wheel(-2);
+    Settle(150);
+    Capture("master-sync");
+    Check(config.MasterVolume == 65, "master volume changed over its live slider");
+    KeyTap(PhysicalKey.ArrowRight, shift);
+    Check(Clock.USER_OFFSET == 5, "coarse offset adjustment");
+    KeyTap(PhysicalKey.ArrowLeft, shift);
+    KeyTap(PhysicalKey.Escape);
+    Until(() => Director.CurrentOsuMode == OsuMode.MainMenu && !Director.IsTransitioning, "close settings");
+    using (var saved = new pConfigManager(Path.Join(root, "osum.cfg")))
+    {
+        var restored = new DesktopSettings(saved);
+        Check(restored.ShowFps && restored.ShowFrameTime && restored.CounterSize == config.CounterSize &&
+            restored.BackgroundVolume == 50 && restored.VolumeStep == 8 && restored.MasterVolume == 65 &&
+            restored.RetryDelay == 800 && restored.ScrollSpeed == 125, "desktop preferences persist");
+    }
+    KeyTap(PhysicalKey.Enter);
+    Until(() => Picker()?.Browsing == true && !Director.IsTransitioning, "open picker");
+    window.KeyTextInput("Chart");
+    Settle(400);
+    KeyTap(PhysicalKey.Home);
+    var matches = SongLibrary.Songs.Where(s => s.IsStandard && s.Matches(["Chart"], out _)).ToList();
+    Check(matches.Count > 1, "random song fixture");
+    KeyTap(PhysicalKey.F2);
+    Check(Picker().Browsing, "random highlights a song without starting it");
+    KeyTap(PhysicalKey.Enter);
+    Until(() => Picker()?.VisibleCircles > 0, "open random match");
+    Check(matches.Skip(1).Any(s => s.Current.Title == Player.Beatmap.Title), "F2 respects filter and avoids the current song");
+    Settle(850);
+    var id = Player.Beatmap.Entry.Id;
+    Wheel(-1);
+    Check(config.MasterVolume == 57 && Player.Beatmap.Entry.Id == id, "Alt+wheel must not switch difficulty");
+    Capture("difficulty-volume");
+    Wheel(-1, RawInputModifiers.None);
+    Check(Player.Beatmap.Entry.Id != id && config.MasterVolume == 57, "unmodified wheel still changes chart");
+    KeyTap(PhysicalKey.Escape);
+    Settle(550);
+    KeyTap(PhysicalKey.Backspace, cmd);
+    Settle(220);
+    Check(Picker().Browsing && Picker().VisiblePanelCount > matches.Count + 2, "clear filter in place");
+    window.Width = 800;
+    window.Height = 600;
+    Settle(450);
+    Capture("narrow-counter");
 }
 
 void ControlsFlow()

@@ -3,6 +3,7 @@ using OpenTK;
 using OpenTK.Graphics;
 using osum;
 using osum.GameModes;
+using osum.GameModes.Options;
 using osum.GameModes.SongSelect;
 using osum.Graphics;
 using osum.Graphics.Sprites;
@@ -19,7 +20,9 @@ internal sealed class DesktopIndicators
     private VolumeDisplay volume;
     private int changedAt = -1500;
 
-    internal void ShowVolume() => changedAt = Clock.Time;
+    internal void ShowVolume() =>
+        changedAt = Settings.ShowVolume && Director.CurrentMode is not Options { MasterVisible: true }
+            ? Clock.Time : Clock.Time - 1500;
 
     internal void Update(double rate)
     {
@@ -89,6 +92,7 @@ internal sealed class DesktopIndicators
             float x = left ? 6 : GameBase.BaseSize.X - width - 6;
             float y = top ? 6 : GameBase.BaseSize.Y - height - 7;
             if (automaticPicker) y = list ? 4 : 68;
+            if (corner == CounterPosition.Automatic && Director.CurrentMode is Options) y = 60;
             if (inGap) { x = 388 - width / 2; y = 22 - height / 2; }
             Place(backing, new Vector2(x, y), width, height, .9f);
 
@@ -125,7 +129,7 @@ internal sealed class DesktopIndicators
 
         internal void Update(int age)
         {
-            if (!Settings.ShowVolume || age is < 0 or >= 1150)
+            if (!Settings.ShowVolume || age is < 0 or >= 1150 || Director.CurrentMode is Options { MasterVisible: true })
             {
                 backing.Alpha = fill.Alpha = title.Alpha = percent.Alpha = 0;
                 return;
@@ -133,7 +137,8 @@ internal sealed class DesktopIndicators
             const float width = 168, height = 25;
             float opacity = Math.Clamp((1150 - age) / 250f, 0, 1);
             int level = Settings.MasterVolume;
-            var position = new Vector2((GameBase.BaseSize.X - width) / 2, GameBase.BaseSize.Y - 48 + 5 * (1 - opacity));
+            float margin = Director.CurrentMode is SongSelectMode { Browsing: false } ? 88 : 48;
+            var position = new Vector2((GameBase.BaseSize.X - width) / 2, GameBase.BaseSize.Y - margin + 5 * (1 - opacity));
             Place(backing, position, width, height, opacity);
             Place(fill, position, width, height, opacity);
             fill.DrawWidth = (int)Math.Round(fill.TextureWidth * level / 100d);

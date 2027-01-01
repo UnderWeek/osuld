@@ -239,8 +239,12 @@ namespace osum.GameModes.SongSelect
             if (State != SelectState.DifficultySelect || InputManager.PrimaryTrackingPoint == null) return;
             if (InputManager.PrimaryTrackingPoint.BasePosition.X / GameBase.BaseSizeFixedWidth.X > (GameBase.BaseSize.X - 214) / GameBase.BaseSize.X)
             {
+#if MODERN
+                Watch(false);
+#else
                 Player.Autoplay = true;
                 onStartButtonPressed(null, null);
+#endif
             }
             else if (InputManager.PrimaryTrackingPoint.BasePosition.X / GameBase.BaseSizeFixedWidth.X > (GameBase.BaseSize.X - 214 * 2) / GameBase.BaseSize.X)
             {

@@ -519,6 +519,21 @@ void ModFlow()
     Check(play.Mods == (PlayMods.HR | PlayMods.DT) && DifficultyManager.Standard.ApproachRate == 10,
         "snapshot the selected mods at launch");
     Check(Math.Abs(play.HitObjectManager.ActiveStreamObjects[0].Position.Y - 26) < .01, "reflected first note");
+    KeyTap(PhysicalKey.Escape);
+    Settle(500);
+    Click(889, 80);
+    Until(() => Picker()?.VisibleCircles == 5 && !Director.IsTransitioning, "quit to the same song");
+    KeyTap(PhysicalKey.Escape);
+    Until(() => Picker()?.Browsing == true, "return to list for Cinema shortcut");
+    Settle(620);
+    KeyTap(PhysicalKey.Enter, RawInputModifiers.Control | RawInputModifiers.Shift);
+    Until(() => Director.CurrentMode is Player { Cinema: true } && !Director.IsTransitioning, "start Cinema from song list");
+    Check(SongSelectMode.SelectedMods == (PlayMods.HR | PlayMods.DT), "one-shot Cinema does not replace selected mods");
+    KeyTap(PhysicalKey.Escape);
+    Until(() => Picker()?.VisibleCircles == 5 && !Director.IsTransitioning, "leave Cinema to the same chart");
+    KeyTap(PhysicalKey.Enter, RawInputModifiers.Meta);
+    Until(() => Director.CurrentMode is Player { Watching: true, Cinema: false } && !Director.IsTransitioning,
+        "command-enter starts Auto");
 }
 
 void InputFlow()

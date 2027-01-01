@@ -227,7 +227,9 @@ namespace osum.GameModes.Play
 #if MODERN
                 if (Beatmap.IsStandard)
                 {
-                    mapBackgroundImage = new Osuld.Cover(Beatmap, 800, 450)
+                    int width = Cinema ? GameBase.NativeSize.Width : 800;
+                    int height = Cinema ? GameBase.NativeSize.Height : 450;
+                    mapBackgroundImage = new Osuld.Cover(Beatmap, width, height)
                     {
                         DrawDepth = .005f,
                         Field = FieldTypes.StandardSnapCentre,
@@ -235,7 +237,7 @@ namespace osum.GameModes.Play
                         Alpha = .0005f,
                         Additive = true,
                         RemoveOldTransformations = false,
-                        ScaleScalar = Math.Max(GameBase.BaseSize.X / 800, GameBase.BaseSize.Y / 450) / GameBase.SpriteToBaseRatio
+                        ScaleScalar = Math.Max(GameBase.BaseSize.X / width, GameBase.BaseSize.Y / height) / GameBase.SpriteToBaseRatio
                     };
                     mapBackgroundImage.FadeIn(3000, .05f);
                     mapBackgroundImage.ScaleTo(mapBackgroundImage.ScaleScalar + .0001f, 1, EasingTypes.Out);

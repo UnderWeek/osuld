@@ -177,12 +177,20 @@ public partial class Player
         if (beat == lastBeat) return;
         lastBeat = beat;
         int bar = Math.Clamp((int)pulse.timeSignature, 1, 16);
+        // Keep the beat independent of the hit sample debounce. A chart
+        // is allowed to play the same drum sample on this exact beat.
+        static void Pulse(OsuSamples sound, SampleSet set, float volume)
+        {
+            if (AudioEngine.Effect == null) return;
+            int sample = AudioEngine.LoadSample(sound, set);
+            if (sample != -1) AudioEngine.Effect.LoadBuffer(sample, volume)?.Play();
+        }
         if (Mods.Has(TP))
-            AudioEngine.PlaySample(OsuSamples.SliderTick, SampleSet.Normal, .6f);
+            Pulse(OsuSamples.SliderTick, SampleSet.Normal, .6f);
         else
         {
-            AudioEngine.PlaySample(beat % bar % 2 == 0 ? OsuSamples.HitNormal : OsuSamples.HitClap, SampleSet.Drum, .4f);
-            if (beat % (4 * bar) == 0) AudioEngine.PlaySample(OsuSamples.HitFinish, SampleSet.Drum, .28f);
+            Pulse(beat % bar % 2 == 0 ? OsuSamples.HitNormal : OsuSamples.HitClap, SampleSet.Drum, .4f);
+            if (beat % (4 * bar) == 0) Pulse(OsuSamples.HitFinish, SampleSet.Drum, .28f);
         }
     }
 }

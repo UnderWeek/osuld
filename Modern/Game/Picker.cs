@@ -252,7 +252,7 @@ public partial class SongSelectMode
 
     internal void Resize()
     {
-        modPage?.Layout();
+        if (ModsOpen) modPage.Layout();
         RefreshModButton();
         songSelectOffset = visibleOffset = offsetBound;
         circles?.Layout();

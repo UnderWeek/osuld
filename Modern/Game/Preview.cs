@@ -112,6 +112,7 @@ public partial class SongSelectMode
         using var request = new CancellationTokenSource();
         ratingRequest = request;
         startAfterPreview = false;
+        watchAfterPreview = PlayMods.None;
         previewSteps.Clear();
         var delay = Task.Delay(instant ? 0 : 400);
         var map = panel.Beatmap;
@@ -150,7 +151,8 @@ public partial class SongSelectMode
         // Keep keyboard actions made during the original preview transition
         // local to this selection. Escape invalidates the generation above.
         foreach (var step in previewSteps) ChangeVariant(step);
-        if (startAfterPreview) StartSelected();
+        if (watchAfterPreview != PlayMods.None) Watch(watchAfterPreview == PlayMods.CM);
+        else if (startAfterPreview) StartSelected();
     }
 
     private async void PrepareHover(BeatmapPanel panel)

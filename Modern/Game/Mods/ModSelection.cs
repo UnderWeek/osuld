@@ -16,6 +16,8 @@ public partial class SongSelectMode
     internal bool ModsOpen { get; private set; }
     private ModPage modPage;
     private pText modButton;
+    private PlayMods watchAfterPreview;
+    private PlayMods watchOverride;
 
     private void SetPickerInput(bool suspended)
     {
@@ -62,6 +64,7 @@ public partial class SongSelectMode
         SetPickerInput(true);
         ModsOpen = true;
         modPage ??= new ModPage(HideMods);
+        modPage.Layout();
         modPage.InputSuspended = false;
         modPage.Refresh();
         AudioEngine.PlaySample(OsuSamples.MenuHit);
@@ -92,17 +95,28 @@ public partial class SongSelectMode
 
     internal void Watch(bool cinema)
     {
-        if (State != SelectState.DifficultySelect || ModsOpen) return;
+        if (ModsOpen) return;
+        if (Browsing) StartSelected();
+        var choice = cinema ? PlayMods.CM : PlayMods.AT;
+        if (State == SelectState.LoadingPreview)
+        {
+            watchAfterPreview = choice;
+            startAfterPreview = true;
+            return;
+        }
+        if (State != SelectState.DifficultySelect) return;
         if (cinema && SelectedTrack?.IsStandard != true) return;
         Player.Autoplay = true;
-        if (cinema) SelectedMods = SelectedMods.Has(PlayMods.CM) ? SelectedMods : SelectedMods.Toggle(PlayMods.CM);
+        watchOverride = choice;
         onStartButtonPressed(null, null);
+        watchOverride = PlayMods.None;
     }
 
     private void CaptureMods()
     {
         var mods = SelectedMods;
-        if (Player.Autoplay && !mods.Has(ModRules.Watch)) mods = mods.Toggle(PlayMods.AT);
+        if (watchOverride != PlayMods.None && !mods.Has(watchOverride)) mods = mods.Toggle(watchOverride);
+        else if (Player.Autoplay && !mods.Has(ModRules.Watch)) mods = mods.Toggle(PlayMods.AT);
         Player.Beatmap.Mods = mods;
         Player.Autoplay = mods.Has(ModRules.Watch);
         SelectedMods &= ~ModRules.Watch;

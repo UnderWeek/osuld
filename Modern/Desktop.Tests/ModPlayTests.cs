@@ -107,9 +107,11 @@ internal static class ModPlayTests
         window.KeyReleaseQwerty(PhysicalKey.Tab, RawInputModifiers.Shift);
         Check(play.AssistHud && GameHost.Controls.ShowHud, "assist HUD setting remains local");
 
-        play = Start(NC | AT);
+        play = Start(NC | AT | V2);
         Wait(() => Clock.AudioTime >= 5550, "Nightcore Auto");
         Check(play.CurrentScore.count300 == 4 && play.CurrentScore.maxCombo == 6, "autoplay has a perfect combo at 1.5x");
+        Check(play.CurrentScore.comboBonusScore == 700000 && play.CurrentScore.accuracyBonusScore == 300000 &&
+            play.CurrentScore.totalScore == 1120000, $"perfect ScoreV2 with NC at 1.12x {play.CurrentScore.totalScore}");
         Wait(() => Director.CurrentOsuMode == OsuMode.SongSelect && !Director.IsTransitioning, "return after Auto");
         play = Start(CM);
         Wait(() => Clock.AudioTime >= 1600, "Cinema");

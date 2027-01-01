@@ -563,7 +563,7 @@ internal sealed class GameView : GameSurface
             return;
         }
         bool command = (e.KeyModifiers & (KeyModifiers.Control | KeyModifiers.Meta)) != 0;
-        if ((command || e.Key is Key.Enter or Key.Escape or Key.F11 or Key.F5 or Key.F2) && !pressedCommands.Add(e.Key))
+        if ((command || e.Key is Key.Enter or Key.Escape or Key.F1 or Key.F11 or Key.F5 or Key.F2) && !pressedCommands.Add(e.Key))
         {
             e.Handled = true;
             return;
@@ -582,8 +582,8 @@ internal sealed class GameView : GameSurface
         }
         if (e.Key == Key.Escape) { e.Handled = Back(); return; }
         if (!CanNavigate) return;
-        if (Picker is { } menu && (!command || menu.ModsOpen) &&
-            menu.HandleModKey(e.PhysicalKey, e.KeyModifiers.HasFlag(KeyModifiers.Shift), repeated))
+        if (Picker is { } menu && !command &&
+            menu.HandleModKey(e.Key == Key.F1 ? PhysicalKey.F1 : e.PhysicalKey, e.KeyModifiers.HasFlag(KeyModifiers.Shift), repeated))
         {
             e.Handled = true;
             return;

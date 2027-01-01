@@ -8,6 +8,7 @@ using osum.GameModes.Play;
 using osum.GameplayElements;
 using osum.GameplayElements.Beatmaps;
 using osum.GameplayElements.HitObjects.Osu;
+using osum.GameplayElements.Scoring;
 using osum.Graphics;
 using osum.Graphics.Renderers;
 using osum.Helpers;
@@ -19,7 +20,7 @@ using SkiaSharp;
 // Never play a track, write scores, or print filenames and song metadata.
 internal static class LazerCheck
 {
-    internal static async Task Run(string root, int step, bool renderSliders)
+    internal static async Task Run(string root, int step, bool renderSliders, bool checkMods)
     {
         var cache = Directory.CreateTempSubdirectory("osuld-verify-");
         try
@@ -54,6 +55,10 @@ internal static class LazerCheck
             clock.Play();
 
             int passed = 0, matched = 0, rendered = 0;
+            var mods = checkMods ? PlayMods.HR | PlayMods.DT | PlayMods.HD | PlayMods.FL | PlayMods.AT | PlayMods.V2 : PlayMods.None;
+            int mapStep = (int)Math.Round(step * mods.Rate());
+            if (checkMods) Console.WriteLine($"Testing {mods.Codes()} at {mods.Rate():F2}x.");
+            using var light = checkMods ? new Flashlight() : null;
             long objects = 0, sliders = 0, steps = 0;
             long ticks = 0, repeats = 0, heads = 0;
             long centreSamples = 0;
@@ -63,7 +68,7 @@ internal static class LazerCheck
                 {
                     if (!expected.TryGetValue(entry.Id, out var saved))
                         throw new InvalidDataException("Missing difficulty in Realm.");
-                    using var beatmap = new Beatmap(entry);
+                    using var beatmap = new Beatmap(entry) { Mods = mods };
                     beatmap.PreparedChart = beatmap.ReadChart();
                     var stats = ChartStatistics.From(beatmap.PreparedChart);
                     using var manager = new HitObjectManager(beatmap) { sliderTrackRenderer = new SliderTrackRenderer() };
@@ -72,7 +77,7 @@ internal static class LazerCheck
                     manager.SetActiveStream();
                     var picker = new StandardDifficulty((float)entry.ApproachRate, (float)entry.OverallDifficulty,
                         (float)entry.CircleSize, (float)entry.DrainRate);
-                    if (picker != saved.Profile || DifficultyManager.Standard != saved.Profile)
+                    if (picker != saved.Profile || DifficultyManager.Standard != mods.Apply(saved.Profile))
                         throw new InvalidDataException($"AR/OD/CS/HP mismatch. Picker {picker}, game {DifficultyManager.Standard}, lazer {saved.Profile}.");
                     if (entry.SliderMultiplier != saved.Multiplier || entry.SliderTickRate != saved.TickRate ||
                         beatmap.DifficultySliderMultiplier != saved.Multiplier || beatmap.DifficultySliderTickRate != saved.TickRate)
@@ -85,9 +90,13 @@ internal static class LazerCheck
                         throw new InvalidDataException($"Expected {saved.Count} objects, got {notes.Count}.");
 
                     int judged = 0, missed = 0;
+                    var score = new Score { Mods = mods };
+                    var v2 = checkMods ? new ScoreV2(notes) : null;
                     int chartTicks = 0, chartRepeats = 0, chartHeads = 0, imperfect = 0;
                     manager.OnScoreChanged += (value, obj) =>
                     {
+                        if ((value & ScoreChange.Hit300) != 0) score.count300++;
+                        v2?.Judge(score, value);
                         if (obj is Slider)
                         {
                             if (value == ScoreChange.SliderTick) chartTicks++;
@@ -100,9 +109,9 @@ internal static class LazerCheck
                         if ((value & ScoreChange.Miss) != 0) missed++;
                     };
                     int start = notes[0].StartTime - 2000;
-                    int end = notes.Max(note => note.EndTime) + Math.Max(600, step);
+                    int end = notes.Max(note => note.EndTime) + Math.Max(600, mapStep);
                     int sample = 1;
-                    for (int time = start; time <= end; time += step)
+                    for (int time = start; time <= end; time += mapStep)
                     {
                         clock.Position = time / 1000d;
                         Clock.UpdateCustom(step / 1000d);
@@ -111,11 +120,15 @@ internal static class LazerCheck
                         if (sample >= 6 || (time - start) * 6 < (end - start) * sample) continue;
                         canvas.Clear(SKColors.Transparent);
                         manager.Draw();
+                        light?.Update(judged, manager.ActiveObject is Slider, step);
+                        light?.Draw(manager.CursorAt(time));
                         sample++;
                         rendered++;
                     }
                     if (!manager.AllNotesHit || judged != notes.Count || missed != 0)
                         throw new InvalidDataException($"{judged}/{notes.Count} judgements, {missed} misses.");
+                    if (checkMods && (score.count300 != judged || score.comboBonusScore + score.accuracyBonusScore != 1000000))
+                        throw new InvalidDataException($"ScoreV2 perfect run: {score.count300}/{judged} great, {score.comboBonusScore + score.accuracyBonusScore} points.");
                     var paths = notes.OfType<Slider>().ToList();
                     int expectedTicks = paths.Sum(s => s.TickCount);
                     int expectedRepeats = paths.Sum(s => s.RepeatCount - 1);

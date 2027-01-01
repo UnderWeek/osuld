@@ -21,6 +21,7 @@ internal sealed class ModPage : SpriteManager
     private readonly Action close;
     private readonly List<(PlayMods Mod, pSprite Plate, pSprite Toggle, pText Key)> buttons = new();
     private pText summary, multiplier, hint;
+    private Vector2 layoutSize;
     private int focus;
     private readonly record struct Choice(PlayMods Mod, string Name, string Key, string Help);
     private readonly Choice[] choices =
@@ -56,6 +57,8 @@ internal sealed class ModPage : SpriteManager
 
     internal void Layout()
     {
+        if (layoutSize == GameBase.BaseSize) return;
+        layoutSize = GameBase.BaseSize;
         Clear();
         buttons.Clear();
         float w = GameBase.BaseSize.X, h = GameBase.BaseSize.Y;

@@ -147,6 +147,14 @@ public partial class Options
             Controls.ResetKeys();
             RefreshKeys();
         });
+        y += 66;
+        string language = GameBase.Config.GetOptional("language", "");
+        string title = language == "" ? T("System", "Системный") : GameHost.Language.NativeName;
+        Button(y, T("Language", "Язык") + "   " + title, () =>
+        {
+            GameHost.ChangeLanguage(language switch { "" => "ru", "ru" => "en", _ => "" });
+            Director.ChangeMode(OsuMode.Options);
+        });
         y += 55;
         Heading(y, T("Mouse and focus", "Мышь и фокус"));
         y += 76;

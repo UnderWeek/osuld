@@ -22,7 +22,7 @@ internal sealed class NativeTextRendererDesktop : NativeTextRenderer
         {
             if (Rune.IsControl(rune) || face.ContainsGlyph(rune.Value)) continue;
             return SKFontManager.Default.MatchCharacter(null, bold ? SKFontStyle.Bold : SKFontStyle.Normal,
-                new[] { CultureInfo.CurrentUICulture.Name }, rune.Value);
+                new[] { Osuld.GameHost.Language.Name }, rune.Value);
         }
         return null;
     }

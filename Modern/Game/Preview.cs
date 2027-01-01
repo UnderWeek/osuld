@@ -85,7 +85,7 @@ public partial class SongSelectMode
         if (AudioEngine.Music.LastLoaded != map.PackageIdentifier)
         {
             leaveDifficultySelection(null, EventArgs.Empty);
-            GameBase.Notify(System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "ru"
+            GameBase.Notify(GameHost.Language.TwoLetterISOLanguageName == "ru"
                 ? "Не удалось открыть аудио карты. Обновите список или проверьте формат файла."
                 : "Cannot open map audio. Refresh the list or check the file format.");
             return;

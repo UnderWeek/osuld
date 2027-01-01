@@ -52,6 +52,12 @@ try
     window.Show();
     Until(() => Director.CurrentOsuMode == OsuMode.MainMenu && SongLibrary.Songs.Count > 0, "initial load", inspect >= 0 ? 60000 : 7000);
     Check(window.GetVisualDescendants().OfType<Control>().All(c => c is GameView), "only the game draws UI");
+    if (args.Contains("--language"))
+    {
+        LanguageFlow();
+        Console.WriteLine("Desktop language tests passed.");
+        return;
+    }
     if (args.Contains("--controls"))
     {
         ControlsFlow();
@@ -352,6 +358,33 @@ void PointerPair(bool stream)
     Check(InputManager.TrackingPoints.Count == 0 && !InputManager.IsPressed, "no stuck contacts");
 }
 
+
+void LanguageFlow()
+{
+    Until(() => !Director.IsTransitioning, "initial load");
+    KeyTap(PhysicalKey.Enter);
+    Until(() => Picker()?.Browsing == true && !Director.IsTransitioning, "song select");
+    string system = GameHost.Language.Name;
+    KeyTap(PhysicalKey.Comma, RawInputModifiers.Control);
+    Until(() => Director.CurrentOsuMode == OsuMode.Options && !Director.IsTransitioning, "Options from song select");
+    window.MouseWheel(new Point(230, 360), new Vector(0, -5));
+    Settle(820);
+    Capture("language");
+    foreach (string language in new[] { "ru", "en", "" })
+    {
+        var old = Director.CurrentMode;
+        Click(568, 330);
+        Until(() => Director.CurrentMode != old && !Director.IsTransitioning, "reopen settings in " + language);
+        Check(GameHost.Language.Name == (language == "" ? system : language), "language selection");
+        Check(GameBase.Config.GetValue("language", "") == language, "stored language");
+        bool ru = GameHost.Language.TwoLetterISOLanguageName == "ru";
+        Check(SongLibrary.Label(MapSource.Local) == (ru ? "Локальные карты" : "Local songs"), "library labels");
+        string guide = osum.Localisation.LocalisationManager.GetString(osum.Localisation.OsuString.HitCircle1);
+        Check(guide.StartsWith(ru ? "Наведите" : "Aim") && guide.Contains("Z"), "reload desktop tutorial strings");
+    }
+    KeyTap(PhysicalKey.Escape);
+    Until(() => Picker()?.Browsing == true && !Director.IsTransitioning, "return to picker after selecting language");
+}
 
 void ControlsFlow()
 {

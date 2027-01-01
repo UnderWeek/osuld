@@ -53,6 +53,8 @@ internal sealed class GameHost : GameBase
         Environment.GetFolderPath(Mobile ? Environment.SpecialFolder.LocalApplicationData : Environment.SpecialFolder.UserProfile),
         Mobile ? "osuld" : ".osuld")).FullName;
     public override string PathConfig => Root + Path.DirectorySeparatorChar;
+    private static CultureInfo systemLanguage;
+    internal static CultureInfo Language { get; private set; } = CultureInfo.CurrentUICulture;
     internal static DesktopSettings Controls { get; private set; }
     internal readonly Controls Input = new();
 
@@ -60,15 +62,24 @@ internal sealed class GameHost : GameBase
     {
         IsHandheld = Mobile;
         Controls = new DesktopSettings(Config);
+        systemLanguage = Language = CultureInfo.CurrentUICulture;
         string language = Config.GetValue("language", "");
         if (!Mobile && !string.IsNullOrWhiteSpace(language))
         {
-            try { CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo(language); }
+            try { Language = CultureInfo.GetCultureInfo(language); }
             catch (CultureNotFoundException) { /* Fall back to the system language. */ }
         }
         Mapper = Config.GetValue("MapperMode", false);
     }
     public override void Run() => Initialize();
+
+    internal static void ChangeLanguage(string language)
+    {
+        Language = language == "" ? systemLanguage : CultureInfo.GetCultureInfo(language);
+        Config.SetValue("language", language);
+        Config.SaveConfig();
+        osum.Localisation.LocalisationManager.Reload();
+    }
 
     // Keep sprites at the original design density between the 1024x768 and
     // 1136x640 layouts. Only windows beyond this range need black borders.

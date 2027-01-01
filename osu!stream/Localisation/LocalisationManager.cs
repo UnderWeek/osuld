@@ -23,12 +23,24 @@ namespace osum.Localisation
             return strings[stringType];
         }
 
+#if MODERN
+        internal static void Reload()
+        {
+            strings.Clear();
+            init();
+        }
+#endif
+
         private static void init()
         {
             initialised = true;
 
             readResources("en");
+#if MODERN
+            string regionalSetting = Osuld.GameHost.Language.Name;
+#else
             string regionalSetting = Thread.CurrentThread.CurrentUICulture.ToString();
+#endif
 
             if (regionalSetting.Length < 2) regionalSetting = "en";
 

@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Threading;
@@ -27,7 +26,7 @@ internal static class SongLibrary
     private static bool exiting;
 
     internal static string T(string english, string russian) =>
-        CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "ru" ? russian : english;
+        GameHost.Language.TwoLetterISOLanguageName == "ru" ? russian : english;
 
     internal static string Label(MapSource source) => source switch
     {

@@ -36,8 +36,7 @@ namespace osum.GameModes.Play
 
         private static void ReturnToSelection(string english, string russian)
         {
-            string message = System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "ru"
-                ? russian : english;
+            string message = Osuld.SongLibrary.T(english, russian);
             Director.ChangeMode(OsuMode.SongSelect);
             GameBase.Scheduler.Add(delegate { GameBase.Notify(message); }, 500);
         }

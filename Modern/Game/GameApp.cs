@@ -106,10 +106,11 @@ internal sealed class GameView : GameSurface
     private readonly GameHost game = new();
     private readonly HashSet<Key> pressedCommands = new();
     private readonly HashSet<PhysicalKey> heldKeys = new();
-    private static DesktopControls Bindings => GameHost.Controls;
+    private static DesktopSettings Bindings => GameHost.Controls;
     private Player retryOwner;
     private int retryTime;
     private bool suppressMouse;
+    private float volumeDelta;
     private PointF pointer;
     private PointF? secondContact;
     private Player contactOwner;
@@ -161,6 +162,15 @@ internal sealed class GameView : GameSurface
         {
             if (!CanNavigate || !Target.Contains(e.GetPosition(this))) return;
             float amount = (float)e.Delta.Y;
+            if (Bindings.WheelVolume && Director.CurrentOsuMode == OsuMode.Play && !GameHost.Mobile)
+            {
+                volumeDelta += amount * 2;
+                int step = (int)volumeDelta;
+                volumeDelta -= step;
+                if (step != 0) Bindings.SetMasterVolume(Bindings.MasterVolume + step);
+                e.Handled = true;
+                return;
+            }
             Picker?.Scroll(amount);
             Store?.Scroll(amount);
             if (Director.CurrentMode is osum.GameModes.Options.Options options) options.Scroll(amount);

@@ -14,3 +14,4 @@ SpinnerJudge1=Hold <K1> or <K2> and spin the cursor around the centre. Try again
 Multitouch2=Hold <PIN> over one circle to aim <K2> there. Move to the other circle and press <K1> and <K2> together in time.
 MultitouchJudge1=Hold <PIN> over one target, aim at the other and hit both keys together.
 MeetTheTwoFingerGuides=These two guides show where to aim throughout the tutorial.
+UniversalOffsetDetails=Lower values make notes appear earlier.\nUse the left and right arrows to adjust by 1 ms.

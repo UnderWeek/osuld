@@ -4,8 +4,11 @@ using Avalonia.Input;
 using OpenTK;
 using OpenTK.Graphics;
 using Osuld;
+using osum.Audio;
 using osum.GameModes.Play;
 using osum.Graphics.Sprites;
+using osum.Helpers;
+using osum.Localisation;
 using osum.UI;
 using static Osuld.SongLibrary;
 
@@ -14,10 +17,12 @@ namespace osum.GameModes.Options;
 public partial class Options
 {
     private static bool showKeyboard, returnToPicker;
-    private static DesktopControls Controls => GameHost.Controls;
+    private static DesktopSettings Controls => GameHost.Controls;
     private readonly Dictionary<PlayAction, pButton> bindingButtons = new();
     private PlayAction? listening;
     private pButton mouseButton, pauseOnFocusLoss;
+    private float offsetY;
+    private SliderControl master;
 
     internal static void OpenDesktop()
     {
@@ -56,6 +61,64 @@ public partial class Options
         smd.Add(line);
     }
 
+    private SliderControl Slider(float y, string title, int value, int min, int max, string unit, Action<int> set)
+    {
+        string Caption(int v) => $"{title}   {v}{unit}";
+        SliderControl slider = null;
+        slider = new SliderControl(Caption(value), (float)(value - min) / (max - min),
+            new Vector2(GameBase.BaseSize.X / 2, y), level =>
+            {
+                if (slider == null) return; // constructing a slider must not play a sample or edit a setting
+                int next = (int)Math.Round(min + level * (max - min));
+                if (value == next) return;
+                value = next;
+                set(next);
+                slider.Text.Text = Caption(next);
+                slider.Text.Fit(312, 36);
+            });
+        slider.Text.Fit(312, 36);
+        smd.Add(slider);
+        return slider;
+    }
+
+    private int AddDesktopAudio(int y)
+    {
+        master = Slider(y, T("Master volume", "Общая громкость"), Controls.MasterVolume,
+            0, 100, "%", Controls.SetMasterVolume);
+        y += 60;
+        soundEffectSlider = Slider(y, LocalisationManager.GetString(OsuString.EffectVolume),
+            (int)Math.Round(AudioEngine.Effect.Volume * 100), 0, 100, "%", v =>
+            {
+                GameBase.Config.SetValue("VolumeEffect", v);
+                AudioEngine.Effect.Volume = v / 100f;
+                if (Clock.ModeTime / 200 == lastEffectSound) return;
+                lastEffectSound = Clock.ModeTime / 200;
+                AudioEngine.PlaySample(OsuSamples.HitNormal);
+            });
+        y += 60;
+        Slider(y, LocalisationManager.GetString(OsuString.MusicVolume),
+            (int)Math.Round(AudioEngine.Music.MaxVolume * 100), 0, 100, "%", v =>
+            {
+                GameBase.Config.SetValue("VolumeMusic", v);
+                AudioEngine.Music.MaxVolume = v / 100f;
+            });
+        offsetY = y += 60;
+        const int range = DesktopSettings.OffsetRange;
+        universalOffsetSlider = Slider(y, LocalisationManager.GetString(OsuString.UniversalOffset),
+            Clock.USER_OFFSET, -range, range, T(" ms", " мс"),
+            v => GameBase.Config.SetValue("offset", Clock.USER_OFFSET = v));
+        return y;
+    }
+
+    private bool NudgeOffset(int step)
+    {
+        if (universalOffsetSlider == null || offsetY + smd.ScrollPosition < 64 ||
+            offsetY + smd.ScrollPosition > GameBase.BaseSize.Y - 20) return false;
+        const int range = DesktopSettings.OffsetRange;
+        universalOffsetSlider.Seek((float)(Clock.USER_OFFSET + step + range) / (2 * range));
+        return true;
+    }
+
     private void AddDesktopOptions()
     {
         float y = contentHeight + 45;
@@ -88,6 +151,14 @@ public partial class Options
         y += 76;
         mouseButton = Button(y, T("Mouse buttons (F10)", "Кнопки мыши (F10)"), ToggleMouse);
         mouseButton.SetStatus(Controls.MouseButtons);
+        y += 66;
+        pButton wheel = null;
+        wheel = Button(y, T("Wheel adjusts volume", "Громкость колёсиком"), () =>
+        {
+            Controls.ToggleWheel();
+            wheel.SetStatus(Controls.WheelVolume);
+        });
+        wheel.SetStatus(Controls.WheelVolume);
         y += 66;
         pauseOnFocusLoss = Button(y, T("Pause on focus loss", "Пауза при потере фокуса"), () =>
         {
@@ -147,6 +218,8 @@ public partial class Options
     {
         switch (key)
         {
+            case Key.Left: return NudgeOffset(-1);
+            case Key.Right: return NudgeOffset(1);
             case Key.Up: Scroll(1); break;
             case Key.Down: Scroll(-1); break;
             case Key.Home: smd.ScrollTo(0); break;

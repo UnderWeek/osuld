@@ -23,6 +23,16 @@ public static class ModernAudio
         BASS_SetConfig(1, 10); // BASS_CONFIG_UPDATEPERIOD
         BASS_SetConfig(0, 100); // BASS_CONFIG_BUFFER
         initialized = true;
+        if (Osuld.GameHost.Controls is { } settings) SetMasterVolume(settings.MasterVolume);
+    }
+
+    internal static void SetMasterVolume(int percent)
+    {
+        if (!initialized) return;
+        // Per-process sample and stream gains, independent of OS device volume.
+        int level = Math.Clamp(percent, 0, 100) * 100;
+        BASS_SetConfig(4, level); // BASS_CONFIG_GVOL_SAMPLE
+        BASS_SetConfig(5, level); // BASS_CONFIG_GVOL_STREAM
     }
 
     public static void Shutdown()

@@ -53,13 +53,13 @@ internal sealed class GameHost : GameBase
         Environment.GetFolderPath(Mobile ? Environment.SpecialFolder.LocalApplicationData : Environment.SpecialFolder.UserProfile),
         Mobile ? "osuld" : ".osuld")).FullName;
     public override string PathConfig => Root + Path.DirectorySeparatorChar;
-    internal static DesktopControls Controls { get; private set; }
+    internal static DesktopSettings Controls { get; private set; }
     internal readonly Controls Input = new();
 
     public GameHost()
     {
         IsHandheld = Mobile;
-        Controls = new DesktopControls(Config);
+        Controls = new DesktopSettings(Config);
         string language = Config.GetValue("language", "");
         if (!Mobile && !string.IsNullOrWhiteSpace(language))
         {

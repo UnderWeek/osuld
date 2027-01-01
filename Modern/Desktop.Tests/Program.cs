@@ -384,13 +384,27 @@ void ControlsFlow()
     Check(!config.MouseButtons, "toggle mouse buttons");
     using (var saved = new pConfigManager(Path.Join(root, "osum.cfg")))
     {
-        var restored = new DesktopControls(saved);
+        var restored = new DesktopSettings(saved);
         Check(restored[PlayAction.Hit1] == PhysicalKey.D && restored[PlayAction.Hit2] == PhysicalKey.F &&
             !restored.MouseButtons, "control settings survive relaunch");
     }
     string guide = osum.Localisation.LocalisationManager.GetString(osum.Localisation.OsuString.HitCircle1);
     Check(guide.Contains("D") && guide.Contains("F") && !guide.Contains('<'), "tutorial uses bound keys");
     Capture("remapped");
+    KeyTap(PhysicalKey.Home);
+    Settle(820);
+    window.MouseWheel(new Point(230, 360), new Vector(0, -8));
+    Settle(820);
+    Capture("audio-levels");
+    Click(568, 150);
+    Check(config.MasterVolume == 50, $"master volume slider, got {config.MasterVolume}");
+    Check(osum.Audio.AudioEngine.Music.MaxVolume == 0 && osum.Audio.AudioEngine.Effect.Volume == 0,
+        "master volume preserves the two channel gains");
+    KeyTap(PhysicalKey.ArrowLeft);
+    Check(Clock.USER_OFFSET == -1, "negative 1 ms fine adjustment");
+    KeyTap(PhysicalKey.ArrowRight);
+    Check(Clock.USER_OFFSET == 0, "positive 1 ms fine adjustment");
+    config.ToggleWheel();
     KeyTap(PhysicalKey.End);
     Settle(800);
     Capture("last-options");
@@ -404,6 +418,13 @@ void ControlsFlow()
     KeyTap(PhysicalKey.Enter);
     Until(() => Director.CurrentOsuMode == OsuMode.Play && !Director.IsTransitioning, "play with custom bindings");
     Settle(1600);
+    window.MouseWheel(new Point(568, 320), new Vector(0, 1));
+    Tick();
+    Check(config.MasterVolume == 52, "gameplay wheel controls master volume when enabled");
+    config.ToggleWheel();
+    window.MouseWheel(new Point(568, 320), new Vector(0, 1));
+    Tick();
+    Check(config.MasterVolume == 52, "gameplay wheel can be disabled");
     window.MouseDown(new Point(568, 320), MouseButton.Left);
     Tick();
     Check(!InputManager.IsPressed, "mouse presses disabled on the playfield");

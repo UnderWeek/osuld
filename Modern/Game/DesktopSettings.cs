@@ -7,7 +7,7 @@ namespace Osuld;
 
 internal enum PlayAction { Hit1, Hit2, Anchor, Retry, Pause }
 
-internal sealed class DesktopControls
+internal sealed class DesktopSettings
 {
     private static readonly PhysicalKey[] defaults =
         [PhysicalKey.Z, PhysicalKey.X, PhysicalKey.Space, PhysicalKey.Backquote, PhysicalKey.P];
@@ -17,8 +17,11 @@ internal sealed class DesktopControls
     internal PhysicalKey this[PlayAction action] => keys[(int)action];
     internal bool MouseButtons { get; private set; }
     internal bool PauseOnFocusLoss { get; private set; }
+    internal bool WheelVolume { get; private set; }
+    internal int MasterVolume { get; private set; }
+    internal const int OffsetRange = 500;
 
-    internal DesktopControls(pConfigManager config)
+    internal DesktopSettings(pConfigManager config)
     {
         this.config = config;
         foreach (var action in Enum.GetValues<PlayAction>())
@@ -29,6 +32,9 @@ internal sealed class DesktopControls
         }
         MouseButtons = config.GetOptional("MouseButtons", true);
         PauseOnFocusLoss = config.GetOptional("PauseOnFocusLoss", true);
+        WheelVolume = config.GetOptional("WheelVolume", false);
+        MasterVolume = Math.Clamp(config.GetOptional("MasterVolume", 100), 0, 100);
+        Clock.USER_OFFSET = Math.Clamp(Clock.USER_OFFSET, -OffsetRange, OffsetRange);
     }
 
     // Global shortcuts, OS modifiers and keys that can't deliver a reliable
@@ -84,6 +90,15 @@ internal sealed class DesktopControls
     {
         config.SetValue("PauseOnFocusLoss", PauseOnFocusLoss = !PauseOnFocusLoss);
         config.SaveConfig();
+    }
+
+    internal void ToggleWheel() => config.SetValue("WheelVolume", WheelVolume = !WheelVolume);
+
+    internal void SetMasterVolume(int percent)
+    {
+        MasterVolume = Math.Clamp(percent, 0, 100);
+        osum.Audio.ModernAudio.SetMasterVolume(MasterVolume);
+        config.SetValue("MasterVolume", MasterVolume);
     }
 
     internal string Label(PlayAction action) => this[action] switch

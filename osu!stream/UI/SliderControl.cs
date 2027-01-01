@@ -85,6 +85,9 @@ namespace osum.UI
 
         public float Value;
 
+#if MODERN
+        internal void Seek(float value) => UpdateValue(Math.Clamp(value, 0, 1));
+#endif
         private void UpdateValue(float value)
         {
             Value = value;

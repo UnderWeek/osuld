@@ -112,48 +112,55 @@ namespace osum.GameModes.Options
             float sliderX = button_x_offset - 30;
 #endif
 
-            soundEffectSlider = new SliderControl(LocalisationManager.GetString(OsuString.EffectVolume), AudioEngine.Effect.Volume, new Vector2(sliderX, vPos),
-                delegate(float v)
-                {
-                    AudioEngine.Effect.Volume = v;
-                    if (Clock.ModeTime / 200 != lastEffectSound)
+#if MODERN
+            if (!Osuld.GameHost.Mobile)
+                vPos = AddDesktopAudio(vPos);
+            else
+#endif
+            {
+                soundEffectSlider = new SliderControl(LocalisationManager.GetString(OsuString.EffectVolume), AudioEngine.Effect.Volume, new Vector2(sliderX, vPos),
+                    delegate(float v)
                     {
-                        lastEffectSound = Clock.ModeTime / 200;
-                        switch (lastEffectSound % 4)
+                        AudioEngine.Effect.Volume = v;
+                        if (Clock.ModeTime / 200 != lastEffectSound)
                         {
-                            case 0:
-                                AudioEngine.PlaySample(OsuSamples.HitNormal);
-                                break;
-                            case 1:
-                            case 3:
-                                AudioEngine.PlaySample(OsuSamples.HitWhistle);
-                                break;
-                            case 2:
-                                AudioEngine.PlaySample(OsuSamples.HitFinish);
-                                break;
+                            lastEffectSound = Clock.ModeTime / 200;
+                            switch (lastEffectSound % 4)
+                            {
+                                case 0:
+                                    AudioEngine.PlaySample(OsuSamples.HitNormal);
+                                    break;
+                                case 1:
+                                case 3:
+                                    AudioEngine.PlaySample(OsuSamples.HitWhistle);
+                                    break;
+                                case 2:
+                                    AudioEngine.PlaySample(OsuSamples.HitFinish);
+                                    break;
+                            }
                         }
-                    }
-                });
-            smd.Add(soundEffectSlider);
+                    });
+                smd.Add(soundEffectSlider);
 
-            vPos += 60;
+                vPos += 60;
 
-            soundEffectSlider = new SliderControl(LocalisationManager.GetString(OsuString.MusicVolume), AudioEngine.Music.MaxVolume, new Vector2(sliderX, vPos),
-                delegate(float v) { AudioEngine.Music.MaxVolume = v; });
-            smd.Add(soundEffectSlider);
+                soundEffectSlider = new SliderControl(LocalisationManager.GetString(OsuString.MusicVolume), AudioEngine.Music.MaxVolume, new Vector2(sliderX, vPos),
+                    delegate(float v) { AudioEngine.Music.MaxVolume = v; });
+                smd.Add(soundEffectSlider);
 
-            vPos += 60;
+                vPos += 60;
 
-            const int offset_range = 32;
+                const int offset_range = 32;
 
-            universalOffsetSlider = new SliderControl(LocalisationManager.GetString(OsuString.UniversalOffset), (float)(Clock.USER_OFFSET + offset_range) / (offset_range * 2), new Vector2(sliderX, vPos),
-                delegate(float v)
-                {
-                    GameBase.Config.SetValue("offset", (Clock.USER_OFFSET = (int)((v - 0.5f) * offset_range * 2)));
-                    if (universalOffsetSlider != null) //will be null on first run.
-                        universalOffsetSlider.Text.Text = Clock.USER_OFFSET + "ms";
-                });
-            smd.Add(universalOffsetSlider);
+                universalOffsetSlider = new SliderControl(LocalisationManager.GetString(OsuString.UniversalOffset), (float)(Clock.USER_OFFSET + offset_range) / (offset_range * 2), new Vector2(sliderX, vPos),
+                    delegate(float v)
+                    {
+                        GameBase.Config.SetValue("offset", (Clock.USER_OFFSET = (int)((v - 0.5f) * offset_range * 2)));
+                        if (universalOffsetSlider != null) //will be null on first run.
+                            universalOffsetSlider.Text.Text = Clock.USER_OFFSET + "ms";
+                    });
+                smd.Add(universalOffsetSlider);
+            }
 
             vPos += 40;
 
@@ -383,8 +390,8 @@ namespace osum.GameModes.Options
         {
             ScrollPosition = smd.ScrollPosition;
 
-            GameBase.Config.SetValue("VolumeEffect", (int)(AudioEngine.Effect.Volume * 100));
-            GameBase.Config.SetValue("VolumeMusic", (int)(AudioEngine.Music.MaxVolume * 100));
+            GameBase.Config.SetValue("VolumeEffect", (int)Math.Round(AudioEngine.Effect.Volume * 100));
+            GameBase.Config.SetValue("VolumeMusic", (int)Math.Round(AudioEngine.Music.MaxVolume * 100));
             GameBase.Config.SaveConfig();
 
             topMostSpriteManager.Dispose();

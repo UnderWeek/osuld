@@ -50,6 +50,14 @@ internal sealed class ModernMusic : BackgroundAudioPlayer
 
     public ModernMusic() => ModernAudio.Initialize();
 
+    public override bool Load(string filename, bool looping)
+    {
+        // Options and the main menu share the same background track. Avoid
+        // copying the entire embedded MP3 before discovering it is active.
+        if (stream != 0 && filename == LastLoaded && loop == looping) return false;
+        return base.Load(filename, looping);
+    }
+
     public override bool Load(byte[] audio, bool looping, string identifier = null)
     {
         if (identifier != null && LastLoaded == identifier && loop == looping) return false;

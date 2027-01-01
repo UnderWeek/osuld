@@ -36,6 +36,9 @@ namespace osum.GameModes.Options
 
         public override void Initialize()
         {
+#if MODERN
+            if (!Osuld.GameHost.Mobile) smd.AutomaticHeight = false;
+#endif
             s_Header = new pSprite(TextureManager.Load(OsuTexture.options_header), new Vector2(0, 0));
             s_Header.OnClick += delegate { };
             topMostSpriteManager.Add(s_Header);
@@ -183,7 +186,11 @@ namespace osum.GameModes.Options
 
             vPos += 50;
 
-            smd.ScrollTo(ScrollPosition);
+#if MODERN
+            if (!Osuld.GameHost.Mobile) smd.JumpTo(ScrollPosition);
+            else
+#endif
+                smd.ScrollTo(ScrollPosition);
         }
 
 #if iOS

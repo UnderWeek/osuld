@@ -31,6 +31,7 @@ public partial class SongSelectMode
         // original start animation. Game objects are still created on the UI
         // thread, and an interrupted transition cannot publish an old chart.
         var animation = Task.Delay(800);
+        if (!GameHost.Mobile && !Player.Autoplay) Graphics.pTexture.PrepareSheet("ranking");
         StandardBeatmap chart;
         try
         {

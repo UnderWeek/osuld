@@ -224,6 +224,13 @@ namespace osum.Graphics.Sprites
         }
 
 #if MODERN
+        internal void JumpTo(float position)
+        {
+            velocity = 0;
+            aimOffset = null;
+            Offset.Y = verticalDragOffset = Math.Clamp(position, offset_min - EndBufferZone, 0);
+        }
+
         internal void ScrollBy(float change)
         {
             velocity = 0;

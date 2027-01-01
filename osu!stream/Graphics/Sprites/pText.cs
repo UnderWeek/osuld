@@ -110,11 +110,21 @@ namespace osum.Graphics.Sprites
         }
 #endif
 #if MODERN
+        private Vector2 fitBounds;
+
+        // A scrolled-off button should not rasterise a label until the first
+        // draw. Explicit MeasureText calls still lay out the texture immediately.
         internal void Fit(float width, float height)
         {
-            Vector2 size = MeasureText();
-            if (size.X <= 0 || size.Y <= 0) return;
-            ScaleScalar = Math.Min(1, GameBase.BaseToNativeRatioAligned * Math.Min(width / size.X, height / size.Y));
+            fitBounds = new Vector2(width, height);
+            if (!textChanged) FitToBounds();
+        }
+
+        private void FitToBounds()
+        {
+            if (fitBounds.X <= 0 || lastMeasure.X <= 0 || lastMeasure.Y <= 0) return;
+            ScaleScalar = Math.Min(1, GameBase.BaseToNativeRatioAligned *
+                Math.Min(fitBounds.X / lastMeasure.X, fitBounds.Y / lastMeasure.Y));
         }
 #endif
         private Vector2 lastMeasure;
@@ -186,7 +196,9 @@ namespace osum.Graphics.Sprites
 
             if (texture != null)
                 TextureManager.RegisterDisposable(texture);
-
+#if MODERN
+            FitToBounds();
+#endif
             Update();
         }
     }

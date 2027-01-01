@@ -122,9 +122,14 @@ public sealed class pTexture : IDisposable, IComparable<pTexture>
         return new pTexture(new TextureGl(w, h) { Image = image, usedSinceLastModeChange = true }, w, h);
     }
 
-    private const string hitSheet = "Skins/Default/hit_1920.png";
-    private static Task<SKImage> preloaded;
-    internal static void PrepareHitSheet() => preloaded ??= Task.Run(() => DecodeSheet(hitSheet));
+    private static readonly Dictionary<string, Task<SKImage>> preloaded = new();
+
+    internal static void PrepareSheet(string name)
+    {
+        if (TextureManager.SpriteTextureCache.TryGetValue(name, out var loaded) && loaded.Loaded) return;
+        string filename = $"Skins/Default/{name}_{GameBase.SpriteSheetResolution}.png";
+        if (!preloaded.ContainsKey(filename)) preloaded.Add(filename, Task.Run(() => DecodeSheet(filename)));
+    }
 
     private static SKImage DecodeSheet(string filename)
     {
@@ -136,13 +141,8 @@ public sealed class pTexture : IDisposable, IComparable<pTexture>
 
     public static pTexture FromFile(string filename)
     {
-        SKImage image;
-        if (filename == hitSheet && preloaded != null)
-        {
-            image = preloaded.GetAwaiter().GetResult();
-            preloaded = null;
-        }
-        else image = DecodeSheet(filename);
+        SKImage image = preloaded.Remove(filename, out var pending)
+            ? pending.GetAwaiter().GetResult() : DecodeSheet(filename);
         var result = FromImage(image, 960f / GameBase.SpriteSheetResolution);
         if (result != null) result.assetName = filename;
         return result;

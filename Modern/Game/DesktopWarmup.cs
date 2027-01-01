@@ -3,6 +3,9 @@ using System.Reflection;
 using System.Runtime.CompilerServices;
 using System.Threading.Tasks;
 using osum.GameModes.Play;
+using osum.GameModes.Options;
+using osum.Graphics.Sprites;
+using osum.UI;
 using osum.GameModes.Play.Components;
 using osum.GameModes.SongSelect;
 using osum.GameplayElements;
@@ -28,7 +31,9 @@ internal static class DesktopWarmup
             BindingFlags.DeclaredOnly | BindingFlags.Instance | BindingFlags.Static;
         Type[] targets =
         [
-            typeof(SongSelectMode), typeof(BeatmapPanel), typeof(Player), typeof(HitObjectManager),
+            typeof(SongSelectMode), typeof(BeatmapPanel), typeof(DifficultyCircles), typeof(DifficultyColours),
+            typeof(Options), typeof(SliderControl), typeof(pButton), typeof(pText), typeof(NativeTextRendererDesktop),
+            typeof(Player), typeof(HitObjectManager),
             typeof(HitFactoryOsu), typeof(StandardBeatmap), typeof(HitObject), typeof(HitCircle),
             typeof(Slider), typeof(Spinner), typeof(SliderTrackRenderer), typeof(ProgressDisplay),
             typeof(ComboCounter), typeof(HealthBar), typeof(ScoreDisplay), typeof(GuideFinger),

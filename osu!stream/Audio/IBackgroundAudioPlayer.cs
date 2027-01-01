@@ -68,7 +68,7 @@ namespace osum.Audio
         /// <summary>
         /// Loads an audio track directly from a file.
         /// </summary>
-        public bool Load(string filename, bool looping)
+        public virtual bool Load(string filename, bool looping)
         {
 #if MODERN
             return Load(NativeAssetManager.Instance.GetFileBytes(filename), looping, filename);

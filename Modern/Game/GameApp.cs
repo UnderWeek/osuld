@@ -208,7 +208,11 @@ internal sealed class GameView : GameSurface
         {
             GameBase.NativeSize = GameHost.Viewport(Bounds.Width, Bounds.Height);
             game.Run();
-            if (!GameHost.Mobile) osum.Graphics.pTexture.PrepareHitSheet();
+            if (!GameHost.Mobile)
+            {
+                osum.Graphics.pTexture.PrepareSheet("notification");
+                osum.Graphics.pTexture.PrepareSheet("hit");
+            }
             initialized = true;
             SongLibrary.Initialize();
             Focus();

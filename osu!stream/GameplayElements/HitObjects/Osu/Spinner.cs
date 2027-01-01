@@ -193,26 +193,48 @@ namespace osum.GameplayElements.HitObjects.Osu
         private TrackingPoint cursorTrackingPoint;
         private Vector2 cursorTrackingPosition;
 
-        private int lastScoreCheckTime;
+        private int lastScoreCheckTime = int.MinValue;
+        private int previousMotionTime, scoreTick;
+        private double previousRotation, latestRotation;
         private const double autoplayVelocity = 0.03;
-        private static bool UseAutoplayClock => Player.Autoplay && DifficultyManager.IsStandard;
 
         internal override ScoreChange CheckScoring()
         {
             if (IsHit) return ScoreChange.Ignore;
-            //Update the angles
-            ScoreChange change = base.CheckScoring();
-            if (change != ScoreChange.Ignore)
+            int now = ClockingNow;
+            if (now > lastScoreCheckTime)
             {
-                hpMultiplier = 1;
-                return change;
+                // Integrate pointer motion once per audio timestamp, even if a
+                // long frame has several pending score events to dispatch.
+                int elapsed = lastScoreCheckTime == int.MinValue ? 0 : now - lastScoreCheckTime;
+                previousMotionTime = Math.Max(StartTime, lastScoreCheckTime);
+                previousRotation = latestRotation;
+                lastScoreCheckTime = now;
+                if (elapsed > 0 && now < EndTime) UpdateRotation(now, elapsed);
+                latestRotation = currentRotationCount;
             }
 
-            int now = ClockingNow;
-            int elapsed = lastScoreCheckTime == 0 ? 0 : now - lastScoreCheckTime;
-            lastScoreCheckTime = now;
-            if (elapsed <= 0) return ScoreChange.Ignore;
+            // The original bonus is awarded per 60 Hz tick. Sample that
+            // timeline independently of how often the screen is rendered.
+            int through = Math.Min(now, EndTime - 1) - StartTime;
+            int due = (int)((through * 60L + 30) / 1000);
+            while (scoreTick < due)
+            {
+                int sample = StartTime + (int)((++scoreTick * 1000L + 30) / 60);
+                int span = Math.Min(now, EndTime) - previousMotionTime;
+                if (span <= 0) continue;
+                double amount = (double)(sample - previousMotionTime) / span;
+                double rotation = previousRotation + (latestRotation - previousRotation) * amount;
+                var score = ScoreRotation(rotation, now);
+                if (score != ScoreChange.Ignore) return score;
+            }
 
+            hpMultiplier = 1;
+            return base.CheckScoring();
+        }
+
+        private void UpdateRotation(int now, int elapsed)
+        {
             if (!Player.Autoplay)
             {
                 velocityFromInputPerMillisecond = 0;
@@ -221,7 +243,7 @@ namespace osum.GameplayElements.HitObjects.Osu
                 {
                     cursorTrackingPoint = InputManager.PrimaryTrackingPoint;
                     if (cursorTrackingPoint != null) cursorTrackingPosition = cursorTrackingPoint.BasePosition;
-                    return ScoreChange.Ignore;
+                    return;
                 }
 
                 if (cursorTrackingPoint == null || !InputManager.IsPressed)
@@ -275,9 +297,9 @@ namespace osum.GameplayElements.HitObjects.Osu
                 //hard rate limit
                 velocityCurrent = Math.Max(-0.05, Math.Min(velocityCurrent, 0.05));
 
-                if (!UseAutoplayClock)
+                if (!Player.Autoplay)
                 {
-                    double delta = velocityCurrent * elapsed;
+                    double delta = velocityCurrent * Math.Min(elapsed, now - StartTime);
                     spriteCircle.Rotation += (float)delta;
                     currentRotationCount += Math.Abs(delta) * sensitivity_modifier / (MathHelper.Pi * 2);
                 }
@@ -298,21 +320,22 @@ namespace osum.GameplayElements.HitObjects.Osu
                     SpriteClear.Transform(new TransformationF(TransformationType.Fade, 1, 0, EndTime - 50, EndTime));
                 }
             }
+        }
 
+        private ScoreChange ScoreRotation(double rotation, int now)
+        {
             ScoreChange score = ScoreChange.Ignore;
-
-            //Update the rotation count
-            if (currentRotationCount != lastRotationCount)
+            if (rotation != lastRotationCount)
             {
-                hpMultiplier = Math.Max(1, (int)(currentRotationCount - lastRotationCount));
+                hpMultiplier = Math.Max(1, (int)(rotation - lastRotationCount));
 
-                if (currentRotationCount > rotationRequirement + 3 * sensitivity_modifier)
+                if (rotation > rotationRequirement + 3 * sensitivity_modifier)
                 {
                     score = ScoreChange.SpinnerBonus;
 
                     spriteBonus.ShowInt((int)BonusScore);
 
-                    if (currentRotationCount - lastSamplePlayedRotationCount > sensitivity_modifier)
+                    if (rotation - lastSamplePlayedRotationCount > sensitivity_modifier)
                     {
                         hpMultiplier = 50;
                         AudioEngine.PlaySample(OsuSamples.SpinnerBonus, SampleSet.SampleSet, SampleSet.Volume);
@@ -332,15 +355,15 @@ namespace osum.GameplayElements.HitObjects.Osu
 
                     BonusScore += hpMultiplier;
                 }
-                else if (currentRotationCount - lastScoredRotationCount > sensitivity_modifier / 4f)
+                else if (rotation - lastScoredRotationCount > sensitivity_modifier / 4f)
                 {
                     score = ScoreChange.SpinnerSpinPoints;
                     lastScoredRotationCount += sensitivity_modifier / 4f;
-                    lastSamplePlayedRotationCount = currentRotationCount;
+                    lastSamplePlayedRotationCount = rotation;
                 }
             }
 
-            lastRotationCount = currentRotationCount;
+            lastRotationCount = rotation;
 
             return score;
         }
@@ -361,10 +384,9 @@ namespace osum.GameplayElements.HitObjects.Osu
             if (IsHit || now < StartTime)
                 return;
 
-            // The manager judges Autoplay immediately after Update, before
-            // CheckScoring. Integrate exactly the part of the song covered
-            // by this spinner, including a frame that skips it completely.
-            if (UseAutoplayClock)
+            // Integrate exactly the part of the song covered by this
+            // spinner, including a frame that skips it completely.
+            if (Player.Autoplay)
             {
                 double angle = (Math.Min(now, EndTime) - StartTime) * autoplayVelocity;
                 spriteCircle.Rotation = (float)angle;
@@ -379,7 +401,8 @@ namespace osum.GameplayElements.HitObjects.Osu
             if (sourceSpinning != null)
                 sourceSpinning.Pitch = 0.5f + 0.5f * (float)(currentRotationCount / rotationRequirement);
 
-            Rpm = Rpm * 0.9 + 0.1 * (Math.Abs(velocityCurrent) * 60000) / (MathHelper.Pi * 2);
+            double blend = 1 - Math.Pow(0.9, Clock.ElapsedRatioToSixty);
+            Rpm += (Math.Abs(velocityCurrent) * 60000 / (MathHelper.Pi * 2) - Rpm) * blend;
 
             SetScoreMeter((int)(currentRotationCount / rotationRequirement * 100));
 

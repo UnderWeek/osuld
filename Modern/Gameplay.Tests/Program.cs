@@ -246,6 +246,31 @@ try
         }
     }
     Check(manager.AllNotesHit && judged == objects.Count, "Autoplay completes every object");
+    // The same one-second spinner must grant the same bonus when the game
+    // renders more often, including multiple updates per audio millisecond.
+    var bonuses = new List<int>();
+    foreach (int hz in new[] { 60, 120, 144, 240, 1000, 1440, 30, 1 })
+    {
+        using var chart = new Beatmap(entry);
+        using var run = new HitObjectManager(chart);
+        run.LoadFile();
+        run.SetActiveStream();
+        int bonus = 0, spins = 0;
+        run.OnScoreChanged += (value, obj) =>
+        {
+            if (value == ScoreChange.SpinnerBonus) bonus += (int)obj.HpMultiplier;
+            if (value == ScoreChange.SpinnerSpinPoints) spins++;
+        };
+        for (int i = -1; i <= hz; i++)
+        {
+            track.Position = 4 + (double)i / hz;
+            Clock.UpdateCustom(1d / hz);
+            run.Update();
+        }
+        bonuses.Add(bonus);
+        Check(spins == 15, $"spinner rotation points at {hz} Hz: {spins}");
+    }
+    Check(bonuses.All(value => value == 90), "spinner bonus by FPS: " + string.Join(", ", bonuses));
     // The test spinner runs from 4 to 5 seconds. Frames crossing either
     // boundary may only contribute time inside that interval.
     foreach (bool sampleDuringSpin in new[] { false, true })

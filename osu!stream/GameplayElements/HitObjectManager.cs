@@ -450,18 +450,20 @@ namespace osum.GameplayElements
 
                     if (judge)
                     {
-                        if (Player.Autoplay && !h.IsHit && hitObjectNow >= h.StartTime)
+                        // A spinner needs to award the last rotation points
+                        // before its final judgement, including in Autoplay.
+                        if (Player.Autoplay && !(h is Spinner) && !h.IsHit && hitObjectNow >= h.StartTime)
                             TriggerScoreChange(h.Hit(), h, i);
-                        // One display frame can cross several slider checkpoints.
-                        // Each returned intermediate event advances the scoring
-                        // cursor; stop on no event or on the final judgement.
+                        // Drain all checkpoints crossed by this display frame.
+                        // Each intermediate event advances its scoring cursor.
                         ScoreChange change;
                         do
                         {
                             change = h.CheckScoring();
                             TriggerScoreChange(change, h, i);
-                        } while (DifficultyManager.IsStandard && h is Slider &&
-                            (change == ScoreChange.SliderTick || change == ScoreChange.SliderRepeat || change == ScoreChange.MissMinor));
+                        } while ((DifficultyManager.IsStandard && h is Slider &&
+                            (change == ScoreChange.SliderTick || change == ScoreChange.SliderRepeat || change == ScoreChange.MissMinor)) ||
+                            (h is Spinner && (change == ScoreChange.SpinnerSpinPoints || change == ScoreChange.SpinnerBonus)));
                     }
 
                     if (lowestActiveObject < 0)

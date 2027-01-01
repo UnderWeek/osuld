@@ -10,7 +10,7 @@ dotnet run --project Modern/Desktop -c Release
 
 On first launch, choose **English** or **Русский**, set your controls, pick a beatmap source and adjust audio. This runs once on upgrade as well and keeps your existing settings as the starting point. **Play** opens the song list. **Account** and **Multiplayer** are previews with no online functionality.
 
-Choose a section in **Options** or scroll the list. Click the green header or press **Home** to return to the section list. **Tab** and **Shift+Tab** move between groups.
+Each **Options** section opens on its own page. Use the purple back button or **Esc** to return to the section list, then again to exit Options. The green header and **Home** also return to the list. **Tab** and **Shift+Tab** switch pages.
 
 Select **Options → General → Run setup again** below the language buttons to revisit all four steps with your current settings. Finish or press Esc on the language step to return to Options. Changes already applied are kept.
 

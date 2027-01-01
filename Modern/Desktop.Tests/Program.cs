@@ -303,13 +303,12 @@ try
     KeyTap(PhysicalKey.Escape);
     Settle(600);
     Click(335, 603);
-    Until(() => Director.CurrentMode is Options && !Director.IsTransitioning, "open library settings from song list");
-    Settle(660);
+    AtSettingsSection(2);
     Capture("sources");
     Click(568, 219);
     Until(() => SongLibrary.Active == MapSource.Stable && !SongLibrary.Busy, "use the saved stable folder");
     Capture("stable");
-    KeyTap(PhysicalKey.Escape);
+    ExitSettings();
     Until(() => Picker()?.Browsing == true && !Director.IsTransitioning, "return to stable songs");
     Settle(450);
     Check(SongLibrary.Songs.Count == LibraryFixture.SongCount, "all tracks grouped on one list");
@@ -524,7 +523,7 @@ void TapOnBeat(PhysicalKey key)
 void Click(double x, double y)
 {
     var point = new Point(x, y);
-    if (Picker()?.Browsing == true)
+    if (Picker()?.Browsing == true || (Director.CurrentMode is Options && args.Contains("--sections")))
     {
         var view = Surface();
         AimMouse(point);
@@ -847,69 +846,109 @@ void PointerPair(bool stream)
 }
 
 
+void AtSettingsSection(int section)
+{
+    Until(() => Director.CurrentMode is Options options && !Director.IsTransitioning &&
+        options.SectionIndex == section && !options.SwitchingSection, $"show settings section {section}");
+    Tick();
+}
+
+void ExitSettings()
+{
+    Check(Director.CurrentMode is Options { SectionIndex: > 0, SwitchingSection: false },
+        "leave a settled settings page");
+    KeyTap(PhysicalKey.Escape);
+    AtSettingsSection(0);
+    KeyTap(PhysicalKey.Escape);
+}
+
 void SectionsFlow()
 {
     Until(() => !Director.IsTransitioning, "initial load");
     KeyTap(PhysicalKey.Comma, RawInputModifiers.Control);
-    Until(() => Director.CurrentMode is Options && !Director.IsTransitioning, "open bindings");
-    void At(int section)
-    {
-        Until(() => Director.CurrentMode is Options options && !Director.IsTransitioning &&
-            Math.Abs(options.SectionPosition - section) < .001f, $"show settings section {section}");
-        Settle(120);
-    }
-
-    void Top()
-    {
-        Click(820, 24);
-        At(0);
-    }
-
-    At(6);
-    Top();
+    AtSettingsSection(6);
+    Click(820, 24);
+    AtSettingsSection(0);
     Capture("index");
     string[] names = ["general", "beatmaps", "gameplay", "audio", "keyboard", "mouse", "window", "fps"];
     for (int i = 0; i < names.Length; i++)
     {
         Click(i % 2 == 0 ? 390 : 747, 213 + i / 2 * 93);
-        At(i < 4 ? i + 1 : i + 2);
+        int section = i < 4 ? i + 1 : i + 2;
+        if (i == 0)
+        {
+            Check(Director.CurrentMode is Options { SectionIndex: 1, SwitchingSection: true },
+                "selecting General starts a transition");
+            // This would start the setup wizard if the incoming controls were active.
+            Click(568, 312);
+            Settle(125);
+            Capture("section-opening");
+        }
+        AtSettingsSection(section);
+        if (i == 0)
+        {
+            // Wheeling and dragging in blank space must not reveal other pages.
+            window.MouseWheel(new Point(230, 360), new Vector(0, -5));
+            window.MouseDown(new Point(160, 430), MouseButton.Left);
+            window.MouseMove(new Point(160, 155));
+            window.MouseUp(new Point(160, 155), MouseButton.Left);
+            Settle(400);
+            Check(Director.CurrentMode is Options { SectionIndex: 1, SwitchingSection: false },
+                "wheel and drag do not move away from General");
+            using var frame = ReadFrame();
+            Check(frame.GetPixel(360, 333).Blue > 160, "the setup button stays in its original row");
+        }
         Capture(names[i]);
         if (i == 3)
         {
             Check(((Options)Director.CurrentMode).MasterVisible, "audio jump");
             Click(568, 590);
-            At(5);
+            AtSettingsSection(5);
+            Check(!((Options)Director.CurrentMode).MasterVisible, "inactive mixer is hidden");
             Capture("volume");
         }
-        Top();
+        Click(40, 610);
+        if (i == 0)
+        {
+            Settle(80);
+            Capture("section-closing");
+        }
+        AtSettingsSection(0);
     }
 
-    // Ordinary wheel scrolling still moves continuously between groups.
-    window.MouseWheel(new Point(230, 360), new Vector(0, -2));
-    Settle(600);
-    Check(((Options)Director.CurrentMode).SectionPosition is > .25f and < .5f, "smooth settings scroll");
-    KeyTap(PhysicalKey.Home);
-    At(0);
+    Click(747, 306);
+    TapOnBeat(PhysicalKey.Escape);
+    AtSettingsSection(0);
+    KeyTap(PhysicalKey.PageDown);
+    AtSettingsSection(1);
+    KeyTap(PhysicalKey.PageUp);
+    AtSettingsSection(0);
     window.Width = 800;
     window.Height = 600;
     Settle(380);
     Capture("index-narrow");
     KeyTap(PhysicalKey.Tab, RawInputModifiers.Shift);
-    At(9);
+    AtSettingsSection(9);
     Capture("fps-narrow");
     KeyTap(PhysicalKey.Tab);
-    At(0);
+    AtSettingsSection(0);
     Capture("index-return");
     Click(539, 361);
-    At(7);
+    AtSettingsSection(7);
     Click(400, 313);
     Check(GameHost.Controls.ScrollSpeed == 125, "resized slider matches pointer");
     Capture("mouse-narrow");
     window.Width = 1470;
     window.Height = 920;
     Settle(350);
-    At(7);
+    AtSettingsSection(7);
     Capture("mouse-wide");
+    window.MouseDown(new Point(700, 400), MouseButton.XButton1);
+    window.MouseUp(new Point(700, 400), MouseButton.XButton1);
+    AtSettingsSection(0);
+    Click(45, 865);
+    Until(() => Director.CurrentOsuMode == OsuMode.MainMenu && !Director.IsTransitioning,
+        "back from the section chooser closes Options");
 }
 
 void LanguageFlow()
@@ -919,18 +958,18 @@ void LanguageFlow()
     Until(() => Picker()?.Browsing == true && !Director.IsTransitioning, "song select");
     string system = GameHost.Language.Name;
     KeyTap(PhysicalKey.Comma, RawInputModifiers.Control);
-    Until(() => Director.CurrentOsuMode == OsuMode.Options && !Director.IsTransitioning, "Options from song select");
+    AtSettingsSection(6);
     KeyTap(PhysicalKey.Home);
-    Settle(900);
+    AtSettingsSection(0);
     Click(390, 213);
-    Settle(800);
+    AtSettingsSection(1);
     Capture("language");
     foreach (string language in new[] { system == "ru" ? "en" : "ru", system })
     {
         var old = Director.CurrentMode;
         Click(language == "ru" ? 695 : 441, 219);
         Until(() => Director.CurrentMode != old && !Director.IsTransitioning, "reopen settings in " + language);
-        Settle(350);
+        AtSettingsSection(1);
         Capture("language-" + language);
         Check(GameHost.Language.Name == language, "language selection");
         Check(GameBase.Config.GetValue("language", "") == language, "stored language");
@@ -940,7 +979,7 @@ void LanguageFlow()
         Check(guide.StartsWith(ru ? "Наведите" : "Aim") && guide.Contains("Z"), "reload desktop tutorial strings");
     }
     RepeatSetup();
-    KeyTap(PhysicalKey.Escape);
+    ExitSettings();
     Until(() => Picker()?.Browsing == true && !Director.IsTransitioning, "return to picker after repeating setup");
 }
 
@@ -969,9 +1008,8 @@ void RepeatSetup()
     }
     if (ru) Click(40, 610);
     else KeyTap(PhysicalKey.Escape);
-    Until(() => Director.CurrentMode is Options && !Director.IsTransitioning, "leave optional setup");
+    AtSettingsSection(1);
     Check(SongLibrary.Revision == revision && !InitialSetup.Required, "back leaves the library and startup intact");
-    Check(Math.Abs(((Options)Director.CurrentMode).SectionPosition - 1) < .01f, "restore General after setup");
     if (!ru)
     {
         Capture("general-restored");
@@ -991,7 +1029,7 @@ void RepeatSetup()
     KeyTap(PhysicalKey.Enter);
     Until(() => Director.CurrentMode is InitialSetup { Step: InitialSetup.Page.Audio }, "repeat audio");
     KeyTap(PhysicalKey.Enter);
-    Until(() => Director.CurrentMode is Options && !Director.IsTransitioning, "finish optional setup in Options");
+    AtSettingsSection(1);
     Check(SongLibrary.ActivePath == rootBefore && !InitialSetup.Required, "repeat keeps the current source");
     using var saved = new pConfigManager(Path.Join(root, "osum.cfg"));
     Check(saved.GetOptional("SetupComplete", false) && saved.GetOptional("KeyHit1", "") == "D" &&
@@ -1052,13 +1090,13 @@ void DesktopShortcuts()
     Check(config.ShowFps && HasFps(), "restore counter");
 
     KeyTap(PhysicalKey.Comma, cmd);
-    Until(() => Director.CurrentOsuMode == OsuMode.Options && !Director.IsTransitioning, "open settings");
-    void Section(bool back = false)
+    AtSettingsSection(6);
+    void PreviousSection(int target)
     {
-        KeyTap(PhysicalKey.Tab, back ? shift : RawInputModifiers.None);
-        Settle(720);
+        KeyTap(PhysicalKey.Tab, shift);
+        AtSettingsSection(target);
     }
-    Section(true);
+    PreviousSection(5);
     Capture("volume-options");
     Click(725, 282);
     Check(config.VolumeStep == 8, $"volume step slider ({config.VolumeStep})");
@@ -1080,7 +1118,7 @@ void DesktopShortcuts()
     Check(config.EffectiveVolume == 81, "restore focus volume");
 
     KeyTap(PhysicalKey.End);
-    Settle(840);
+    AtSettingsSection(9);
     Capture("counter-options");
     Check(config.FrameLimit == 60 && frameLimits.Limit == 60, "default cap");
     foreach (var (x, expected) in new[] { (430, 120), (516, 144), (601, 240), (739, 0), (344, 60) })
@@ -1124,12 +1162,12 @@ void DesktopShortcuts()
         var status = frame.GetPixel(340, 306);
         Check(status.Green > status.Red, $"quick FPS toggle left an incorrect status light: {status}");
     }
-    Section(true);
+    PreviousSection(8);
     Capture("window-controls");
     Click(568, 312);
     Check(!config.RememberWindowSize, "disable window size restore");
     Click(568, 312);
-    Section(true);
+    PreviousSection(7);
     Capture("mouse-controls");
     Click(568, 272);
     Check(config.RememberWindowSize && !config.MouseBack, "remember size and disable mouse back");
@@ -1137,18 +1175,18 @@ void DesktopShortcuts()
     Click(568, 578);
     Check(config.MouseBack && config.CursorColour == CursorTint.Pink, "select pink game cursor");
     Click(568, 348);
-    Section(true);
+    PreviousSection(6);
     Capture("shortcuts");
     Click(568, 491);
     Check(config.ScrollSpeed == 125 && config.RetryDelay == 800, "scroll speed and retry hold time");
     KeyTap(PhysicalKey.End);
-    Settle(840);
+    AtSettingsSection(9);
     for (int i = 0; i < 4; i++) Click(568, 572);
     Check(config.CounterCorner == CounterPosition.Automatic, "all corners cycle back to Auto");
     KeyTap(PhysicalKey.Home);
-    Settle(840);
+    AtSettingsSection(0);
     Click(747, 306);
-    Settle(840);
+    AtSettingsSection(4);
     Wheel(-2);
     Settle(150);
     Capture("master-sync");
@@ -1156,7 +1194,7 @@ void DesktopShortcuts()
     KeyTap(PhysicalKey.ArrowRight, shift);
     Check(Clock.USER_OFFSET == 5, "coarse offset adjustment");
     KeyTap(PhysicalKey.ArrowLeft, shift);
-    KeyTap(PhysicalKey.Escape);
+    ExitSettings();
     Until(() => Director.CurrentOsuMode == OsuMode.MainMenu && !Director.IsTransitioning, "close settings");
     using (var saved = new pConfigManager(Path.Join(root, "osum.cfg")))
     {
@@ -1215,8 +1253,7 @@ void ControlsFlow()
     var none = RawInputModifiers.None;
     Until(() => !Director.IsTransitioning, "initial animation");
     KeyTap(PhysicalKey.Comma, RawInputModifiers.Meta);
-    Until(() => Director.CurrentOsuMode == OsuMode.Options && !Director.IsTransitioning, "open bindings");
-    Settle(820);
+    AtSettingsSection(6);
     Capture("keys");
     Check(config[PlayAction.Hit1] == PhysicalKey.Z && config[PlayAction.Hit2] == PhysicalKey.X, "default keys");
     Click(434, 190);
@@ -1226,7 +1263,7 @@ void ControlsFlow()
     Check(config[PlayAction.Hit1] == PhysicalKey.F, "rebind K1 using native button");
     Click(702, 190);
     KeyTap(PhysicalKey.Escape);
-    Check(Director.CurrentOsuMode == OsuMode.Options && config[PlayAction.Hit2] == PhysicalKey.X,
+    Check(Director.CurrentMode is Options { SectionIndex: 6, SwitchingSection: false } && config[PlayAction.Hit2] == PhysicalKey.X,
         "Escape cancels key capture");
     Click(702, 190);
     KeyTap(PhysicalKey.F);
@@ -1248,9 +1285,9 @@ void ControlsFlow()
     Check(guide.Contains("D") && guide.Contains("F") && !guide.Contains('<'), "tutorial uses bound keys");
     Capture("remapped");
     KeyTap(PhysicalKey.Home);
-    Settle(820);
+    AtSettingsSection(0);
     Click(747, 306);
-    Settle(820);
+    AtSettingsSection(4);
     Capture("audio-levels");
     Click(568, 195);
     Check(config.MasterVolume == 50, $"master volume slider, got {config.MasterVolume}");
@@ -1262,27 +1299,27 @@ void ControlsFlow()
     Check(Clock.USER_OFFSET == 0, "positive 1 ms fine adjustment");
     config.ToggleWheel();
     KeyTap(PhysicalKey.End);
-    Settle(840);
+    AtSettingsSection(9);
     KeyTap(PhysicalKey.Tab, RawInputModifiers.Shift);
-    Settle(800);
+    AtSettingsSection(8);
     Capture("last-options");
     Click(568, 219);
     Check(config.Fullscreen && window.WindowState == WindowState.FullScreen, "native fullscreen toggle");
     KeyTap(PhysicalKey.F11);
     Check(!config.Fullscreen && window.WindowState == WindowState.Normal, "F11 and fullscreen button share state");
     Click(820, 24);
-    Settle(840);
+    AtSettingsSection(0);
     Click(390, 306);
-    Settle(840);
+    AtSettingsSection(3);
     Click(568, 195);
     Click(568, 272);
     Click(568, 348);
     Check(!config.ShowHud && !config.BackgroundPulse && config.BackgroundDim == 50,
         "toggle HUD, pulse and background dim");
     Click(820, 24);
-    Settle(840);
+    AtSettingsSection(0);
     Click(747, 399);
-    Settle(840);
+    AtSettingsSection(7);
     Capture("mouse-options");
     Click(568, 195);
     Check(config.MouseButtons, "re-enable clicks from the options button");
@@ -1299,7 +1336,7 @@ void ControlsFlow()
     Check(config.GameCursor && config.CursorSize == 125, $"native cursor controls {config.GameCursor}, {config.CursorSize}");
     var playView = window.GetVisualDescendants().OfType<GameView>().Single();
     var menuCursor = playView.Cursor;
-    KeyTap(PhysicalKey.Escape);
+    ExitSettings();
     Until(() => Director.CurrentOsuMode == OsuMode.MainMenu && !Director.IsTransitioning, "leave key bindings");
     KeyTap(PhysicalKey.Enter);
     Until(() => Picker()?.Browsing == true && !Director.IsTransitioning, "open picker");
@@ -1579,14 +1616,13 @@ void ImportFlow()
     for (int pass = 0; pass < 2; pass++)
     {
         KeyTap(PhysicalKey.O, RawInputModifiers.Control);
-        Until(() => Director.CurrentMode is Options && !Director.IsTransitioning, "open beatmap settings shortcut");
-        Settle(500);
+        AtSettingsSection(2);
         int revisionBefore = SongLibrary.Revision;
         dialogs.Archive = file;
         Click(698, 453);
         Until(() => !SongLibrary.Busy && SongLibrary.Revision > revisionBefore, "import archive via system picker");
         Check(dialogs.FileRequests == pass + 1, "one file picker per click");
-        KeyTap(PhysicalKey.Escape);
+        ExitSettings();
         Until(() => Director.CurrentMode is not Options && !Director.IsTransitioning, "return from import");
         if (pass == 0) KeyTap(PhysicalKey.Enter);
         Until(() => Picker()?.Browsing == true && !Director.IsTransitioning, "show imported songs");
@@ -1770,8 +1806,7 @@ void SetupFlow()
     Capture("first-menu");
     if (kind != MapSource.Local) return;
     KeyTap(PhysicalKey.O, RawInputModifiers.Control);
-    Until(() => Director.CurrentMode is Options && !Director.IsTransitioning, "open sources after setup");
-    Settle(450);
+    AtSettingsSection(2);
     Capture("sources-local");
     int requests = dialogs.FolderRequests;
     dialogs.Folder = null;
@@ -1789,6 +1824,9 @@ void SetupFlow()
     Until(() => SongLibrary.Active == MapSource.Local && !SongLibrary.Busy, "restore default library");
     Check(SongLibrary.ActivePath == folder && SongLibrary.PathFor(MapSource.Stable) == stable,
         "saved roots are independent");
+    ExitSettings();
+    Until(() => Director.CurrentOsuMode == OsuMode.MainMenu && !Director.IsTransitioning,
+        "leave sources after setup");
 }
 
 void MenuFlow()
@@ -1810,13 +1848,12 @@ void MenuFlow()
         Settle(380);
     }
     Click(590, 530);
-    Until(() => Director.CurrentOsuMode == OsuMode.Options && !Director.IsTransitioning, "Options");
-    Settle(510);
+    AtSettingsSection(0);
     Capture("options");
     Click(747, 306);
-    Settle(700);
+    AtSettingsSection(4);
     Capture("audio");
-    KeyTap(PhysicalKey.Escape);
+    ExitSettings();
     Until(() => Director.CurrentOsuMode == OsuMode.MainMenu && !Director.IsTransitioning, "back to menu");
     Settle(2000);
     Click(565, 280);

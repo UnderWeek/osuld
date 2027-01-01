@@ -22,13 +22,13 @@ namespace osum.GameModes.Options
     {
         private BackButton s_ButtonBack;
 
-        // Register the fixed header before the scrolling controls so it
-        // receives presses first, even when a slider is passing behind it.
         private readonly SpriteManager topMostSpriteManager = new SpriteManager();
+#if !MODERN
         private readonly SpriteManagerDraggable smd = new SpriteManagerDraggable
         {
             Scrollbar = true
         };
+#endif
 
         private SliderControl soundEffectSlider;
         private SliderControl universalOffsetSlider;
@@ -39,9 +39,6 @@ namespace osum.GameModes.Options
 
         public override void Initialize()
         {
-#if MODERN
-            smd.AutomaticHeight = false;
-#endif
             s_Header = new pSprite(TextureManager.Load(OsuTexture.options_header), new Vector2(0, 0));
 #if MODERN
             s_Header.DrawDepth = .95f;
@@ -60,10 +57,11 @@ namespace osum.GameModes.Options
 
 #if MODERN
             s_ButtonBack = new BackButton(delegate { GoBack(); }, Director.LastOsuMode == OsuMode.MainMenu);
+            topMostSpriteManager.Add(s_ButtonBack);
 #else
             s_ButtonBack = new BackButton(delegate { Director.ChangeMode(OsuMode.MainMenu); }, Director.LastOsuMode == OsuMode.MainMenu);
-#endif
             smd.AddNonDraggable(s_ButtonBack);
+#endif
 
             if (MainMenu.MainMenu.InitializeBgm())
                 AudioEngine.Music.Play();
@@ -300,9 +298,6 @@ namespace osum.GameModes.Options
         private pButton buttonFingerGuides;
         private pButton buttonEasyMode;
         private pSprite s_Header;
-#if MODERN
-        internal void Scroll(float delta) => smd.ScrollBy(delta * 70);
-#endif
         private pButton buttonMapperMode;
 
         internal static void DisplayFingerGuideDialog()
@@ -378,7 +373,8 @@ namespace osum.GameModes.Options
         {
 #if MODERN
             libraryRequest?.Cancel();
-            savedSection = SectionPosition;
+            savedSection = SectionIndex;
+            foreach (var page in pages) page.Dispose();
 #else
             ScrollPosition = smd.ScrollPosition;
 #endif
@@ -389,14 +385,20 @@ namespace osum.GameModes.Options
 
             topMostSpriteManager.Dispose();
 
+#if !MODERN
             smd.Dispose();
+#endif
             base.Dispose();
         }
 
         public override bool Draw()
         {
             base.Draw();
+#if MODERN
+            visiblePage.Draw();
+#else
             smd.Draw();
+#endif
             topMostSpriteManager.Draw();
             return true;
         }
@@ -405,12 +407,11 @@ namespace osum.GameModes.Options
         {
 #if MODERN
             if (libraryRequest == null && libraryRevision != Osuld.SongLibrary.Revision) UpdateLibrary();
-            UpdateSectionLink();
+            UpdatePage();
 #else
             s_Header.Position.Y = Math.Min(0, -smd.ScrollPercentage * 20);
-#endif
-
             smd.Update();
+#endif
             base.Update();
             topMostSpriteManager.Update();
         }

@@ -27,7 +27,6 @@ public partial class Options
     private PlayAction? listening;
     private pButton mouseButton;
     private pButton fullscreen;
-    private float masterY, offsetY;
     private SliderControl master;
     private pButton muteButton, fpsButton;
     private const float sectionTop = 70;
@@ -35,17 +34,16 @@ public partial class Options
     private const float row = 62;
     private const float compactRow = 51;
     private const float columnWidth = 350;
-    private const float sectionStride = 400;
-    private int sectionCount;
-    // Store a fractional section so returning from setup or credits after
-    // a resize also restores a position partway through a group.
-    private static float savedSection;
-    internal float SectionPosition => -smd.ScrollPosition / SectionHeight;
-    private float layoutScale = 1;
+    private static int savedSection;
+    private readonly List<SpriteManager> pages = new();
     private readonly List<pButton> fullRows = new();
+    private SpriteManager building, visiblePage, audioPage;
     private pText sectionLink;
-    internal bool MasterVisible => master != null && ScreenY(masterY) >= 60 &&
-        ScreenY(masterY) <= GameBase.BaseSize.Y - 22;
+    private int enterAt;
+    internal int SectionIndex { get; private set; }
+    internal bool SwitchingSection => visiblePage.InputSuspended;
+    internal bool MasterVisible => visiblePage == audioPage && !SwitchingSection;
+
     internal void SyncVolume()
     {
         master?.Seek(Controls.MasterVolume / 100f);
@@ -76,8 +74,9 @@ public partial class Options
 
     internal void GoBack()
     {
-        if (libraryRequest != null) { libraryRequest.Cancel(); return; }
         if (listening.HasValue) { CancelBinding(); return; }
+        if (SectionIndex != 0) { ShowSections(); return; }
+        if (SwitchingSection) return;
         Director.ChangeMode(returnToPicker ? OsuMode.SongSelect : OsuMode.MainMenu);
         returnToPicker = false;
     }
@@ -86,14 +85,14 @@ public partial class Options
     {
         var button = new pButton(label, new Vector2(GameBase.BaseSize.X / 2, y),
             new Vector2(280, 50), Color4.SkyBlue, (_, _) => clicked());
-        smd.Add(button);
+        building.Add(button);
         fullRows.Add(button);
         return button;
     }
 
     private void Heading(float y, string title)
     {
-        smd.Add(new pText(title, 33, new Vector2(60, y - 8), 1, true, Color4.White)
+        building.Add(new pText(title, 33, new Vector2(60, y - 8), 1, true, Color4.White)
             { Bold = true, TextShadow = true });
     }
 
@@ -102,7 +101,7 @@ public partial class Options
         var line = new pText(description, 19, new Vector2(0, y), 1, true, Color4.LightGray)
             { Field = FieldTypes.StandardSnapTopCentre, Origin = OriginTypes.Centre, TextShadow = true };
         line.Fit(540, 30);
-        smd.Add(line);
+        building.Add(line);
     }
 
     private CancellationTokenSource libraryRequest;
@@ -134,35 +133,43 @@ public partial class Options
             new Vector2(width, 45), Color4.White, (_, _) => click());
         StyleCell(button, width, false);
         button.s_Text.Fit(width - 22, 32);
-        smd.Add(button);
+        building.Add(button);
         return button;
     }
 
-    // One scrollable list. The index, shortcuts and Tab navigation all use
-    // positions recorded while placing the actual controls.
+    private SpriteManager NewPage(string title)
+    {
+        building = new SpriteManager { InputSuspended = true };
+        pages.Add(building);
+        Heading(sectionTop, title);
+        return building;
+    }
+
     private void BuildSettings()
     {
         if (Director.LastOsuMode == OsuMode.MainMenu) savedSection = 0;
         sectionLink = new pText(T("All sections", "К разделам"), 21, new Vector2(0, 17), 1, true, Color4.White)
         {
-            Field = FieldTypes.StandardSnapTopCentre, Origin = OriginTypes.Centre, Rotation = -.032f, Alpha = 0
+            Field = FieldTypes.StandardSnapTopCentre, Origin = OriginTypes.Centre, Rotation = -.032f
         };
         topMostSpriteManager.Add(sectionLink);
-        Heading(sectionTop, T("Sections", "Разделы"));
-        sectionCount = 1;
+        var index = NewPage(T("Sections", "Разделы"));
+        if (!GameHost.Mobile)
+            Note(388, T("Tab / Shift+Tab to switch sections", "Tab и Shift+Tab для перехода между разделами"));
+
         int cell = 0;
         void Group(string title, Action<float> build, bool open = false)
         {
-            int section = sectionCount++;
-            float top = sectionTop + section * sectionStride;
+            int section = pages.Count;
             if (open) savedSection = section;
+            building = index;
             if (GameHost.Mobile)
-                Button(142 + cell * row, title, () => ScrollToSection(section));
+                Button(142 + cell * row, title, () => OpenSection(section));
             else
-                Cell(142 + cell / 2 * row, cell % 2 == 0 ? -119 : 119, 228, title, () => ScrollToSection(section));
+                Cell(142 + cell / 2 * row, cell % 2 == 0 ? -119 : 119, 228, title, () => OpenSection(section));
             cell++;
-            Heading(top, title);
-            build(top);
+            NewPage(title);
+            build(sectionTop);
         }
 
         Group(T("General", "Общие"), AddGeneral);
@@ -175,27 +182,30 @@ public partial class Options
             Group(T("Mouse and pen", "Мышь и перо"), AddMouse);
             Group(T("Window", "Окно"), AddWindow);
             Group(T("FPS limit", "Лимит FPS"), AddPerformance);
-            Note(388, T("Tab / Shift+Tab to switch sections", "Tab и Shift+Tab для перехода между разделами"));
         }
         showKeyboard = showLibrary = false;
         UpdateButtons();
         foreach (var button in fullRows) button.FitRow(GameBase.BaseSize.X / 2, columnWidth, 45);
+        fullRows.Clear();
+        building = null;
         Resize(GameBase.BaseSize.X);
-        smd.JumpTo(-savedSection * SectionHeight);
+        SectionIndex = savedSection;
+        visiblePage = pages[SectionIndex];
+        visiblePage.InputSuspended = false;
+        sectionLink.Alpha = SectionIndex == 0 ? 0 : 1;
     }
 
-    // Leave room for the original sloped banner. Reposition the existing
-    // sprites instead of reloading text or rebuilding controls during resize.
-    private static float SectionHeight => GameBase.BaseSize.Y - 26;
-    private float ScreenY(float y) => sectionTop + (y - sectionTop) * layoutScale + smd.ScrollPosition;
+    // Only the visible page runs its sprites. Keep hidden pages laid out for
+    // instant reuse, including slider hit areas after a window resize.
+    private float layoutScale = 1;
 
     internal void Resize(float oldWidth)
     {
         float shift = (GameBase.BaseSize.X - oldWidth) * .5f;
-        float next = SectionHeight / sectionStride;
+        float next = (GameBase.BaseSize.Y - 42) / 384;
         float ratio = next / layoutScale;
-        float target = smd.TargetScroll * ratio;
-        foreach (var item in smd.Sprites)
+        foreach (var page in pages)
+        foreach (var item in page.Sprites)
         {
             if (item is SliderControl slider)
             {
@@ -213,25 +223,52 @@ public partial class Options
             }
         }
         layoutScale = next;
-        smd.FitContent((sectionCount - 1) * SectionHeight + GameBase.BaseSize.Y);
-        smd.EndBufferZone = 0;
-        smd.JumpTo(target);
     }
 
-    private void ScrollToSection(int section)
+    private void ShowSections() => OpenSection(0);
+
+    private void OpenSection(int destination)
     {
+        if (destination == SectionIndex || osum.Input.InputManager.IsPressed) return;
         CancelBinding();
-        smd.ScrollBy(-section * SectionHeight - smd.TargetScroll);
+        libraryRequest?.Cancel();
+        int direction = destination > SectionIndex ? 1 : -1;
+        SectionIndex = destination;
+        var incoming = pages[destination];
+        visiblePage.InputSuspended = true;
+        visiblePage.Transformations.Clear();
+        if (destination == 0) sectionLink.FadeOut(110);
+        else sectionLink.FadeIn(150);
+
+        // A quick Back during the exit can bring the same page straight
+        // back from its current position, without jumping to another screen.
+        if (incoming == visiblePage)
+        {
+            visiblePage.MoveTo(Vector2.Zero, 150, EasingTypes.In);
+            visiblePage.FadeIn(120);
+            return;
+        }
+
+        // Reuse stream's own timed transforms. Swap at the fade boundary so
+        // captions and buttons from two pages never draw on top of each other.
+        const int exit = 75, enter = 195;
+        enterAt = Clock.ModeTime + exit;
+        visiblePage.MoveTo(new Vector2(-direction * 54, 0), exit, EasingTypes.Out);
+        visiblePage.FadeOut(exit);
+        incoming.Transformations.Clear();
+        incoming.Position = new Vector2(direction * 92, 0);
+        incoming.Alpha = 0;
+        incoming.Transform(new TransformationV(incoming.Position, Vector2.Zero, enterAt, enterAt + enter, EasingTypes.In));
+        incoming.Transform(new TransformationF(TransformationType.Fade, 0, 1, enterAt, enterAt + 140, EasingTypes.In));
     }
 
-    private void ShowSections() => ScrollToSection(0);
-
-    private void UpdateSectionLink()
+    private void UpdatePage()
     {
-        // Keep the link clear of even the largest detailed, pinned FPS display.
+        if (Clock.ModeTime >= enterAt) visiblePage = pages[SectionIndex];
+        visiblePage.Update();
+        if (visiblePage == pages[SectionIndex] && visiblePage.Transformations.Count == 0)
+            visiblePage.InputSuspended = false;
         sectionLink.Position.X = Controls.ShowFps && Controls.CounterCorner == CounterPosition.TopRight ? 32 : 178;
-        sectionLink.Alpha = Math.Clamp((-smd.ScrollPosition - 60) / 80, 0, 1);
-        s_Header.Position.Y = Math.Clamp(-smd.ScrollPercentage * 20, -6, 0);
     }
 
     private void AddGeneral(float y)
@@ -273,7 +310,7 @@ public partial class Options
             TextAlignment = osum.Graphics.Renderers.TextAlignment.Path, TextBounds = new Vector2(540, 0)
         };
         location.Fit(540, 30);
-        smd.Add(location);
+        building.Add(location);
         Button(y + 172, GameHost.Mobile ? T("Copy folder", "Копировать папку") : T("Choose folder", "Выбрать папку"),
             () => RunLibrary(token => UseSource(Active, true, token)));
         Cell(y + 232, -89, 172, T("Refresh", "Обновить"), () => RunLibrary(SongLibrary.Refresh));
@@ -349,7 +386,7 @@ public partial class Options
                 slider.Text.Fit(312, 36);
             });
         slider.Text.Fit(312, 36);
-        smd.Add(slider);
+        building.Add(slider);
         return slider;
     }
 
@@ -367,9 +404,8 @@ public partial class Options
 
     private void AddAudio(float y)
     {
-        float volumeTop = y + sectionStride;
+        audioPage = building;
         y += 60;
-        masterY = y;
         master = Slider(y, T("Master volume", "Общая громкость"), Controls.MasterVolume,
             0, 100, "%", level =>
             {
@@ -393,7 +429,7 @@ public partial class Options
                 GameBase.Config.SetValue("VolumeMusic", v);
                 AudioEngine.Music.MaxVolume = v / 100f;
             });
-        offsetY = y += 54;
+        y += 54;
         const int range = DesktopSettings.OffsetRange;
         universalOffsetSlider = Slider(y, LocalisationManager.GetString(OsuString.UniversalOffset),
             Clock.USER_OFFSET, -range, range, T(" ms", " мс"),
@@ -405,13 +441,11 @@ public partial class Options
             y += 23;
         }
         if (GameHost.Mobile) return;
-        // The extra volume controls follow the mixer immediately. Tab and
-        // Shift+Tab also stop here, without duplicating Audio in the index.
-        int volumeSection = sectionCount++;
+        int volumeSection = pages.Count;
         string title = T("Volume controls", "Управление звуком");
-        Button(y + 15, title, () => ScrollToSection(volumeSection));
-        Heading(volumeTop, title);
-        AddVolumeControls(volumeTop + 60);
+        Button(y + 15, title, () => OpenSection(volumeSection));
+        NewPage(title);
+        AddVolumeControls(sectionTop + 60);
     }
 
     private pButton Toggle(float y, string title, Func<bool> enabled, Action toggle)
@@ -539,8 +573,7 @@ public partial class Options
 
     private bool NudgeOffset(int step)
     {
-        if (universalOffsetSlider == null || ScreenY(offsetY) < 64 ||
-            ScreenY(offsetY) > GameBase.BaseSize.Y - 20) return false;
+        if (!MasterVisible) return false;
         const int range = DesktopSettings.OffsetRange;
         universalOffsetSlider.Seek((float)(Clock.USER_OFFSET + step + range) / (2 * range));
         return true;
@@ -627,17 +660,16 @@ public partial class Options
         switch (key)
         {
             case Key.Tab:
-                int current = (int)Math.Round(-smd.TargetScroll / SectionHeight);
-                ScrollToSection((current + (shift ? -1 : 1) + sectionCount) % sectionCount);
+                OpenSection((SectionIndex + (shift ? -1 : 1) + pages.Count) % pages.Count);
                 break;
             case Key.Left: return NudgeOffset(shift ? -5 : -1);
             case Key.Right: return NudgeOffset(shift ? 5 : 1);
-            case Key.Up: Scroll(1); break;
-            case Key.Down: Scroll(-1); break;
+            case Key.Up:
+            case Key.PageUp: OpenSection(Math.Max(0, SectionIndex - 1)); break;
+            case Key.Down:
+            case Key.PageDown: OpenSection(Math.Min(pages.Count - 1, SectionIndex + 1)); break;
             case Key.Home: ShowSections(); break;
-            case Key.End: ScrollToSection(sectionCount - 1); break;
-            case Key.PageUp: smd.ScrollBy(GameBase.BaseSize.Y - 100); break;
-            case Key.PageDown: smd.ScrollBy(100 - GameBase.BaseSize.Y); break;
+            case Key.End: OpenSection(pages.Count - 1); break;
             default: return false;
         }
         return true;

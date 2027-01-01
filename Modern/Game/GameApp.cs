@@ -230,7 +230,6 @@ internal sealed class GameView : GameSurface
             float amount = (float)e.Delta.Y;
             if (!GameHost.Mobile && Picker?.Browsing != false) amount *= Bindings.ScrollSpeed / 100f;
             Picker?.Scroll(amount);
-            if (Director.CurrentMode is osum.GameModes.Options.Options options) options.Scroll(amount);
         };
         KeyDown += KeyPressed;
         KeyUp += (_, e) =>
